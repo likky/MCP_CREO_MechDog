@@ -1,8 +1,8 @@
-# MCP_CREO_MechDog 0.71.0
+# MCP_CREO_MechDog 0.71.1
 
-![version](https://img.shields.io/badge/version-0.71.0-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey) ![python](https://img.shields.io/badge/python-3.12%2B-blue) ![Creo](https://img.shields.io/badge/Creo-9%20%2F%2010%20%2F%2012-orange) ![MCP](https://img.shields.io/badge/MCP-stdio-purple)
+![version](https://img.shields.io/badge/version-0.71.1-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey) ![python](https://img.shields.io/badge/python-3.12%2B-blue) ![Creo](https://img.shields.io/badge/Creo-9%20%2F%2010%20%2F%2012-orange) ![MCP](https://img.shields.io/badge/MCP-stdio-purple)
 
-当前正式版 **0.71.0**（2026-12-13 MINOR，公开工具 130 / 默认 compact 14，内置种子 12 枚）。本版交付建模性能与 Token 消耗深度优化及第二轮指甲刀实建反馈修复：批量分级校验 `verify_mode`（`final_reload` 默认省去中间落盘重载、`memory` 支持纯内存高速迭代）、RAII `ScopedDisplayFreeze` 批量屏蔽窗口与模型树重绘（8 特征复合零件实机提速 35.68% / 原生 45.57%）、`tool_profile="compact"` 14 核心工具白名单（砍掉 93.28% 握手 Token，支持 `creo_capabilities(category=...)` 按需查语法与 `templates/recipes/` 曲面配方懒加载），以及相切弧端点焊接诊断/吸附、满板厚孪生边圆角互斥指引、非主平面 `mirror_plane`、`creo_get_job` `response_detail` 别名与 `creo_regenerate(reload_components=true)`。[FEAT-159](docs/work-items/FEAT-159.md)、[BUG-280](docs/work-items/BUG-280.md) · [版本说明](docs/release-notes/RELEASE_NOTES_0.71.0.md) · [GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.71.0)
+当前正式版 **0.71.1**（2026-12-13 PATCH，公开工具 130 / 默认 compact 16，内置种子 12 枚）。本版紧急修复 `v0.71.0` 实测反馈三项高优问题：`tool_profile="compact"` 白名单补齐 `creo_get_job` 与 `creo_get_recipe`（16 核心工具，仍削减 91.81% 握手 Token）、修复 12s 内联完成时静默降级 `response_detail="full"` 为 `compact`、修复满板厚相切圆角 `created_surface_area_mm2` 误报 `0.0` 并为 `step_verifications` 补充 `label`。[BUG-281](docs/work-items/BUG-281.md) · [版本说明](docs/release-notes/RELEASE_NOTES_0.71.1.md) · [GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.71.1)
 
 > 让 AI 客户端通过 MCP，直接在 Creo Parametric 里创建**原生可编辑的参数化特征**——不是导出死网格，也不是脚本录屏模拟。
 

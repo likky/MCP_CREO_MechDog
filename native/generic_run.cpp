@@ -399,9 +399,10 @@ int run_generic_with_session(const std::wstring &job, ProProcessHandle *shared_p
             const bool is_readonly = request.value("readonly", false);
             int operation_total = static_cast<int>(request["operations"].size());
             J step_verifications = J::array();
-            auto lightweight_step_verify = [&](int idx) -> J {
+            auto lightweight_step_verify = [&](int idx, const std::string &step_label) -> J {
                 CK(ProSolidRegenerate((ProSolid)board, PRO_REGEN_NO_FLAGS));
                 J entry = {{"operation_index", idx},
+                           {"label", step_label},
                            {"mode", verify_mode},
                            {"regenerated", true},
                            {"reloaded", false}};
@@ -480,7 +481,8 @@ int run_generic_with_session(const std::wstring &job, ProProcessHandle *shared_p
                         } else {
                             // final_reload or memory: lightweight in-memory regen + volume/surface
                             // check only.
-                            step_verifications.push_back(lightweight_step_verify(operation_index));
+                            step_verifications.push_back(
+                                lightweight_step_verify(operation_index, op.value("label", "")));
                         }
                     }
                 }

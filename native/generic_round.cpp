@@ -387,65 +387,9 @@ static J diagnose_full_round_reference(const J &ref_obj, double mm_scale) {
                                               round_surface_type_name);
 }
 
-// BUG-179: measure actual created surface count, total area, and chamfered edge
-// length directly from the created feature's owned surfaces.
+// BUG-179 / BUG-281 (P1-3): implementation lives in round_per_edge.h to keep TU under 2000 lines.
 static J collect_created_surface_metrics(ProFeature &f, double mm_scale, bool is_chamfer) {
-    J out = J::object();
-    if (f.id <= 0 || mm_scale <= 0.0)
-        return out;
-    J srf_ids = J::array();
-    if (ProFeatureGeomitemVisit(&f, PRO_SURFACE, collect_geom_ids, nullptr, &srf_ids) !=
-        PRO_TK_NO_ERROR)
-        return out;
-    int count = 0;
-    double total_area_mm2 = 0.0;
-    double total_chamfer_len_mm = 0.0;
-    for (const auto &id_val : srf_ids) {
-        int sid = -1;
-        if (id_val.is_number_integer())
-            sid = id_val.get<int>();
-        else if (id_val.is_object() && id_val.contains("id") && id_val["id"].is_number_integer())
-            sid = id_val["id"].get<int>();
-        else
-            continue;
-        ProSurface srf = nullptr;
-        if (ProSurfaceInit((ProSolid)board, sid, &srf) != PRO_TK_NO_ERROR)
-            continue;
-        count++;
-        double area = 0.0;
-        if (ProSurfaceAreaEval(srf, &area) == PRO_TK_NO_ERROR && area >= 0.0)
-            total_area_mm2 += area * mm_scale * mm_scale;
-        if (is_chamfer) {
-            struct MaxEdgeCtx {
-                ProSurface srf = nullptr;
-                double max_len = 0.0;
-            } mctx = {srf, 0.0};
-            ProSurfaceContourVisit(
-                srf,
-                [](ProContour cntr, ProError, ProAppData d) -> ProError {
-                    auto *c0 = (MaxEdgeCtx *)d;
-                    ProContourEdgeVisit(
-                        c0->srf, cntr,
-                        [](ProEdge edge, ProError, ProAppData d2) -> ProError {
-                            auto *c = (MaxEdgeCtx *)d2;
-                            double len = 0.0;
-                            if (ProEdgeLengthEval(edge, &len) == PRO_TK_NO_ERROR &&
-                                len > c->max_len)
-                                c->max_len = len;
-                            return PRO_TK_NO_ERROR;
-                        },
-                        nullptr, d);
-                    return PRO_TK_NO_ERROR;
-                },
-                nullptr, &mctx);
-            total_chamfer_len_mm += mctx.max_len * mm_scale;
-        }
-    }
-    out["created_surface_count"] = count;
-    out["created_surface_area_mm2"] = total_area_mm2;
-    if (is_chamfer)
-        out["chamfered_edge_length_mm"] = total_chamfer_len_mm;
-    return out;
+    return collect_created_surface_metrics_impl(f, mm_scale, is_chamfer);
 }
 
 // FEAT-081: geometry-level G2 curvature verification across shared boundary
@@ -1523,6 +1467,9 @@ J generic_round(const J &op, bool chamfer) {
         details["curvature_continuous"] = true;
         details["g2_verification"] = measure_g2_round_verification(f, mm_scale);
     }
+    // BUG-281 (P1-3): regenerate solid before evaluating newly created round/chamfer
+    // surface areas so PRO_FEAT_CR_DO_NOT_DISPLAY or full-thickness rounds never report 0.0.
+    ProSolidRegenerate((ProSolid)board, PRO_REGEN_NO_FLAGS);
     details.update(collect_created_surface_metrics(f, mm_scale, chamfer));
     details["reference_application"] = round_reference_application(f, (int)op["references"].size());
     return details;

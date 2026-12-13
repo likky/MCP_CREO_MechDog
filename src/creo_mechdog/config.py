@@ -16,10 +16,11 @@ TOOL_PROFILE_ENV_VAR = "CREO_MCP_TOOL_PROFILE"
 #: All 125+ atomic operations remain available inside ``creo_execute_plan`` /
 #: ``creo_execute_ir`` and queryable via ``creo_capabilities(category=...)``.
 COMPACT_TOOL_WHITELIST: tuple[str, ...] = (
-    # Session & status
+    # Session, status & job polling
     "creo_startup_status",
     "creo_session_status",
     "creo_server_info",
+    "creo_get_job",
     # Batch modeling primary entry points
     "creo_execute_plan",
     "creo_execute_ir",
@@ -29,11 +30,12 @@ COMPACT_TOOL_WHITELIST: tuple[str, ...] = (
     "creo_new_assembly",
     "creo_set_dimensions",
     "creo_set_sketch_dimensions",
-    # Inspection, mass properties, export & capability discovery
+    # Inspection, mass properties, export, recipes & capability discovery
     "creo_inspect_model",
     "creo_get_mass_properties",
     "creo_export_model",
     "creo_capabilities",
+    "creo_get_recipe",
 )
 COMPACT_TOOL_SET: frozenset[str] = frozenset(COMPACT_TOOL_WHITELIST)
 

@@ -313,3 +313,92 @@ static std::string degenerate_full_round_guidance(double size_mm, const Degenera
         pair.distance_mm * 0.5);
     return buf;
 }
+
+// BUG-179 / BUG-281 (P1-3): measure actual created surface count, evaluated surface count,
+// total area, and chamfered edge length directly from the created feature's owned surfaces.
+static J collect_created_surface_metrics_impl(ProFeature &f, double mm_scale, bool is_chamfer) {
+    J out = J::object();
+    if (f.id <= 0 || mm_scale <= 0.0)
+        return out;
+    J srf_ids = J::array();
+    if (ProFeatureGeomitemVisit(&f, PRO_SURFACE, collect_geom_ids, nullptr, &srf_ids) !=
+        PRO_TK_NO_ERROR)
+        return out;
+    auto evaluate_surfaces = [&](int &out_count, int &out_evaluated, int &out_failed,
+                                 double &out_area_mm2, double &out_chamfer_len_mm) {
+        out_count = 0;
+        out_evaluated = 0;
+        out_failed = 0;
+        out_area_mm2 = 0.0;
+        out_chamfer_len_mm = 0.0;
+        for (const auto &id_val : srf_ids) {
+            int sid = -1;
+            if (id_val.is_number_integer())
+                sid = id_val.get<int>();
+            else if (id_val.is_object() && id_val.contains("id") &&
+                     id_val["id"].is_number_integer())
+                sid = id_val["id"].get<int>();
+            else
+                continue;
+            ProSurface srf = nullptr;
+            if (ProSurfaceInit((ProSolid)board, sid, &srf) != PRO_TK_NO_ERROR)
+                continue;
+            out_count++;
+            double area = 0.0;
+            if (ProSurfaceAreaEval(srf, &area) == PRO_TK_NO_ERROR && std::isfinite(area) &&
+                area >= 0.0) {
+                out_area_mm2 += area * mm_scale * mm_scale;
+                out_evaluated++;
+            } else {
+                out_failed++;
+            }
+            if (is_chamfer) {
+                struct MaxEdgeCtx {
+                    ProSurface srf = nullptr;
+                    double max_len = 0.0;
+                } mctx = {srf, 0.0};
+                ProSurfaceContourVisit(
+                    srf,
+                    [](ProContour cntr, ProError, ProAppData d) -> ProError {
+                        auto *c0 = (MaxEdgeCtx *)d;
+                        ProContourEdgeVisit(
+                            c0->srf, cntr,
+                            [](ProEdge edge, ProError, ProAppData d2) -> ProError {
+                                auto *c = (MaxEdgeCtx *)d2;
+                                double len = 0.0;
+                                if (ProEdgeLengthEval(edge, &len) == PRO_TK_NO_ERROR &&
+                                    len > c->max_len)
+                                    c->max_len = len;
+                                return PRO_TK_NO_ERROR;
+                            },
+                            nullptr, d);
+                        return PRO_TK_NO_ERROR;
+                    },
+                    nullptr, &mctx);
+                out_chamfer_len_mm += mctx.max_len * mm_scale;
+            }
+        }
+    };
+    int count = 0, evaluated = 0, eval_failed = 0;
+    double total_area_mm2 = 0.0;
+    double total_chamfer_len_mm = 0.0;
+    evaluate_surfaces(count, evaluated, eval_failed, total_area_mm2, total_chamfer_len_mm);
+    if (count > 0 && evaluated == 0) {
+        ProSolidRegenerate((ProSolid)board, PRO_REGEN_NO_FLAGS);
+        evaluate_surfaces(count, evaluated, eval_failed, total_area_mm2, total_chamfer_len_mm);
+    }
+    out["created_surface_count"] = count;
+    out["evaluated_surface_count"] = evaluated;
+    if (count > 0 && evaluated == 0) {
+        out["created_surface_area_mm2"] = nullptr;
+        out["created_surface_area_note"] = "round surfaces merged into adjacent tangent faces or "
+                                           "unavailable to ProSurfaceAreaEval";
+    } else {
+        out["created_surface_area_mm2"] = total_area_mm2;
+    }
+    if (eval_failed > 0)
+        out["area_eval_failed_count"] = eval_failed;
+    if (is_chamfer)
+        out["chamfered_edge_length_mm"] = total_chamfer_len_mm;
+    return out;
+}

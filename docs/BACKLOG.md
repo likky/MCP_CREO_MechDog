@@ -1,6 +1,6 @@
 # 统一开发台账
 
-最新正式版 **0.71.0**（2026-12-13 MINOR，公开工具 130 / 默认 compact 14，内置种子 12 枚）。交付 [FEAT-159](work-items/FEAT-159.md) 与 [BUG-280](work-items/BUG-280.md)（分级校验 `verify_mode`、RAII `ScopedDisplayFreeze` 显示冻结、`tool_profile="compact"` 93.28% 握手 Token 削减与 `creo_capabilities(category=...)`、曲面配方懒加载，以及相切弧端点焊接诊断/吸附、满板厚孪生边圆角互斥指引、非主平面 `mirror_plane`、`creo_get_job` `response_detail` 别名与 `creo_regenerate(reload_components=true)`）。完整近况见 [近期动态](#近期动态)，当前分类统计见 [使用与计数](#使用与计数)，更早记录见 历史时间线。
+最新正式版 **0.71.1**（2026-12-13 PATCH，公开工具 130 / 默认 compact 16，内置种子 12 枚）。交付 [BUG-281](work-items/BUG-281.md)（`compact` 白名单补齐 `creo_get_job` 与 `creo_get_recipe`、修复 12s 内联等待静默降级 `response_detail="full"`、修复满板厚相切圆角 `created_surface_area_mm2` 误报 `0.0` 及 `step_verifications` 补 `label`）。完整近况见 [近期动态](#近期动态)，当前分类统计见 [使用与计数](#使用与计数)，更早记录见 历史时间线。
 
 ## 使用与计数
 
@@ -8,13 +8,13 @@
 
 诊断交付不等于根因修复；部分交付不关整卡；缺其他版本证据不自动判未修。观察项等自然新现场，不制造故障。已完成且无保留范围的行移入 [完成档案](BACKLOG_COMPLETED.md#已完成事项)。原进展/证据保留日期，不再回填第二份待办。小修复沿用卡与证据，复杂跨模块任务才另建完整计划。
 
-当前唯一 ID **438**（BUG **226**、FEAT **156**、DEV **56**）；2026-11-07整理时移入完成档案23项（含DEV-073、DEV-075），该句为历史时点，归档项不计入当前行数。DEV-077起运行 `python tools/check_backlog_counts.py` 自检声明行、表行与分类表三方计数，不一致exit 1；该脚本只校验计数，不替代逐ID人工核对。
+当前唯一 ID **439**（BUG **227**、FEAT **156**、DEV **56**）；2026-11-07整理时移入完成档案23项（含DEV-073、DEV-075），该句为历史时点，归档项不计入当前行数。DEV-077起运行 `python tools/check_backlog_counts.py` 自检声明行、表行与分类表三方计数，不一致exit 1；该脚本只校验计数，不替代逐ID人工核对。
 
 | 当前分类 | 唯一 ID 数 |
 | --- | --- |
 | 仍需修复 | 3 |
 | 待复现/待核实 | 32 |
-| 已有修复但待验收 | 231 |
+| 已有修复但待验收 | 232 |
 | 观察中 | 5 |
 | 其它 agent 处理范围 | 20 |
 | 开发中 | 0 |
@@ -75,6 +75,7 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 
 | ID / 工作卡 | 优先级 | 当前状态 | 目标版本 | 简短剩余工作 / 依赖 |
 | --- | --- | --- | --- | --- |
+| [BUG-281](work-items/BUG-281.md) | P0 | 已有修复但待验收 | 0.71.1 | `compact` 白名单补齐 `creo_get_job` 与 `creo_get_recipe`（14→16 工具，Token 削减 91.81%）、修复内联等待静默降级 `response_detail="full"`、修复满板厚相切圆角 `created_surface_area_mm2` 误报 `0.0`（再生后重试、`evaluated_surface_count`/`created_surface_area_note` 与 `is_number()` 保护）及 `step_verifications` 补 `label`；单测 14/14、全量 `dev_check` 与 Creo 10 实机复测（job `ab6919bc…`，重载 true）通过。剩：Creo 9/12.4 与 WorkBuddy 黑盒。 |
 | [FEAT-159](work-items/FEAT-159.md) | P1 | 已有修复但待验收 | 0.71.0 | 分级校验 `verify_mode`（`memory`/`final_reload`/`every_step_reload`）、RAII `ScopedDisplayFreeze` 批量显示冻结、`tool_profile="compact"` 14 核心工具白名单（握手 Token 削减 93.28%）与 `creo_capabilities(category=...)`、复杂自由曲面配方懒加载（`templates/recipes/`）及 `tools/mcp_gate.py` 8 特征实机测速基准；单测 11/11、全量 `dev_check` 与 Creo 10 实机 7/7（端到端提速 35.68% / 原生提速 45.57%）通过。剩：Creo 9/12.4 与 WorkBuddy 黑盒。 |
 | [BUG-280](work-items/BUG-280.md) | P1 | 已有修复但待验收 | 0.71.0 | 相切弧端点焊接逐对拒绝原因（`circle_relation`）与同链相切弧 `snap_endpoints` 吸附、满板厚孪生边圆角 `mutually_exclusive`/`twin_pair_count` 诊断与按面拆分指引、非主平面草图 `mirror_plane` 反射展开、`creo_get_job` `response_detail` 别名、`creo_regenerate(reload_components=true)` 重载最新零件世代；单测 11/11、全量 `dev_check` 与 Creo 10 实机 4 场景（全部重载 true）通过。剩：Creo 9/12.4 与 WorkBuddy 黑盒。 |
 | [FEAT-158](work-items/FEAT-158.md) | P1 | 已有修复但待验收 | 0.70.0 | 无引用解析草图平面（`origin+normal/u_axis/v_axis`）、多点 `datum_points` 单点名被 `through_points` 引用、`edge_filter` 二面角范围与共面边排除、`mirror` 跨任务已有实体拉伸特征 3D 镜像重放及巡检 `merged_counts.logical_edges`；单测 9/9、全量 `dev_check` 与 Creo 10 实机 4 组场景（全部重载 true）通过。剩：Creo 9/12.4 与 WorkBuddy 黑盒。 |

@@ -554,7 +554,10 @@ static void execute_operation_body(const J &op) {
             // unreliable instead of letting a gate conclude the round did
             // nothing.
             const int created_surfaces = result.value("created_surface_count", 0);
-            const double created_area = result.value("created_surface_area_mm2", 0.0);
+            const double created_area = (result.contains("created_surface_area_mm2") &&
+                                         result["created_surface_area_mm2"].is_number())
+                                            ? result["created_surface_area_mm2"].get<double>()
+                                            : 0.0;
             if (delta.is_number() && created_surfaces > 0 && created_area >= 1.0 &&
                 std::fabs(delta.get<double>()) < 1e-4) {
                 result["material_measurement"]["status"] = "unreliable";

@@ -157,6 +157,49 @@ class ToolProfileCompactTests(unittest.TestCase):
         self.assertEqual(info["tool_count"], len(md_config.COMPACT_TOOL_SET))
         self.assertGreater(info["total_registered_tool_count"], 100)
 
+    def test_compact_whitelist_includes_get_job_and_get_recipe(self):
+        """BUG-281 (P0-1): creo_get_job & creo_get_recipe must be exposed in compact mode."""
+        with mock.patch.dict(os.environ, {"CREO_MCP_TOOL_PROFILE": "compact"}):
+            names = {t.name for t in asyncio.run(server.mcp.list_tools())}
+        self.assertIn("creo_get_job", names)
+        self.assertIn("creo_get_recipe", names)
+
+    def test_inline_wait_honors_response_detail_full(self):
+        """BUG-281 (P0-2): response_detail='full' must not be silently downgraded to compact."""
+        from creo_mechdog import inline_wait
+
+        fake_receipt = {"job_id": "a" * 32, "status": "queued"}
+        captured: list[str] = []
+
+        async def _fake_wait(receipt, *, wait_seconds=None, detail="compact"):
+            captured.append(detail)
+            return {**receipt, "detail": detail, "inline_completed": True}
+
+        with (
+            mock.patch.object(server.startup, "require_ready"),
+            mock.patch.object(generic_bridge, "submit", return_value=fake_receipt),
+            mock.patch.object(inline_wait, "await_terminal_if_requested", side_effect=_fake_wait),
+        ):
+            out_full = asyncio.run(server.invoke(generic_bridge.submit, [], response_detail="full"))
+            out_compact = asyncio.run(
+                server.invoke(generic_bridge.submit, [], response_detail="compact")
+            )
+            out_default = asyncio.run(server.invoke(generic_bridge.submit, []))
+
+        self.assertEqual(captured, ["full", "compact", "compact"])
+        self.assertEqual(out_full["detail"], "full")
+        self.assertEqual(out_compact["detail"], "compact")
+        self.assertEqual(out_default["detail"], "compact")
+
+    def test_round_surface_area_regen_and_step_label_contract(self):
+        """BUG-281 (P1-3): round regenerates before area eval; step_verifications records label."""
+        round_src = (REPO_ROOT / "native" / "generic_round.cpp").read_text(encoding="utf-8")
+        helper_src = (REPO_ROOT / "native" / "round_per_edge.h").read_text(encoding="utf-8")
+        self.assertIn("area_eval_failed_count", helper_src)
+        self.assertIn("BUG-281 (P1-3)", round_src)
+        run_src = (REPO_ROOT / "native" / "generic_run.cpp").read_text(encoding="utf-8")
+        self.assertIn('{"label", step_label}', run_src)
+
 
 class SurfaceRecipesTests(unittest.TestCase):
     def test_template_recipes_exist_with_ir_and_semantic_ref(self):

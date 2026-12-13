@@ -388,8 +388,10 @@ async def invoke(fn, *args, **kwargs):
         if is_async_mutation:
             from creo_mechdog import inline_wait
 
+            requested_detail = kwargs.get("response_detail")
+            inline_detail = "full" if requested_detail == "full" else "compact"
             result = await inline_wait.await_terminal_if_requested(
-                result, wait_seconds=wait_seconds
+                result, wait_seconds=wait_seconds, detail=inline_detail
             )
         return result
     except bridge.ToolkitBusy as exc:
