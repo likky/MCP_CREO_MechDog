@@ -33,7 +33,9 @@
 
 ## 版本约定
 
-当前版本为 0.71.1（2026-12-13 PATCH，公开工具 130 / 默认 compact 16，内置种子 12 枚）。本版修复 `v0.71.0` 实测反馈三项高优问题：`compact` 白名单补齐 `creo_get_job` 与 `creo_get_recipe`（握手 Token 削减 91.81%）、修复内联等待静默降级 `response_detail="full"`、修复满板厚相切圆角 `created_surface_area_mm2` 误报 `0.0` 并为 `step_verifications` 补充 `label`。[BUG-281](../work-items/BUG-281.md) · [版本说明](../release-notes/RELEASE_NOTES_0.71.1.md) · [发布记录](../validation/RELEASE-0.71.1.md)
+当前版本为 0.72.0（2026-12-13 MINOR，公开工具 130 / 默认 compact 16，内置种子 12 枚）。本版交付建模精度防返工与速度再优化：草图解析/内核双面积交叉校验 `section_area_agreement` 与 `SKETCH_AREA_MISMATCH` 告警、`round(dry_run=true)` 预检块（预估去料量、G1 相切边识别、半板厚警告与孪生边无冲突分组建议）、同名覆写 `replace_if_exists`、按需跳过预览 `skip_preview`、JPEG 紧致取景 `fit="tight"`/`zoom`，以及 `input_entity_count`、已清除模型去矛盾 `recovery_guidance`、内联 `waited_seconds` 与 `step_verifications` 末步补齐。[FEAT-160](../work-items/FEAT-160.md)、[BUG-282](../work-items/BUG-282.md) · [版本说明](../release-notes/RELEASE_NOTES_0.72.0.md) · [发布记录](../validation/RELEASE-0.72.0.md)
+
+此前的 0.71.1（2026-12-13 PATCH，公开工具 130 / 默认 compact 16，内置种子 12 枚）。本版修复 `v0.71.0` 实测反馈三项高优问题：`compact` 白名单补齐 `creo_get_job` 与 `creo_get_recipe`（握手 Token 削减 91.81%）、修复内联等待静默降级 `response_detail="full"`、修复满板厚相切圆角 `created_surface_area_mm2` 误报 `0.0` 并为 `step_verifications` 补充 `label`。[BUG-281](../work-items/BUG-281.md) · [版本说明](../release-notes/RELEASE_NOTES_0.71.1.md) · [发布记录](../validation/RELEASE-0.71.1.md)
 
 此前的 0.71.0（2026-12-13 MINOR，公开工具 130 / 默认 compact 14，内置种子 12 枚）。本版交付建模性能与 Token 消耗深度优化及第二轮指甲刀实建反馈修复：分级校验 `verify_mode`（`memory` / `final_reload` / `every_step_reload`）、RAII `ScopedDisplayFreeze` 批量屏蔽图形窗口与模型树重绘（8 特征复合零件实机提速 35.68% / 原生 45.57%）、`tool_profile="compact"` 14 核心工具白名单（握手 Token 削减 93.28%）与 `creo_capabilities(category=...)`、曲面配方懒加载（`templates/recipes/`），以及相切弧端点焊接诊断/吸附、满板厚孪生边圆角互斥指引、非主平面 `mirror_plane`、`creo_get_job` `response_detail` 别名与 `creo_regenerate(reload_components=true)`。[FEAT-159](../work-items/FEAT-159.md)、[BUG-280](../work-items/BUG-280.md) · [版本说明](../release-notes/RELEASE_NOTES_0.71.0.md) · [发布记录](../validation/RELEASE-0.71.0.md)
 

@@ -361,6 +361,9 @@ static void execute_operation_body(const J &op) {
                 const std::string view = options.value("view", "isometric");
                 const int width = options.value("width_px", 800);
                 const int height = options.value("height_px", 600);
+                const std::string fit = options.value("fit", "default");
+                const double req_zoom = options.value("zoom", 1.0);
+                const double effective_zoom = (fit == "tight") ? (req_zoom * 1.8) : req_zoom;
                 ProMatrix front = {{1, 0, 0, 0}, {0, 0, -1, 0}, {0, 1, 0, 0}, {0, 0, 0, 1}};
                 ProMatrix back = {{-1, 0, 0, 0}, {0, 0, 1, 0}, {0, 1, 0, 0}, {0, 0, 0, 1}};
                 ProMatrix top = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {0, 0, 0, 1}};
@@ -390,9 +393,11 @@ static void execute_operation_body(const J &op) {
                                                  : preview_isometric_view;
                 PreviewStepOutcome preview = capture_preview(
                     board, generic_job + L"\\output\\" + model_name + wide(extension), true,
-                    width / 100.0, height / 100.0, PRORASTERTYPE_JPEG, matrix);
+                    width / 100.0, height / 100.0, PRORASTERTYPE_JPEG, matrix, effective_zoom);
                 J preview_json = preview_outcome_json(preview);
                 preview_json["requested_view"] = use_custom ? "custom_matrix" : view;
+                preview_json["requested_fit"] = fit;
+                preview_json["requested_zoom"] = req_zoom;
                 if (use_custom)
                     preview_json["requested_view_matrix"] = options["view_matrix"];
                 preview_json["requested_size_px"] = {width, height};

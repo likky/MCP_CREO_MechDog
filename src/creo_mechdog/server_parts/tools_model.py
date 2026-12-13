@@ -93,6 +93,8 @@ async def creo_execute_plan(
     response_detail: Literal["full", "compact"] = "full",
     wait_seconds: float | None = None,
     verify_mode: VerifyMode = "final_reload",
+    replace_if_exists: bool = False,
+    skip_preview: bool = False,
 ) -> dict[str, Any]:
     """Execute an ordered general feature plan. Omit model_id to create a new model of
     model_type ("part" by default).
@@ -235,6 +237,8 @@ async def creo_execute_plan(
         timeout_seconds=timeout_seconds,
         response_detail=response_detail,
         verify_mode=verify_mode,
+        replace_if_exists=replace_if_exists,
+        skip_preview=skip_preview,
         _wait_seconds=wait_seconds,
     )
     if plan_file_record is not None and isinstance(result, dict):
@@ -321,6 +325,8 @@ async def creo_execute_ir(
     response_detail: Literal["full", "compact"] = "full",
     wait_seconds: float | None = None,
     verify_mode: VerifyMode = "final_reload",
+    replace_if_exists: bool = False,
+    skip_preview: bool = False,
 ) -> dict[str, Any]:
     """Validate and execute a declarative Creo Feature Graph JSON IR batch.
 
@@ -348,6 +354,8 @@ async def creo_execute_ir(
         timeout_seconds=timeout_seconds,
         response_detail=response_detail,
         verify_mode=verify_mode,
+        replace_if_exists=replace_if_exists,
+        skip_preview=skip_preview,
         _wait_seconds=wait_seconds,
     )
     if isinstance(result, dict):

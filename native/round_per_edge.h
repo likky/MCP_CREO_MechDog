@@ -402,3 +402,83 @@ static J collect_created_surface_metrics_impl(ProFeature &f, double mm_scale, bo
         out["chamfered_edge_length_mm"] = total_chamfer_len_mm;
     return out;
 }
+
+// FEAT-160 (N5): analytic dry-run precheck metrics for round/chamfer:
+// - tangent_edge_ids (|dihedral - 180| < 2 deg; should be excluded)
+// - estimated_material_delta_mm3 and suggested_expected_material_delta_mm3 band
+// - half_thickness_warning + conflict-free twin-pair suggested_groups (A/B)
+static J build_round_precheck_metrics(const J &edge_diags,
+                                      const std::vector<DegenerateRoundPair> &deg_pairs,
+                                      double req_size, bool is_chamfer) {
+    J out = J::object();
+    J tangent_ids = J::array();
+    double non_tangent_len_mm = 0.0;
+    std::vector<int> non_tangent_ids;
+    for (const auto &entry : edge_diags) {
+        if (!entry.is_object())
+            continue;
+        int eid = entry.value("edge_id", -1);
+        double len = entry.value("length_mm", 0.0);
+        bool is_tangent = false;
+        if (entry.contains("dihedral_angle_deg") && entry["dihedral_angle_deg"].is_number()) {
+            double dih = entry["dihedral_angle_deg"].get<double>();
+            if (std::fabs(dih - 180.0) < 2.0)
+                is_tangent = true;
+        }
+        if (is_tangent) {
+            if (eid > 0)
+                tangent_ids.push_back(eid);
+        } else {
+            if (len > 0.0)
+                non_tangent_len_mm += len;
+            if (eid > 0)
+                non_tangent_ids.push_back(eid);
+        }
+    }
+    out["tangent_edge_ids"] = tangent_ids;
+    out["non_tangent_edge_count"] = (int)non_tangent_ids.size();
+    out["non_tangent_total_length_mm"] = non_tangent_len_mm;
+    if (req_size > 0.0 && non_tangent_len_mm > 0.0) {
+        // Circular fillet cross-section = (1 - pi/4) * R^2; 45-deg chamfer = 0.5 * d^2.
+        const double factor = is_chamfer ? 0.5 : (1.0 - 0.7853981633974483);
+        const double est_delta = -(factor * req_size * req_size * non_tangent_len_mm);
+        out["estimated_material_delta_mm3"] = est_delta;
+        out["suggested_expected_material_delta_mm3"] = {
+            {"min", est_delta * 1.35},
+            {"max", est_delta * 0.65},
+        };
+    }
+    if (!is_chamfer && !deg_pairs.empty()) {
+        out["half_thickness_warning"] = true;
+        out["twin_pair_count"] = (int)deg_pairs.size();
+        std::set<int> group_a, group_b;
+        for (const auto &pair : deg_pairs) {
+            if (group_a.count(pair.a) || group_b.count(pair.b)) {
+                group_a.insert(pair.a);
+                group_b.insert(pair.b);
+            } else if (group_b.count(pair.a) || group_a.count(pair.b)) {
+                group_b.insert(pair.a);
+                group_a.insert(pair.b);
+            } else {
+                group_a.insert(pair.a);
+                group_b.insert(pair.b);
+            }
+        }
+        for (int eid : non_tangent_ids) {
+            if (!group_a.count(eid) && !group_b.count(eid))
+                group_a.insert(eid);
+        }
+        J ga = J::array(), gb = J::array();
+        for (int eid : group_a)
+            ga.push_back(eid);
+        for (int eid : group_b)
+            gb.push_back(eid);
+        out["suggested_groups"] = {
+            {{"name", "group_a"}, {"edge_ids", ga}},
+            {{"name", "group_b"}, {"edge_ids", gb}},
+        };
+    } else {
+        out["half_thickness_warning"] = false;
+    }
+    return out;
+}

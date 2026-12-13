@@ -98,6 +98,8 @@ class JpegOptions(StrictModel):
     view_matrix: Annotated[list[list[float]] | None, BeforeValidator(_validate_view_matrix)] = None
     width_px: Annotated[int, Field(strict=True, ge=200, le=2400)] = 800
     height_px: Annotated[int, Field(strict=True, ge=200, le=2400)] = 600
+    fit: Literal["default", "tight"] = "default"
+    zoom: Annotated[float, Field(ge=0.1, le=20.0)] = 1.0
 
     @field_validator("view", mode="before")
     @classmethod
@@ -111,6 +113,10 @@ class JpegOptions(StrictModel):
         data = super().model_dump(**kwargs)
         if data.get("view_matrix") is None:
             data.pop("view_matrix", None)
+        if data.get("fit") == "default":
+            data.pop("fit", None)
+        if data.get("zoom") == 1.0:
+            data.pop("zoom", None)
         return data
 
 

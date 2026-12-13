@@ -258,8 +258,21 @@ int run_generic_with_session(const std::wstring &job, ProProcessHandle *shared_p
                        std::fabs(area_mm2 - ref_area) <= area_tol;
             };
             if (request.at("new").get<bool>()) {
-                if (found == PRO_TK_NO_ERROR)
-                    throw std::runtime_error("New model name already exists in the Creo session");
+                if (found == PRO_TK_NO_ERROR) {
+                    if (request.value("replace_if_exists", false)) {
+                        // FEAT-160 (N6): explicitly requested overwrite of an existing
+                        // same-name session model so named plans can be re-run cleanly.
+                        CK(ProMdlErase(board));
+                        board = nullptr;
+                        found = PRO_TK_E_NOT_FOUND;
+                        log("REPLACE_IF_EXISTS=1 erased_existing=%s\n", utf8(model_name).c_str());
+                    } else {
+                        throw std::runtime_error(
+                            "New model name already exists in the Creo session (pass "
+                            "replace_if_exists=true to overwrite the session copy, or choose a "
+                            "different model_name)");
+                    }
+                }
                 if (found != PRO_TK_E_NOT_FOUND)
                     check(found, "CheckNewModelName");
                 const J *import_op = import_geometry_choice(request);
@@ -489,6 +502,15 @@ int run_generic_with_session(const std::wstring &job, ProProcessHandle *shared_p
                 display_freeze.unfreeze();
                 if (freeze_display)
                     log("DISPLAY_FREEZE=0 repainted=%d\n", display_freeze.repainted() ? 1 : 0);
+            }
+            // BUG-282 (A5): always include the final operation in step_verifications
+            // so callers see a complete 0..N-1 sequence rather than missing the last op.
+            if (!is_readonly && operation_total > 0) {
+                const auto &last_op = request["operations"].back();
+                J final_step =
+                    lightweight_step_verify(operation_total - 1, last_op.value("label", ""));
+                final_step["reloaded"] = (verify_mode != "memory");
+                step_verifications.push_back(std::move(final_step));
             }
             report["verify_mode"] = verify_mode;
             if (!step_verifications.empty())

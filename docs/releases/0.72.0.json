@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "version": "0.72.0",
+  "previous_version": "0.71.1",
+  "previous_release_tag": "v0.71.1",
+  "previous_release_commit": "5d82674242930294ffd0cab5f2c15d8db1e72c5f",
+  "remote_verification": "pending",
+  "delivery_ids": [
+    "FEAT-160",
+    "BUG-282"
+  ],
+  "frozen_on": "2026-12-13"
+}

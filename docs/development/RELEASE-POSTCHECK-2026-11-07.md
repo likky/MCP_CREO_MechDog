@@ -2,6 +2,17 @@
 
 本文件补记 DEV-075 指出的缺口：`RELEASING.md` 第 7 步要求「发布后用 `gh release view` 或 `tools/check_release_assets.py --tag <tag>` 核对远端恰有四个附件、两个 sidecar 与对应远端 ZIP 摘要一致，核对结果写入发布记录」，但此前只在各版 `RELEASE-*.md` 里记结论，没有可复核的发布后留存。原有小节记录**发布之后**对远端实际对象的重新下载与重算结果；2026-11-08新增小节另标历史索引、外部元数据和未核验事实；发布前的本地打包、CI 与验收结论仍以各版版本说明和发布记录为准。
 
+## v0.72.0（2026-12-13，打包时点）
+
+交付 2 张工作卡（公开工具 130 / 默认 compact 16，内置种子 12 枚）：草图解析/内核双面积交叉校验 `section_area_agreement` 与 `SKETCH_AREA_MISMATCH` 告警、`round(dry_run=true)` 预检块与孪生边分组建议、同名覆写 `replace_if_exists`、按需跳过预览 `skip_preview`、JPEG 紧致取景 `fit="tight"`/`zoom`，以及 `input_entity_count`、已清除模型去矛盾 `recovery_guidance`、内联 `waited_seconds` 与 `step_verifications` 末步补齐。[版本说明](../release-notes/RELEASE_NOTES_0.72.0.md) · [发布记录](../validation/RELEASE-0.72.0.md)
+
+- `MCP_CREO_MechDog-0.72.0-source.zip`
+- `MCP_CREO_MechDog-0.72.0-source.zip.sha256`
+- `MCP_CREO_MechDog-0.72.0-seed-library.zip`
+- `MCP_CREO_MechDog-0.72.0-seed-library.zip.sha256`
+
+种子包 SHA256 为 `aa209357a2388f151ce0eabc4bba1de8bcd7d79bb941df251a09e2c6ebecdaa6`，12 枚种子共 30 个文件，两次独立构包一致。源码包与种子包的摘要分别位于同名 sidecar。发布后执行，当前未验证。[GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.72.0)
+
 ## v0.71.1（2026-12-13，打包时点）
 
 交付 1 张工作卡（公开工具 130 / 默认 compact 16，内置种子 12 枚）：`compact` 白名单补齐 `creo_get_job` 与 `creo_get_recipe`（握手 Token 削减 91.81%）、修复内联等待静默降级 `response_detail="full"`、修复满板厚相切圆角 `created_surface_area_mm2` 误报 `0.0` 及 `step_verifications` 补 `label`。[版本说明](../release-notes/RELEASE_NOTES_0.71.1.md) · [发布记录](../validation/RELEASE-0.71.1.md)

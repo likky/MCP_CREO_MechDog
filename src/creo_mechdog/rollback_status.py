@@ -109,7 +109,20 @@ def ensure_native_outcome(manifest: dict) -> None:
     if not isinstance(result, dict):
         return
     result["native_outcome"] = outcome
-    if outcome == NATIVE_OUTCOME_FAILED and result.get("rollback_status") != ROLLBACK_SUCCEEDED:
+    cleanup = result.get("failed_model_cleanup")
+    cleanup_erased = isinstance(cleanup, dict) and cleanup.get("status") == "erased"
+    term = result.get("terminal_effect")
+    managed_clean = (
+        isinstance(term, dict)
+        and isinstance(term.get("managed_model"), dict)
+        and term["managed_model"].get("reason") == "new_model_cleanup_confirmed"
+    )
+    if (
+        outcome == NATIVE_OUTCOME_FAILED
+        and result.get("rollback_status") != ROLLBACK_SUCCEEDED
+        and not cleanup_erased
+        and not managed_clean
+    ):
         guidance = (
             "The native executor reported a definite failure, so this job's outcome is not "
             "unknown; the model is still protected because the rollback to the last saved "

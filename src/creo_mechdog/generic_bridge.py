@@ -1486,6 +1486,8 @@ def submit(
     response_detail: str = "full",
     write_back_snapshot: bool = False,
     verify_mode: str = "final_reload",
+    replace_if_exists: bool = False,
+    skip_preview: bool = False,
 ) -> dict:
     # FEAT-023: the detail level is validated before any job exists, so a
     # malformed value can never reserve a model or a Toolkit channel.
@@ -2066,6 +2068,8 @@ def submit(
             "readonly": readonly,
             "readonly_source": readonly_source,
             "verify_mode": verify_mode,
+            "replace_if_exists": bool(replace_if_exists),
+            "skip_preview": bool(skip_preview),
             "write_back_snapshot": write_back_snapshot,
             "components": {sid: _request_view(source) for sid, source in components.items()},
             "template_file": str(template),
@@ -2098,6 +2102,8 @@ def submit(
             "readonly": readonly,
             "readonly_source": readonly_source,
             "verify_mode": verify_mode,
+            "replace_if_exists": bool(replace_if_exists),
+            "skip_preview": bool(skip_preview),
             "write_back_snapshot": write_back_snapshot,
             "created_at": bridge.now(),
             # R04/0.14.0: the accepted plan is echoed after validate_operations

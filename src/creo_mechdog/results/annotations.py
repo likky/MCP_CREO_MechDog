@@ -574,7 +574,8 @@ def _profile_summary(entities: list[dict[str, Any]], tolerance: float | None) ->
     # projection. The items list is already capped and truncated by the
     # analyzer; the total count and the truncation flag survive the projection
     # so a bounded sample never hides the population size.
-    return {
+    has_spline = any(isinstance(e, dict) and e.get("type") == "spline" for e in (entities or ()))
+    summary: dict[str, Any] = {
         "source": "input",
         # P-A (2026-11-08 Creo 10 feedback): this area comes from the supplied
         # sketch entities, not from the kernel's removed section. The method
@@ -583,6 +584,8 @@ def _profile_summary(entities: list[dict[str, Any]], tolerance: float | None) ->
         "analysis": report["analysis"],
         "arc_geometry": report.get("arc_geometry", []),
         "entity_count": report["entity_count"],
+        "input_entity_count": len(entities) if isinstance(entities, list) else 0,
+        "sampled_segment_count": report["entity_count"],
         "contour_count": report["contour_count"],
         "closed_contour_count": report["closed_contour_count"],
         "open_contour_count": report["open_contour_count"],
@@ -610,6 +613,13 @@ def _profile_summary(entities: list[dict[str, Any]], tolerance: float | None) ->
         # time so a caller is not surprised by a later extrude -1.
         "weldability": weldability_from_report(report),
     }
+    if has_spline:
+        summary["contains_interpolating_spline"] = True
+        summary["area_fidelity_note"] = (
+            "analytic-input-only: interpolating spline mid-segments may diverge from "
+            "Creo PRO_2D_SPLINE; verify section_area_agreement or use b_spline.through_points"
+        )
+    return summary
 
 
 def _source_for(
@@ -660,6 +670,54 @@ def annotate_profiles(result: dict[str, Any], inputs: list[dict[str, Any]]) -> d
             operation["profile"] = _profile_summary(
                 entities, source.get("closure_tolerance_mm") if source else None
             )
+            # FEAT-160 (N1): cross-check analytic input area against Creo kernel solved area.
+            analytic_area = _finite_number(operation["profile"].get("material_area_mm2"))
+            native_sec = operation.get("native_section")
+            kernel_area = (
+                _finite_number(native_sec.get("solved_section_area_mm2"))
+                if isinstance(native_sec, dict)
+                else None
+            )
+            if analytic_area is not None and analytic_area > 0.0 and kernel_area is not None:
+                delta_mm2 = kernel_area - analytic_area
+                delta_pct = (delta_mm2 / analytic_area) * 100.0
+                status = "ok" if abs(delta_pct) <= 0.5 else "mismatch"
+                agreement: dict[str, Any] = {
+                    "analytic_mm2": round(analytic_area, 6),
+                    "kernel_mm2": round(kernel_area, 6),
+                    "delta_mm2": round(delta_mm2, 6),
+                    "delta_pct": round(delta_pct, 4),
+                    "threshold_pct": 0.5,
+                    "status": status,
+                }
+                if status == "mismatch":
+                    msg = (
+                        f"Sketch '{operation.get('label', '')}' analytic area ({analytic_area:.4f} mm2) "
+                        f"diverges from Creo kernel solved area ({kernel_area:.4f} mm2) by "
+                        f"{delta_pct:+.2f}% (>0.5% threshold). Interpolating spline mid-segments "
+                        "are not covered by control-point geometry_deviation; prefer b_spline "
+                        "with through_points or denser interpolation points."
+                    )
+                    agreement["warning"] = msg
+                    warn_entry = {
+                        "code": "SKETCH_AREA_MISMATCH",
+                        "label": operation.get("label"),
+                        "analytic_mm2": round(analytic_area, 6),
+                        "kernel_mm2": round(kernel_area, 6),
+                        "delta_pct": round(delta_pct, 4),
+                        "message": msg,
+                    }
+                    op_warnings = operation.get("warnings")
+                    if not isinstance(op_warnings, list):
+                        op_warnings = []
+                        operation["warnings"] = op_warnings
+                    op_warnings.append(warn_entry)
+                    res_warnings = result.get("warnings")
+                    if not isinstance(res_warnings, list):
+                        res_warnings = []
+                        result["warnings"] = res_warnings
+                    res_warnings.append(warn_entry)
+                operation["section_area_agreement"] = agreement
         except (KeyError, TypeError, ValueError):
             # Diagnostics must never turn a delivered native result into a
             # failure; record that the input report is unavailable instead.

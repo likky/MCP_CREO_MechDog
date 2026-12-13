@@ -66,6 +66,8 @@ struct PreviewStepOutcome {
     int view_matrix_set_code = 0;
     int view_matrix_get_code = 0;
     int refit_code = 0;
+    int pan_zoom_code = 0;
+    double effective_zoom = 1.0;
     int refresh_code = 0;
     int repaint_code = 0;
     int raster_code = 0;
@@ -408,12 +410,27 @@ static bool bind_model_window(ProMdl model, PreviewStepOutcome &outcome) {
 
 // FEAT-052: the refit/refresh/repaint tail shared by the raster capture and
 // the display-only repaint after appearance changes.
-static bool repaint_bound_window(int window, PreviewStepOutcome &outcome) {
+static bool repaint_bound_window(int window, PreviewStepOutcome &outcome, double zoom = 1.0) {
     int code = ProWindowRefit(window);
     outcome.refit_code = code;
     preview_record(outcome, "refit", code);
     if (code != PRO_TK_NO_ERROR)
         return false;
+
+    // FEAT-160 (A9): optional zoom/tight-fit boost on top of ProWindowRefit via
+    // ProWindowCurrentMatrixGet + ProWindowPanZoomMatrixSet so small/slender parts
+    // fill the frame instead of sitting at ~11% height. Best-effort: never fails export.
+    outcome.effective_zoom = zoom;
+    if (std::isfinite(zoom) && zoom > 0.0 && std::fabs(zoom - 1.0) > 1e-4) {
+        ProMatrix pz = {};
+        if (ProWindowCurrentMatrixGet(pz) == PRO_TK_NO_ERROR) {
+            for (int r = 0; r < 3; ++r) {
+                for (int c = 0; c < 3; ++c)
+                    pz[r][c] *= zoom;
+            }
+            outcome.pan_zoom_code = ProWindowPanZoomMatrixSet(window, pz);
+        }
+    }
 
     // Refresh clears temporary graphics without dropping highlights; Repaint is
     // the full redraw. Both are recorded because a display-list capture that
@@ -448,7 +465,8 @@ static nlohmann::json preview_window_codes_json(const PreviewStepOutcome &outcom
 // steps included - leaves the original display state restored.
 static void capture_preview_steps(ProMdl model, const std::wstring &file, bool apply_view_matrix,
                                   double width_inches, double height_inches, ProRasterType type,
-                                  PreviewStepOutcome &outcome, ProMatrix view_matrix) {
+                                  PreviewStepOutcome &outcome, ProMatrix view_matrix,
+                                  double zoom = 1.0) {
     outcome.path = file;
     if (preview_has_no_geometry(model, outcome.empty_geometry_basis)) {
         outcome.skipped_no_geometry = true;
@@ -478,7 +496,7 @@ static void capture_preview_steps(ProMdl model, const std::wstring &file, bool a
         outcome.view_matrix_matches = preview_rotation_matches(actual, view_matrix);
     }
 
-    if (!repaint_bound_window(outcome.window, outcome))
+    if (!repaint_bound_window(outcome.window, outcome, zoom))
         return;
 
     if (file.size() >= PRO_PATH_SIZE) {
@@ -503,10 +521,11 @@ static void capture_preview_steps(ProMdl model, const std::wstring &file, bool a
 static PreviewStepOutcome capture_preview(ProMdl model, const std::wstring &file,
                                           bool apply_view_matrix, double width_inches,
                                           double height_inches, ProRasterType type,
-                                          ProMatrix view_matrix = preview_isometric_view) {
+                                          ProMatrix view_matrix = preview_isometric_view,
+                                          double zoom = 1.0) {
     PreviewStepOutcome outcome;
     capture_preview_steps(model, file, apply_view_matrix, width_inches, height_inches, type,
-                          outcome, view_matrix);
+                          outcome, view_matrix, zoom);
     return outcome;
 }
 
@@ -527,6 +546,8 @@ static nlohmann::json preview_outcome_json(const PreviewStepOutcome &outcome) {
                             {"view_matrix_set", outcome.view_matrix_set_code},
                             {"view_matrix_get", outcome.view_matrix_get_code},
                             {"refit", outcome.refit_code},
+                            {"pan_zoom", outcome.pan_zoom_code},
+                            {"effective_zoom", outcome.effective_zoom},
                             {"refresh", outcome.refresh_code},
                             {"repaint", outcome.repaint_code},
                             {"raster", outcome.raster_code}};

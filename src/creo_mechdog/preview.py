@@ -20,7 +20,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-PREVIEW_STATUSES = ("written", "failed", "not_attempted", "skipped_no_geometry")
+PREVIEW_STATUSES = ("written", "failed", "not_attempted", "skipped_no_geometry", "skipped")
 PREVIEW_CODE_KEYS = (
     "display",
     "window_get",
@@ -124,7 +124,7 @@ def normalize_preview(
     folder = Path(directory) if directory is not None else None
     path = _candidate_path(native, result.get("preview_file"), folder)
     reported = native.get("status") if isinstance(native, dict) else None
-    skipped = reported == "skipped_no_geometry"
+    skipped = reported in ("skipped_no_geometry", "skipped")
     # The legacy raster field is a placeholder on a skipped native capture.
     # No Toolkit screenshot call or filesystem confirmation occurred.
     codes = _codes(native, None if skipped else legacy_code)

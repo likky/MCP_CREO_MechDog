@@ -78,6 +78,8 @@ def _merge_terminal_receipt(
                 merged[key] = res[key]
     merged["inline_completed"] = True
     merged["inline_wait_ms"] = elapsed_ms
+    merged["wait_mode"] = "inline"
+    merged["waited_seconds"] = round(elapsed_ms / 1000.0, 3)
     return merged
 
 

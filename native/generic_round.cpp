@@ -746,8 +746,9 @@ J generic_round(const J &op, bool chamfer) {
             preview["size"] = req_size;
         if (!edge_filter_receipts.empty())
             preview["edge_filter_matches"] = edge_filter_receipts;
+        std::vector<DegenerateRoundPair> deg_pairs;
         if (!chamfer && req_size > 0.0) {
-            auto deg_pairs =
+            deg_pairs =
                 find_all_degenerate_full_round_pairs(resolved_refs, req_size, preview_mm_scale);
             if (!deg_pairs.empty()) {
                 preview["degenerate_full_round"] = degenerate_full_round_json(
@@ -755,6 +756,8 @@ J generic_round(const J &op, bool chamfer) {
                     degenerate_full_round_guidance(req_size, deg_pairs.front(), deg_pairs.size()));
             }
         }
+        preview["precheck"] =
+            build_round_precheck_metrics(edge_diags, deg_pairs, req_size, chamfer);
         return preview;
     }
     // BUG-267: a full round is a single set (edge pair or surface triplet); the
