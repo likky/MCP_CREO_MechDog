@@ -159,6 +159,71 @@ def _effective_cluster_tolerance(cluster_tolerance_mm: float | None) -> tuple[fl
     return value, "closure_tolerance_mm"
 
 
+def _arc_circle_relation(first, second) -> dict[str, Any] | None:
+    """Describe circle separation for two arcs on different circles (BUG-280 P1-4)."""
+    if first.kind != "arc" or second.kind != "arc":
+        return None
+    if first.center is None or second.center is None:
+        return None
+    d = _distance(first.center, second.center)
+    r1 = float(first.radius)
+    r2 = float(second.radius)
+    r_sum = r1 + r2
+    r_diff = abs(r1 - r2)
+    if d > r_sum + 1e-12:
+        tangency_kind = "external_disjoint"
+        circle_gap_mm = d - r_sum
+    elif d < r_diff - 1e-12:
+        tangency_kind = "internal_disjoint"
+        circle_gap_mm = r_diff - d
+    else:
+        tangency_kind = "intersecting_or_tangent"
+        circle_gap_mm = 0.0
+    return {
+        "center_distance_mm": d,
+        "radius_a_mm": r1,
+        "radius_b_mm": r2,
+        "radius_sum_mm": r_sum,
+        "radius_diff_mm": r_diff,
+        "circle_gap_mm": circle_gap_mm,
+        "tangency_kind": tangency_kind,
+    }
+
+
+def _refusal_detail(
+    candidate: dict[str, Any],
+    reason: str,
+    max_move_mm: float | None,
+    circle_relation: dict[str, Any] | None,
+) -> str:
+    ea = candidate.get("entity_a")
+    eb = candidate.get("entity_b")
+    if reason == "arc_inconsistent":
+        if circle_relation and circle_relation["tangency_kind"] != "intersecting_or_tangent":
+            return (
+                f"arcs '{ea}' (R={circle_relation['radius_a_mm']:g}) and '{eb}' "
+                f"(R={circle_relation['radius_b_mm']:g}) lie on non-intersecting circles "
+                f"({circle_relation['tangency_kind']}: d={circle_relation['center_distance_mm']:.10g}, "
+                f"r1+r2={circle_relation['radius_sum_mm']:.10g}, "
+                f"gap={circle_relation['circle_gap_mm']:.3e} mm); pass snap_endpoints=true "
+                "(within max_endpoint_move_mm) or adjust the larger radius to exact tangency"
+            )
+        return (
+            f"arcs '{ea}' and '{eb}' lie on different circles; endpoint welding requires "
+            "snap_endpoints=true to refit or move endpoints onto their circle intersection"
+        )
+    if reason == "max_move_exceeded":
+        return (
+            f"required move {candidate['required_move_mm']:.3e} mm exceeds "
+            f"max_endpoint_move_mm={max_move_mm:g}"
+        )
+    if reason == "separate_loops":
+        return "endpoints belong to separate chains at the coincidence tolerance"
+    if reason == "ambiguous_pair":
+        return "endpoint is already paired with a closer neighbor"
+    return reason
+
+
 def _plan(
     entities: list[dict[str, Any]],
     max_move_mm: float | None,
@@ -226,7 +291,19 @@ def _plan(
         elif key_a in used or key_b in used:
             reason = "ambiguous_pair"
         if reason is not None:
-            refused.append({**candidate, "reason": reason})
+            circle_rel = (
+                _arc_circle_relation(curves[candidate["curve_a"]], curves[candidate["curve_b"]])
+                if reason == "arc_inconsistent"
+                else None
+            )
+            entry = {
+                **candidate,
+                "reason": reason,
+                "reason_detail": _refusal_detail(candidate, reason, max_move_mm, circle_rel),
+            }
+            if circle_rel is not None:
+                entry["circle_relation"] = circle_rel
+            refused.append(entry)
             continue
         used[key_a] = key_b
         used[key_b] = key_a
@@ -757,8 +834,13 @@ def _open_chain_snap_pairs(
             continue
         if max_move_mm is not None and pair["required_move_mm"] > max_move_mm:
             continue
-        if closed.get(chain_of[pair["curve_a"]], False) or closed.get(
-            chain_of[pair["curve_b"]], False
+        # BUG-280 (P1-4): an intra-chain arc_inconsistent pair is already on the
+        # same chain (typically opened by arc endpoint normalization); only
+        # separate_loops needs the closed-chain guard so we do not bridge two
+        # distinct closed rings.
+        if reason == "separate_loops" and (
+            closed.get(chain_of[pair["curve_a"]], False)
+            or closed.get(chain_of[pair["curve_b"]], False)
         ):
             continue
         key_a = (pair["curve_a"], pair["end_a"])
@@ -882,8 +964,18 @@ def prepare_endpoint_weld(
         {
             "curve_a": entry["curve_a"],
             "curve_b": entry["curve_b"],
+            "entity_a": entry.get("entity_a"),
+            "entity_b": entry.get("entity_b"),
+            "end_a": entry.get("end_a"),
+            "end_b": entry.get("end_b"),
             "gap_mm": entry["gap_mm"],
             "reason": entry["reason"],
+            **({"reason_detail": entry["reason_detail"]} if entry.get("reason_detail") else {}),
+            **(
+                {"circle_relation": entry["circle_relation"]}
+                if entry.get("circle_relation")
+                else {}
+            ),
         }
         for entry in refused[:SAMPLE_LIMIT]
     ]
@@ -971,6 +1063,17 @@ def prepare_endpoint_weld(
                     "submission; the native solver still owns its own coincidence check"
                 )
                 receipt["_snapped_entities"] = snapped
+        elif refused:
+            blocking_refused = [
+                entry
+                for entry in refused
+                if entry.get("reason")
+                in ("arc_inconsistent", "max_move_exceeded", "unsupported_entity")
+            ]
+            if blocking_refused:
+                reasons = sorted({str(entry["reason"]) for entry in blocking_refused})
+                reason_code = "all_candidate_pairs_refused:" + ",".join(reasons)
+                receipt["failure_reason"] = reason_code
     if policy == "reject" and accepted:
         receipt["failure_reason"] = "endpoint_pairs_present"
         receipt["would_reject"] = True

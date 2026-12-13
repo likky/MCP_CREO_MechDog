@@ -16,18 +16,35 @@ from creo_mechdog import generic_bridge as general
 from creo_mechdog.server_parts.base import CREATE, READ
 
 
-async def creo_regenerate(model_id: str, expected_revision: int) -> dict[str, Any]:
+async def creo_regenerate(
+    model_id: str,
+    expected_revision: int,
+    reload_components: Annotated[
+        bool,
+        Field(
+            description=(
+                "BUG-280: for assemblies, set true to refresh stale component snapshots from "
+                "their latest ready source_model_id revisions on disk before regenerating "
+                "(preserving placements, transforms, constraints and labels). Default false "
+                "keeps existing snapshots and reports any stale_component_sources in the receipt."
+            )
+        ),
+    ] = False,
+) -> dict[str, Any]:
     """Regenerate, verify, save and reload a native model.
 
     Assembly snapshot semantics: components inserted via assemble_component are independent
     physical snapshots copied into the assembly directory at assembly time. Later edits to
-    source parts do not propagate into existing assemblies on creo_regenerate; to refresh a
-    component from a newer source revision, remove the old component (creo_remove_component)
-    and re-assemble it (creo_assemble_component).
+    source parts do not propagate into existing assemblies on default creo_regenerate
+    (reload_components=false, which reports stale_component_sources if any source part has a
+    newer revision); pass reload_components=true to refresh stale component snapshots from
+    their latest ready source revisions in place while preserving placements/constraints, or
+    remove the old component (creo_remove_component) and re-assemble it (creo_assemble_component).
     """
-    return await _facade.invoke(
-        general.submit, [{"op": "regenerate"}], model_id, None, expected_revision
-    )
+    op: dict[str, Any] = {"op": "regenerate"}
+    if reload_components:
+        op["reload_components"] = True
+    return await _facade.invoke(general.submit, [op], model_id, None, expected_revision)
 
 
 async def creo_save_model(model_id: str, expected_revision: int) -> dict[str, Any]:

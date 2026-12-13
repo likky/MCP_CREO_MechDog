@@ -361,3 +361,4 @@ void flange_relief_side(ProElement relief, int side, int type_code, double width
 bool bend_line_edge_geometry(const J &curve_ref, double tolerance, J &edge_geometry,
                              std::string &problem);
 void bend_height_route_to_flange(const J &op, const J &bend_curves, double angle, double radius);
+J reload_assembly_components(const J &op);

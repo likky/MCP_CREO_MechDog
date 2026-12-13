@@ -10,8 +10,8 @@
    - `degenerate_full_round`：`{edge_distance_mm, edge_id_1, edge_id_2}`
    - `duplicate_circle_pairs`：同一整圆的两半被同时选中
    - `radius_feasibility_warnings`
-2. **判断退化**：`edge_distance_mm ≈ 2×R` 表示圆角正好吃满局部宽度（薄板 R = 半板厚最典型）。**这两条边不能放进同一个圆角特征。**
-3. **分组**：按相邻面分组（例如板的正面一圈、反面一圈），每组一个 `round` op，`reference_mode="single_feature"`。确实想要“整圆”时才用 `surface_type="full_round"`，且只传一对边。
+2. **判断退化**：`edge_distance_mm ≈ 2×R` 表示圆角正好吃满局部宽度（薄板 R = 半板厚最典型）。**这两条孪生边互斥，绝不能放进同一个圆角调用；`dry_run` 已报 `degenerate_full_round` 就直接分组，不要硬交整组白等回滚。**
+3. **分组**：按相邻面拆成「一侧一组、另一侧一组」**两次调用**（例如板的正面一圈、反面一圈），每组一个 `round` op，`reference_mode="single_feature"`（若含局部窄角再退 `sequential` + `skip_failed` 并读 `per_edge`）。复杂薄板边缘 `surface_type="full_round"` 常无解，只在简单双边/三面端头尝试，不要当成退化圆角的唯一出口。
 4. **加量级断言**：`expected_material_delta_mm3: {min, max}`，量级不对就自动回滚，省得事后发现。
 5. **落地后核对**：`reference_application.requested_set_count` 与 `applied_set_count` 应一致；`inspection_summary.round_chamfer_inventory` 可数圆角特征。
 

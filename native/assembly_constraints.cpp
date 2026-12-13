@@ -1010,3 +1010,114 @@ J generic_check_interference(const J &op) {
                         "); AABB overlap is a coarse proxy and cannot prove solid interference for "
                         "nested or hollow components."}};
 }
+
+static void erase_session_model_and_wait(ProMdl handle, const wchar_t *name_w, ProMdlType type,
+                                         const char *label) {
+    if (handle)
+        CK(ProMdlErase(handle));
+    ProName nm = {};
+    wcscpy_s(nm, name_w);
+    const auto deadline = GetTickCount64() + 1000;
+    for (;;) {
+        ProMdl resident = nullptr;
+        ProError found = ProMdlInit(nm, type, &resident);
+        if (found == PRO_TK_E_NOT_FOUND)
+            return;
+        check(found, label);
+        if (GetTickCount64() >= deadline)
+            throw std::runtime_error(
+                std::string(
+                    "reload_components blocked: model stayed in Creo memory after erase (") +
+                label + ")");
+        Sleep(25);
+    }
+}
+
+J reload_assembly_components(const J &op) {
+    const bool do_reload = op.value("reload_components", false);
+    if (!do_reload) {
+        if (op.contains("stale_component_sources") && op["stale_component_sources"].is_array() &&
+            !op["stale_component_sources"].empty()) {
+            return {{"components_reloaded", false},
+                    {"reloaded_component_count", 0},
+                    {"stale_component_sources", op["stale_component_sources"]},
+                    {"note",
+                     "assembly snapshots were not refreshed (reload_components=false); pass "
+                     "reload_components=true to update stale component snapshots from disk"}};
+        }
+        return J::object();
+    }
+    ProMdlType board_type = PRO_MDL_UNUSED;
+    if (!board || ProMdlTypeGet(board, &board_type) != PRO_TK_NO_ERROR ||
+        board_type != PRO_MDL_ASSEMBLY) {
+        return {{"components_reloaded", false},
+                {"reloaded_component_count", 0},
+                {"reloaded_components", J::array()}};
+    }
+    const J targets = op.contains("reload_targets") && op["reload_targets"].is_array()
+                          ? op["reload_targets"]
+                          : J::array();
+    if (targets.empty()) {
+        return {{"components_reloaded", false},
+                {"reloaded_component_count", 0},
+                {"reloaded_components", J::array()},
+                {"note", "all assembly component snapshots already match latest source revisions"}};
+    }
+    ProPath asm_origin = {};
+    CK(ProMdlOriginGet(board, asm_origin));
+    ProMdlName asm_name = {};
+    CK(ProMdlMdlnameGet(board, asm_name));
+    ProMdl old_board = board;
+    board = nullptr;
+    erase_session_model_and_wait(old_board, asm_name, PRO_MDL_ASSEMBLY,
+                                 "ProMdlInit(reload_assembly)");
+
+    J reloaded = J::array();
+    for (const auto &target : targets) {
+        const std::string comp_label = target.at("label").get<std::string>();
+        const std::string snap_str = target.at("snapshot_name").get<std::string>();
+        const std::string src_id = target.at("source_model_id").get<std::string>();
+        const std::string src_type_str = target.value("source_model_type", std::string("part"));
+        const ProMdlType child_type =
+            (src_type_str == "assembly") ? PRO_MDL_ASSEMBLY : PRO_MDL_PART;
+        const std::wstring snap_w = wide(snap_str);
+        ProName snap_name = {};
+        wcscpy_s(snap_name, snap_w.c_str());
+        ProMdl old_snap = nullptr;
+        if (ProMdlInit(snap_name, child_type, &old_snap) == PRO_TK_NO_ERROR && old_snap) {
+            erase_session_model_and_wait(old_snap, snap_w.c_str(), child_type,
+                                         "ProMdlInit(reload_snapshot)");
+        }
+        const J &source = component_sources.at(src_id);
+        ProPath src_file = {};
+        path(src_file, wide(source.at("part_file").get<std::string>()));
+        ProMdl src_mdl = nullptr;
+        CK(ProMdlFiletypeLoad(src_file, PRO_MDLFILE_UNUSED, PRO_B_FALSE, &src_mdl));
+        board = src_mdl;
+        try {
+            verify_saved(source.at("inspection"), inspection());
+        } catch (...) {
+            board = nullptr;
+            throw;
+        }
+        board = nullptr;
+        ProMdl copy_mdl = nullptr;
+        CK(ProMdlnameCopy(src_mdl, snap_name, &copy_mdl));
+        if (aliases.is_object() && aliases.contains(comp_label) &&
+            aliases[comp_label].is_object()) {
+            aliases[comp_label]["source_revision"] = source.at("revision");
+            if (source.contains("aliases"))
+                aliases[comp_label]["component_aliases"] = source.at("aliases");
+        }
+        reloaded.push_back(
+            {{"label", comp_label},
+             {"snapshot_name", snap_str},
+             {"source_model_id", src_id},
+             {"old_source_revision", target.value("old_source_revision", J(nullptr))},
+             {"new_source_revision", source.at("revision")}});
+    }
+    CK(ProMdlFiletypeLoad(asm_origin, PRO_MDLFILE_UNUSED, PRO_B_FALSE, &board));
+    return {{"components_reloaded", true},
+            {"reloaded_component_count", (int)reloaded.size()},
+            {"reloaded_components", reloaded}};
+}

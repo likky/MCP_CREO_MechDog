@@ -444,7 +444,11 @@ static void execute_operation_body(const J &op) {
         stage_operation_result({{"op", kind}, {"edge_nearest", generic_edge_nearest(op)}});
     } else if (kind == "probe_points") {
         stage_operation_result({{"op", kind}, {"probe_points", generic_probe_points(op)}});
-    } else if (kind != "regenerate" && kind != "save")
+    } else if (kind == "regenerate") {
+        J rr = reload_assembly_components(op);
+        if (!rr.empty())
+            stage_operation_result(std::move(rr));
+    } else if (kind != "save")
         throw std::runtime_error("Operation is not implemented: " + kind);
     if (kind != "export" && kind != "dump_tree" && kind != "udf_inspect" &&
         kind != "mass_properties" && kind != "surface_group_measure" &&

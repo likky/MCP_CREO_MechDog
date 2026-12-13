@@ -58,7 +58,7 @@ async def creo_create_plate(
 async def creo_get_job(
     job_id: str,
     detail: Annotated[
-        Literal["compact", "poll", "summary", "full"],
+        Literal["compact", "poll", "summary", "full"] | None,
         Field(
             description=(
                 'Response detail level: "full" (default) supports section/limit/cursor pagination; '
@@ -69,10 +69,11 @@ async def creo_get_job(
                 "budgets stay without watch_files); "
                 '"summary" is the smallest view: status/revision, volume, surface area, '
                 "bounding box, topology counts, save/reload and rollback/recovery evidence "
-                "(no operations, no aliases, no sections)."
+                "(no operations, no aliases, no sections). "
+                "Also accepts response_detail as a compatibility alias (BUG-280)."
             )
         ),
-    ] = "full",
+    ] = None,
     section: Annotated[
         str | None,
         Field(
@@ -128,10 +129,26 @@ async def creo_get_job(
             ),
         ),
     ] = 0,
+    response_detail: Annotated[
+        Literal["compact", "poll", "summary", "full"] | None,
+        Field(
+            description=(
+                "BUG-280 compatibility alias for detail (matching creo_execute_plan's "
+                "response_detail parameter name). Do not pass conflicting values for detail and "
+                "response_detail."
+            )
+        ),
+    ] = None,
 ) -> dict[str, Any]:
     """Read modeling progress/result. Use detail=summary for the smallest poll (status/revision/volume/area/bounding box/counts/save-reload only, no operations), detail=compact for polling: status/revision/files/hash/volume/counts/operation outcomes held to a 32 KiB response budget (bounded samples keep total/truncated markers; failure reasons, revision, rollback and save/reload evidence are never cut); full includes complete geometry, aliases and validation. detail=poll is the explicit lightweight polling view: the same compact projection without runner_identity, budgets.watch_files, full_detail_hint and omitted_sections, while revision, failure coordinates, recovery, rollback and saved-reload evidence stay and budgets keep the timeout/stall values. For status polling, creo_session_status, creo_callback_status and creo_startup_status also accept detail='compact'. For multi-view renders pass format='jpeg' and jpeg_options={'view': 'top'|'right'|'back'|'iso'|...} to creo_export_model. Each operation result carries a zero-based index plus execution_status and effect_status, which separate whether the operation ran from whether the plan committed. Compact keeps the measured surface-chain criteria (surface_trim area_before/area_after with their status and kept_side_basis, surface_offset source_area/measured_offset_distance/direction/offset_method, project_curve length/endpoints/curve/helper/route and the solidify closure) but omits raw log text; full_detail_hint names the paginated full read (detail="full", section="operations_result", limit, cursor). Full remains the compatibility default: small jobs return the whole view inline, large jobs return one page of section records (operations_input/operations_result/result_entries) with complete and next_cursor - repeat with the same section, limit and cursor to fetch remaining pages; a terminal job's pages stay retrievable. section/cursor require detail=full. Recovery failures may include reason, failure_phase and recovery_pending_released; success normally omits failure_phase, so use status and the public server version to interpret absent fields. detail=compact accepts an optional sections array naming result blocks (operations, preview, inspection, recolor, geometry_deviation, feature_errors and per-operation blocks such as extrude_depth, profile, parameters); only named blocks remain, outcome/revision/rollback/save-reload evidence and operation identity always stay, and the response reports sections_applied plus omitted_sections. detail=poll accepts the same sections but omits omitted_sections. An empty array keeps only that evidence. sections require detail=compact or detail=poll; an unknown block name is rejected with isError listing every known name, without reading or changing the job. wait_seconds (0-300, default 0) long-polls the persisted job record only: terminal statuses return immediately, expiry returns the current status with wait_seconds/waited_seconds/wait_expired, and the wait never creates a job, holds the Toolkit channel lock, changes a timeout, resubmits or cancels the job when interrupted."""
+    if detail is not None and response_detail is not None and detail != response_detail:
+        raise ValueError(
+            f"Conflicting values for detail={detail!r} and response_detail={response_detail!r}; "
+            "pass only one of them"
+        )
+    effective_detail = detail if detail is not None else (response_detail or "full")
     return await _facade.invoke(
-        bridge.get_job, job_id, detail, section, limit, cursor, sections, wait_seconds
+        bridge.get_job, job_id, effective_detail, section, limit, cursor, sections, wait_seconds
     )
 
 

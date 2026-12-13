@@ -802,15 +802,14 @@ J generic_round(const J &op, bool chamfer) {
             preview["size"] = req_size;
         if (!edge_filter_receipts.empty())
             preview["edge_filter_matches"] = edge_filter_receipts;
-        DegenerateRoundPair deg;
-        if (!chamfer && req_size > 0.0 &&
-            find_degenerate_full_round_pair(resolved_refs, req_size, preview_mm_scale, deg)) {
-            preview["degenerate_full_round"] = {
-                {"edge_id_1", deg.a},
-                {"edge_id_2", deg.b},
-                {"edge_distance_mm", deg.distance_mm},
-                {"requested_size_mm", req_size},
-                {"guidance", degenerate_full_round_guidance(req_size, deg)}};
+        if (!chamfer && req_size > 0.0) {
+            auto deg_pairs =
+                find_all_degenerate_full_round_pairs(resolved_refs, req_size, preview_mm_scale);
+            if (!deg_pairs.empty()) {
+                preview["degenerate_full_round"] = degenerate_full_round_json(
+                    deg_pairs, req_size,
+                    degenerate_full_round_guidance(req_size, deg_pairs.front(), deg_pairs.size()));
+            }
         }
         return preview;
     }
@@ -966,10 +965,13 @@ J generic_round(const J &op, bool chamfer) {
         const std::string base_label = op.at("label").get<std::string>();
         const double seq_req_size =
             op.contains("size") && op["size"].is_number() ? op["size"].get<double>() : 0.0;
-        // BUG-268: detect 2*size full-round pairs before sequential rounds consume edges.
-        DegenerateRoundPair pre_degenerate;
-        const bool pre_degenerate_full_round =
-            find_degenerate_full_round_pair(resolved_refs, seq_req_size, mm_scale, pre_degenerate);
+        // BUG-268 / BUG-280 (P1-5): detect all 2*size twin pairs before sequential rounds consume
+        // edges.
+        const auto pre_deg_pairs =
+            find_all_degenerate_full_round_pairs(resolved_refs, seq_req_size, mm_scale);
+        const bool pre_degenerate_full_round = !pre_deg_pairs.empty();
+        const DegenerateRoundPair pre_degenerate =
+            pre_degenerate_full_round ? pre_deg_pairs.front() : DegenerateRoundPair{};
         J seq_ids = J::array();
         J per_ref = J::array();
         J per_edge = J::array();
@@ -1021,15 +1023,12 @@ J generic_round(const J &op, bool chamfer) {
                 // BUG-268: report pre-loop 2*size full-round conflict before probing.
                 std::string degenerate_guidance;
                 if (pre_degenerate_full_round) {
-                    degenerate_guidance =
-                        degenerate_full_round_guidance(seq_req_size, pre_degenerate);
+                    degenerate_guidance = degenerate_full_round_guidance(
+                        seq_req_size, pre_degenerate, pre_deg_pairs.size());
                     diag["failure_class"] = "degenerate_full_round";
                     diag["guidance"] = degenerate_guidance;
-                    diag["degenerate_full_round"] = {
-                        {"edge_id_1", pre_degenerate.a},
-                        {"edge_id_2", pre_degenerate.b},
-                        {"edge_distance_mm", pre_degenerate.distance_mm},
-                        {"requested_size_mm", seq_req_size}};
+                    diag["degenerate_full_round"] =
+                        degenerate_full_round_json(pre_deg_pairs, seq_req_size);
                 }
                 std::string base =
                     sf_err.empty() ? "round sequential reference failed regeneration" : sf_err;
@@ -1045,7 +1044,7 @@ J generic_round(const J &op, bool chamfer) {
                     const std::string skip_reason = classify_skipped_edge_reason(
                         eid, seq_req_size,
                         diag.contains("edge_diagnostics") ? diag["edge_diagnostics"] : J::array(),
-                        pre_degenerate_full_round, pre_degenerate);
+                        pre_deg_pairs);
                     J failure = {{"index", (int)i},
                                  {"edge_id", eid >= 0 ? J(eid) : J(nullptr)},
                                  {"reference", resolved_refs[i]},
@@ -1177,6 +1176,8 @@ J generic_round(const J &op, bool chamfer) {
                 {"degradation_reason", "some_references_failed_in_sequential_skip_failed_mode"},
                 {"per_edge", per_edge},
                 {"failed_references", failed_per_ref}};
+            if (pre_degenerate_full_round)
+                deg["degenerate_full_round_pairs"] = degenerate_pairs_json(pre_deg_pairs);
             details.update(deg);
             details["degraded"] = true;
             stage_operation_result({{"round_degradation", std::move(deg)}});
@@ -1213,9 +1214,9 @@ J generic_round(const J &op, bool chamfer) {
         const std::string base_label = op.at("label").get<std::string>();
         const double salv_req_size =
             op.contains("size") && op["size"].is_number() ? op["size"].get<double>() : 0.0;
-        DegenerateRoundPair salv_deg;
-        const bool salv_has_deg = !chamfer && find_degenerate_full_round_pair(
-                                                  resolved_refs, salv_req_size, mm_scale, salv_deg);
+        const auto salv_deg_pairs =
+            !chamfer ? find_all_degenerate_full_round_pairs(resolved_refs, salv_req_size, mm_scale)
+                     : std::vector<DegenerateRoundPair>{};
         J salvage_ids = J::array();
         J salvage_per_edge = J::array();
         J salvage_failed = J::array();
@@ -1270,7 +1271,7 @@ J generic_round(const J &op, bool chamfer) {
                 } catch (...) {
                 }
                 const std::string skip_reason =
-                    classify_skipped_edge_reason(eid, salv_req_size, ed, salv_has_deg, salv_deg);
+                    classify_skipped_edge_reason(eid, salv_req_size, ed, salv_deg_pairs);
                 const std::string err_text =
                     rf_err.empty() ? "round reference failed regeneration" : rf_err;
                 J failure = {{"index", (int)i},
@@ -1393,24 +1394,22 @@ J generic_round(const J &op, bool chamfer) {
         // consumes the full width between two selected edges. That is a
         // geometric full round; telling the caller to shrink the radius or
         // switch reference_mode sends them in circles.
-        DegenerateRoundPair degenerate;
         double degenerate_size = 0.0;
         if (op.contains("size") && op["size"].is_number())
             degenerate_size = op["size"].get<double>();
         else if (op.contains("distance_1") && op["distance_1"].is_number())
             degenerate_size = op["distance_1"].get<double>();
-        const bool degenerate_full_round =
-            !chamfer &&
-            find_degenerate_full_round_pair(resolved_refs, degenerate_size, mm_scale, degenerate);
+        const auto deg_pairs =
+            !chamfer
+                ? find_all_degenerate_full_round_pairs(resolved_refs, degenerate_size, mm_scale)
+                : std::vector<DegenerateRoundPair>{};
+        const bool degenerate_full_round = !deg_pairs.empty();
         if (degenerate_full_round) {
-            const std::string degenerate_guidance =
-                degenerate_full_round_guidance(degenerate_size, degenerate);
+            const std::string degenerate_guidance = degenerate_full_round_guidance(
+                degenerate_size, deg_pairs.front(), deg_pairs.size());
             diag["failure_class"] = "degenerate_full_round";
             diag["guidance"] = degenerate_guidance;
-            diag["degenerate_full_round"] = {{"edge_id_1", degenerate.a},
-                                             {"edge_id_2", degenerate.b},
-                                             {"edge_distance_mm", degenerate.distance_mm},
-                                             {"requested_size_mm", degenerate_size}};
+            diag["degenerate_full_round"] = degenerate_full_round_json(deg_pairs, degenerate_size);
         }
         if (multi_ref) {
             J probe = probe_round_references(resolved_refs, op.at("references"), build_round_tree);

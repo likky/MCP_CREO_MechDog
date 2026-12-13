@@ -46,10 +46,12 @@ static bool sample_edge_points(int edge_id, double mm_scale,
     return true;
 }
 
-static bool find_degenerate_full_round_pair(const J &refs, double size_mm, double mm_scale,
-                                            DegenerateRoundPair &pair) {
+static std::vector<DegenerateRoundPair> find_all_degenerate_full_round_pairs(const J &refs,
+                                                                             double size_mm,
+                                                                             double mm_scale) {
+    std::vector<DegenerateRoundPair> out;
     if (!(size_mm > 0.0))
-        return false;
+        return out;
     std::vector<int> ids;
     for (const auto &ref : refs) {
         int id = -1;
@@ -57,14 +59,17 @@ static bool find_degenerate_full_round_pair(const J &refs, double size_mm, doubl
             ids.push_back(id);
     }
     if (ids.size() < 2)
-        return false;
+        return out;
     std::vector<std::vector<std::array<double, 3>>> samples(ids.size());
     for (size_t i = 0; i < ids.size(); ++i)
         sample_edge_points(ids[i], mm_scale, samples[i]);
     const double target = 2.0 * size_mm;
     const double tol = std::max(0.05, 0.02 * target);
-    bool found = false;
-    double best_miss = std::numeric_limits<double>::infinity();
+    struct RankedPair {
+        double miss;
+        DegenerateRoundPair pair;
+    };
+    std::vector<RankedPair> ranked;
     for (size_t i = 0; i < ids.size(); ++i) {
         if (samples[i].empty())
             continue;
@@ -81,21 +86,60 @@ static bool find_degenerate_full_round_pair(const J &refs, double size_mm, doubl
             if (!std::isfinite(min_distance) || min_distance <= 1e-6)
                 continue;
             const double miss = std::fabs(min_distance - target);
-            if (miss <= tol && miss < best_miss) {
-                best_miss = miss;
-                pair = {ids[i], ids[j], min_distance};
-                found = true;
-            }
+            if (miss <= tol)
+                ranked.push_back({miss, {ids[i], ids[j], min_distance}});
         }
     }
-    return found;
+    std::sort(ranked.begin(), ranked.end(),
+              [](const RankedPair &x, const RankedPair &y) { return x.miss < y.miss; });
+    out.reserve(ranked.size());
+    for (const auto &item : ranked)
+        out.push_back(item.pair);
+    return out;
+}
+
+static bool find_degenerate_full_round_pair(const J &refs, double size_mm, double mm_scale,
+                                            DegenerateRoundPair &pair) {
+    auto all = find_all_degenerate_full_round_pairs(refs, size_mm, mm_scale);
+    if (all.empty())
+        return false;
+    pair = all.front();
+    return true;
+}
+
+static J degenerate_pairs_json(const std::vector<DegenerateRoundPair> &pairs, size_t limit = 24) {
+    J arr = J::array();
+    for (size_t i = 0; i < pairs.size() && i < limit; ++i) {
+        arr.push_back({{"edge_id_1", pairs[i].a},
+                       {"edge_id_2", pairs[i].b},
+                       {"edge_distance_mm", pairs[i].distance_mm}});
+    }
+    return arr;
+}
+
+static J degenerate_full_round_json(const std::vector<DegenerateRoundPair> &pairs, double req_size,
+                                    const std::string &guidance = "") {
+    const auto &deg = pairs.front();
+    J out = {{"edge_id_1", deg.a},
+             {"edge_id_2", deg.b},
+             {"edge_distance_mm", deg.distance_mm},
+             {"requested_size_mm", req_size},
+             {"mutually_exclusive", true},
+             {"twin_pair_count", (int)pairs.size()},
+             {"pairs", degenerate_pairs_json(pairs)}};
+    if (!guidance.empty())
+        out["guidance"] = guidance;
+    return out;
 }
 
 static std::string classify_skipped_edge_reason(int eid, double req_size, const J &edge_diags,
-                                                bool has_degenerate_pair,
-                                                const DegenerateRoundPair &deg) {
-    if (has_degenerate_pair && eid >= 0 && (eid == deg.a || eid == deg.b))
-        return "degenerate_full_round";
+                                                const std::vector<DegenerateRoundPair> &deg_pairs) {
+    if (eid >= 0) {
+        for (const auto &deg : deg_pairs) {
+            if (eid == deg.a || eid == deg.b)
+                return "degenerate_full_round";
+        }
+    }
     if (edge_diags.is_array() && !edge_diags.empty()) {
         const J &ed = edge_diags[0];
         if (ed.contains("dihedral_angle_deg") && ed["dihedral_angle_deg"].is_number()) {
@@ -246,16 +290,26 @@ static std::string format_full_round_error_suffix(const J &fr) {
     return suffix;
 }
 
-static std::string degenerate_full_round_guidance(double size_mm, const DegenerateRoundPair &pair) {
-    char buf[640];
+static std::string degenerate_full_round_guidance(double size_mm, const DegenerateRoundPair &pair,
+                                                  size_t total_pairs = 1) {
+    char count_note[64] = {};
+    if (total_pairs > 1)
+        std::snprintf(count_note, sizeof(count_note), "; %zu opposing twin pairs found",
+                      total_pairs);
+    char buf[960];
     std::snprintf(
         buf, sizeof(buf),
-        "edges %d and %d are %.4g mm apart, which is 2*requested size (%.4g mm): the radius "
-        "consumes the full local width, so this is a degenerate full round, not a smaller "
-        "fillet. Resubmit with surface_type='full_round' and references=[{\"edges\": "
+        "edges %d and %d are %.4g mm apart, which is 2*requested size (%.4g mm%s): these "
+        "opposing twin edges are mutually exclusive in the same round feature/batch because the "
+        "radius consumes the full local width (degenerate full round). Preferred fix for "
+        "thin-plate perimeters: split opposing edges by adjacent face into separate creo_round "
+        "calls (one face loop per call), or use reference_mode='sequential' with "
+        "on_reference_failure='skip_failed' and inspect per_edge. For simple straight/open end "
+        "faces only, you may resubmit with surface_type='full_round' and references=[{\"edges\": "
         "[{\"kind\": \"edge\", \"id\": %d}, {\"kind\": \"edge\", \"id\": %d}]}] (omit size "
         "or keep it only as an echo), or supply the three surfaces [side1, side2, end_band] "
         "for a surface full round; alternatively reduce size below %.4g mm.",
-        pair.a, pair.b, pair.distance_mm, size_mm, pair.a, pair.b, pair.distance_mm * 0.5);
+        pair.a, pair.b, pair.distance_mm, size_mm, count_note, pair.a, pair.b,
+        pair.distance_mm * 0.5);
     return buf;
 }

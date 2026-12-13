@@ -228,6 +228,86 @@ def _mirror_mapping(sketch_plane: str, mirror_plane: str) -> tuple[bool, bool, b
     )
 
 
+def _reflect_plane_reference(ref: Any, mirror_plane: str) -> dict[str, Any] | None:
+    """Reflect a sketch plane's geometric reference across a principal plane (BUG-280 P2-5)."""
+    if not isinstance(ref, dict):
+        return None
+    kind = ref.get("kind")
+    if kind == "plane":
+        normal = ref.get("normal")
+        if not isinstance(normal, list) or len(normal) != 3:
+            return None
+        mir = copy.deepcopy(ref)
+        mir["normal"] = _reflect_vec3(normal, mirror_plane)
+        return mir
+    if kind == "datum_plane":
+        axis = str(ref.get("axis", "")).lower()
+        if axis not in ("x", "y", "z"):
+            return None
+        mir = copy.deepcopy(ref)
+        reflected_axis = {"YZ": "x", "XZ": "y", "XY": "z"}[mirror_plane]
+        if axis == reflected_axis and mir.get("offset") is not None:
+            mir["offset"] = -float(mir["offset"])
+        return mir
+    if kind == "geometry_selector":
+        return _mirror_geometry_selector(ref, mirror_plane)
+    return None
+
+
+def _mirror_dict_sketch_plane(
+    sk_plane: dict[str, Any],
+    mirror_plane: str,
+) -> tuple[dict[str, Any], bool, bool, bool] | None:
+    """Reflect an explicit dict sketch plane across a principal mirror plane.
+
+    Returns ``(mirrored_plane, flip_dir, flip_u, flip_v)`` or ``None`` if the
+    plane lacks an explicit reflectable frame (e.g. raw topology ID or no
+    explicit axes on a face reference).
+
+    Math: for reflection R across ``mirror_plane`` (det R = -1), setting
+    ``origin' = R(origin)``, ``u' = R(u)``, ``v' = -R(v)`` gives
+    ``n' = u' x v' = +R(n)`` (exact outward normal alignment) and maps 2D
+    ``(a, b)`` to ``(a, -b)`` (``flip_v=True``) while preserving extrusion
+    ``direction``, ``depth``, ``depth2``, and ``into_material``.
+    """
+    if not isinstance(sk_plane, dict):
+        return None
+    has_ref = sk_plane.get("reference") is not None
+    has_u = isinstance(sk_plane.get("u_axis"), list) and len(sk_plane["u_axis"]) == 3
+    has_v = isinstance(sk_plane.get("v_axis"), list) and len(sk_plane["v_axis"]) == 3
+    has_n = isinstance(sk_plane.get("normal"), list) and len(sk_plane["normal"]) == 3
+    has_o = isinstance(sk_plane.get("origin"), list) and len(sk_plane["origin"]) == 3
+
+    # Must have an explicit 2D basis (u_axis + v_axis, or normal + u_axis, or normal + v_axis).
+    if not ((has_u and has_v) or (has_n and has_u) or (has_n and has_v)):
+        return None
+    if not has_ref and not has_o:
+        return None
+
+    mir = copy.deepcopy(sk_plane)
+    if has_ref:
+        mir_ref = _reflect_plane_reference(sk_plane["reference"], mirror_plane)
+        if mir_ref is None:
+            return None
+        mir["reference"] = mir_ref
+
+    if has_o:
+        mir["origin"] = _reflect_vec3(sk_plane["origin"], mirror_plane)
+    if has_n:
+        mir["normal"] = _reflect_vec3(sk_plane["normal"], mirror_plane)
+
+    if has_u:
+        mir["u_axis"] = _reflect_vec3(sk_plane["u_axis"], mirror_plane)
+        if has_v:
+            rv = _reflect_vec3(sk_plane["v_axis"], mirror_plane)
+            mir["v_axis"] = [-rv[0], -rv[1], -rv[2]]
+        return mir, False, False, True
+
+    # Only normal + v_axis specified: keep v' = R(v), so u' = v' x n' -> flip_u=True.
+    mir["v_axis"] = _reflect_vec3(sk_plane["v_axis"], mirror_plane)
+    return mir, False, True, False
+
+
 def adapt_mirrored_extrudes(
     operations: list[dict[str, Any]],
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -267,17 +347,30 @@ def adapt_mirrored_extrudes(
                 )
             src_sketch = sketches_by_label[src_label]
             sk_plane = src_sketch.get("plane", "XY")
-            if not isinstance(sk_plane, str) or sk_plane not in ("XY", "XZ", "YZ"):
-                raise ValueError(
-                    "mirror_plane currently supports sketches on principal planes XY, XZ, or YZ"
-                )
             if src_sketch.get("dimensions") or src_sketch.get("constraints"):
                 raise ValueError(
                     "mirror_plane requires a coordinate/unconstrained sketch without "
                     "explicit sketch dimensions or constraints"
                 )
+            mir_dict_plane: dict[str, Any] | None = None
+            if isinstance(sk_plane, str) and sk_plane in ("XY", "XZ", "YZ"):
+                flip_offset, flip_dir, flip_u, flip_v = _mirror_mapping(sk_plane, mirror_plane)
+            elif isinstance(sk_plane, dict):
+                reflected = _mirror_dict_sketch_plane(sk_plane, mirror_plane)
+                if reflected is None:
+                    raise ValueError(
+                        "mirror_plane for non-principal dict sketch planes requires an explicit "
+                        "reflectable frame (origin/normal/u_axis/v_axis and, if reference is set, "
+                        "a geometric plane, datum_plane, or geometry_selector reference)"
+                    )
+                mir_dict_plane, flip_dir, flip_u, flip_v = reflected
+                flip_offset = False
+            else:
+                raise ValueError(
+                    "mirror_plane supports sketches on principal planes XY, XZ, YZ or explicit "
+                    "dict sketch planes with reflectable axes"
+                )
 
-            flip_offset, flip_dir, flip_u, flip_v = _mirror_mapping(sk_plane, mirror_plane)
             orig_ext = {k: v for k, v in op.items() if k != "mirror_plane"}
             out.append(orig_ext)
 
@@ -286,7 +379,9 @@ def adapt_mirrored_extrudes(
 
             mir_sketch = copy.deepcopy(src_sketch)
             mir_sketch["label"] = mir_sketch_label
-            if flip_offset:
+            if mir_dict_plane is not None:
+                mir_sketch["plane"] = mir_dict_plane
+            elif flip_offset:
                 mir_sketch["offset"] = -float(src_sketch.get("offset", 0.0))
             mir_sketch["entities"] = _mirrored_entities(src_sketch, flip_u, flip_v)
             sketches_by_label[mir_sketch_label] = mir_sketch
@@ -606,24 +701,41 @@ def adapt_feature_mirrors(
                                 )
                             src_sketch = sketches_by_label[src_sk_label]
                             sk_plane = src_sketch.get("plane", "XY")
-                            if (
-                                not isinstance(sk_plane, str)
-                                or sk_plane not in ("XY", "XZ", "YZ")
-                                or src_sketch.get("dimensions")
-                                or src_sketch.get("constraints")
-                            ):
+                            if src_sketch.get("dimensions") or src_sketch.get("constraints"):
                                 raise ValueError(
                                     f"mirror '{base_label}' cannot expand extrude '{ref_label}': "
                                     f"source sketch '{src_sk_label}' must be an unconstrained "
-                                    "coordinate sketch on principal plane XY, XZ, or YZ"
+                                    "coordinate sketch"
                                 )
-                            flip_offset, flip_dir, flip_u, flip_v = _mirror_mapping(
-                                sk_plane, mirror_plane
-                            )
+                            mir_dict_plane = None
+                            if isinstance(sk_plane, str) and sk_plane in ("XY", "XZ", "YZ"):
+                                flip_offset, flip_dir, flip_u, flip_v = _mirror_mapping(
+                                    sk_plane, mirror_plane
+                                )
+                            elif isinstance(sk_plane, dict):
+                                reflected = _mirror_dict_sketch_plane(sk_plane, mirror_plane)
+                                if reflected is None:
+                                    raise ValueError(
+                                        f"mirror '{base_label}' cannot expand extrude '{ref_label}': "
+                                        f"source sketch '{src_sk_label}' dict plane must supply an "
+                                        "explicit reflectable frame (u_axis/v_axis or normal+axis "
+                                        "with geometric reference)"
+                                    )
+                                mir_dict_plane, flip_dir, flip_u, flip_v = reflected
+                                flip_offset = False
+                            else:
+                                raise ValueError(
+                                    f"mirror '{base_label}' cannot expand extrude '{ref_label}': "
+                                    f"source sketch '{src_sk_label}' must be an unconstrained "
+                                    "coordinate sketch on principal plane XY, XZ, YZ or an "
+                                    "explicit reflectable dict plane"
+                                )
                             mir_sk_label = _unique_label(src_sk_label, "_mir", used_labels)
                             mir_sketch = copy.deepcopy(src_sketch)
                             mir_sketch["label"] = mir_sk_label
-                            if flip_offset:
+                            if mir_dict_plane is not None:
+                                mir_sketch["plane"] = mir_dict_plane
+                            elif flip_offset:
                                 mir_sketch["offset"] = -float(src_sketch.get("offset", 0.0))
                             mir_sketch["entities"] = _mirrored_entities(src_sketch, flip_u, flip_v)
                             mir_ext = copy.deepcopy(src_ext)

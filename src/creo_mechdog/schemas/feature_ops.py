@@ -154,3 +154,10 @@ class GenericFeatureOp(StrictModel):
 
 class SimpleOp(StrictModel):
     op: Literal["regenerate", "save"]
+    reload_components: bool = False
+
+    @model_validator(mode="after")
+    def _validate_reload_components(self) -> SimpleOp:
+        if self.reload_components and self.op != "regenerate":
+            raise ValueError("reload_components is only valid for op='regenerate'")
+        return self

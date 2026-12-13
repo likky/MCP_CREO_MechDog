@@ -1796,6 +1796,53 @@ def submit(
                         "A drawing cannot be inserted as an assembly component; "
                         "insert an owned part, sheetmetal or assembly model"
                     )
+            elif op["op"] == "regenerate" and not new and actual_type == "assembly":
+                # BUG-280 (P3-9): inspect assembly component aliases for newer source revisions.
+                asm_aliases = model_registry.aliases_of(model)
+                stale_sources: list[dict] = []
+                reload_targets: list[dict] = []
+                for comp_label, entry in asm_aliases.items():
+                    if not isinstance(entry, dict) or entry.get("op") != "assemble_component":
+                        continue
+                    src_id = entry.get("source_model_id")
+                    snap_name = entry.get("snapshot_name")
+                    old_rev = entry.get("source_revision")
+                    if not isinstance(src_id, str) or not isinstance(snap_name, str):
+                        continue
+                    try:
+                        src_model = model_info(src_id)
+                    except Exception:
+                        continue
+                    new_rev = src_model.get("revision")
+                    if new_rev == old_rev:
+                        continue
+                    stale_sources.append(
+                        {
+                            "label": comp_label,
+                            "source_model_id": src_id,
+                            "snapshot_revision": old_rev,
+                            "latest_source_revision": new_rev,
+                        }
+                    )
+                    if op.get("reload_components"):
+                        components.update(component_graph(src_model, model_id))
+                        reload_targets.append(
+                            {
+                                "label": comp_label,
+                                "feature_id": entry.get("feature_id"),
+                                "snapshot_name": snap_name,
+                                "source_model_id": src_id,
+                                "source_model_type": src_model.get(
+                                    "model_type", entry.get("source_model_type", "part")
+                                ),
+                                "old_source_revision": old_rev,
+                                "new_source_revision": new_rev,
+                            }
+                        )
+                if op.get("reload_components"):
+                    op["reload_targets"] = reload_targets
+                elif stale_sources:
+                    op["stale_component_sources"] = stale_sources
         # DEV-047 T09: a replay plan binds the source revision/file digest it was
         # planned against. Re-read the registry and file bytes under the channel
         # lock so a source edit or external byte change is refused before a job

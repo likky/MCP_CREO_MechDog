@@ -405,7 +405,16 @@ CHECK_INTERFERENCE_KEYS = (
     "warning",
 )
 
+REGENERATE_KEYS = (
+    "components_reloaded",
+    "reloaded_component_count",
+    "reloaded_components",
+    "stale_component_sources",
+    "note",
+)
+
 _OPERATION_CRITERIA: dict[str, tuple[str, ...]] = {
+    "regenerate": REGENERATE_KEYS,
     "assemble_component": ASSEMBLY_POSE_KEYS,
     "component_placement": ASSEMBLY_POSE_KEYS,
     "check_interference": CHECK_INTERFERENCE_KEYS,
@@ -508,7 +517,7 @@ def compact_operation(operation: dict[str, Any]) -> dict[str, Any]:
     projected = {key: operation[key] for key in operation_keys(operation) if key in operation}
     weld = projected.get("endpoint_weld")
     if isinstance(weld, dict):
-        projected["endpoint_weld"] = {
+        projected_weld = {
             key: weld[key]
             for key in (
                 "policy",
@@ -526,6 +535,10 @@ def compact_operation(operation: dict[str, Any]) -> dict[str, Any]:
             )
             if key in weld
         }
+        refused_items = weld.get("refused")
+        if isinstance(refused_items, list) and refused_items:
+            projected_weld["refused"] = refused_items[:4]
+        projected["endpoint_weld"] = projected_weld
     normalization = projected.get("arc_endpoint_normalization")
     if isinstance(normalization, dict):
         projected["arc_endpoint_normalization"] = {
