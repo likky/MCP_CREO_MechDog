@@ -4,7 +4,7 @@
   "previous_version": "0.70.0",
   "previous_release_tag": "v0.70.0",
   "previous_release_commit": "bb4abcedb948c812bc627314c48b9de2729a2d50",
-  "remote_verification": "pending",
+  "remote_verification": "verified",
   "delivery_ids": [
     "FEAT-159",
     "BUG-280"

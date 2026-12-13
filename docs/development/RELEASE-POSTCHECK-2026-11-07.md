@@ -13,6 +13,24 @@
 
 种子包 SHA256 为 `11cc59196810bbd8dcfddb87de3cf57d0369dbd07d360627c89fb63e460e6104`，12 枚种子共 30 个文件，两次独立构包一致。源码包与种子包的摘要分别位于同名 sidecar。发布后执行，当前未验证。[GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.71.0)
 
+### v0.71.0 发布后核对
+
+2026-12-13（UTC `2026-12-13T03:54:00Z` / 北京时间 `2026-12-13T11:54:00+08:00`）核对 GitHub Release（Release `480069377`，发布于 `2026-12-13T03:53:34Z`，非草稿、非 Pre-release，远端附注标签 `65fbf78ecbf3540b89ca73f76f2b793e1197fee6` 解引用为目标提交 `12b7886b22a86a62d9cf614c65c5eab8ad2b098f`）：四附件与 Release 正文均已通过 `gh release download v0.71.0` / `gh api` 从远端逐个下载复核，`tools/check_release_assets.py --tag v0.71.0 --dir ... --body-file ...` 退出码 0，输出 `local_verified: four assets present; both sidecars match (version 0.71.0); release body self-proof verified`。
+
+| 附件 | 字节数 | 下载实算及 API SHA256 |
+| --- | ---: | --- |
+| `MCP_CREO_MechDog-0.71.0-source.zip` | 7,155,220 | `77aa790f91f0e199e367ce2cff5b097cae85309841699e523c7576ca8368bc8b` |
+| `MCP_CREO_MechDog-0.71.0-source.zip.sha256` | 101 | `6e42e189db4622926de37114a3e1d5d4a392d53a1313d4ad9e65a5b7e018f095` |
+| `MCP_CREO_MechDog-0.71.0-seed-library.zip` | 672,494 | `11cc59196810bbd8dcfddb87de3cf57d0369dbd07d360627c89fb63e460e6104` |
+| `MCP_CREO_MechDog-0.71.0-seed-library.zip.sha256` | 107 | `6a71305b4225fec7e55cf2c387253dd70f18241e1c40ddb1ab511046b2ce67bb` |
+
+- `MCP_CREO_MechDog-0.71.0-source.zip`
+- `MCP_CREO_MechDog-0.71.0-source.zip.sha256`
+- `MCP_CREO_MechDog-0.71.0-seed-library.zip`
+- `MCP_CREO_MechDog-0.71.0-seed-library.zip.sha256`
+
+工作树 `12b7886b` 上 `tools/test_unit.py`（run_id `2c52ad8839014ed28c923815e256427b`）共登记 5421 项，其中 14 项跳过，失败与错误均为 0。
+
 ## v0.70.0（2026-12-12，打包时点）
 
 交付 2 张工作卡（公开工具 130，内置种子 12 枚）：无引用解析草图平面（`origin+normal/u_axis/v_axis` 直建）、多点 `datum_points` 单点名给 `through_points` 引用、`round` 统一逐边回执 `per_edge` 与 `full_round` 失败双边边距/共享面诊断、`creo_get_job` 单条超预算 op 降级摘要与 `operations_result[i]` 字段子树分页、`edge_filter` 二面角范围与共面边排除、`mirror` 跨任务已有拉伸特征 3D 镜像重放、`merged_counts.logical_edges`、允许归档 `failed` 模型、P3 易踩坑修复及 `creo-modeling` 调用端建模 skill。[版本说明](../release-notes/RELEASE_NOTES_0.70.0.md) · [发布记录](../validation/RELEASE-0.70.0.md)
