@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "display_freeze.h"
 #include "worker_core.h"
 #include <cstdio>
 #include <cstdarg>
@@ -195,8 +196,19 @@ ProFeature create(ProElement root, ProFeatureCreateOptions opt) {
     ProSelection s = nullptr;
     CK(ProSelectionAlloc(nullptr, &mi, &s));
     ProFeatureCreateOptions *opts = nullptr;
-    CK(ProArrayAlloc(1, sizeof(ProFeatureCreateOptions), 1, (ProArray *)&opts));
-    opts[0] = opt;
+    if (mechdog::display_freeze_active() && opt != PRO_FEAT_CR_DO_NOT_DISPLAY) {
+        if (opt == PRO_FEAT_CR_NO_OPTS) {
+            CK(ProArrayAlloc(1, sizeof(ProFeatureCreateOptions), 1, (ProArray *)&opts));
+            opts[0] = PRO_FEAT_CR_DO_NOT_DISPLAY;
+        } else {
+            CK(ProArrayAlloc(2, sizeof(ProFeatureCreateOptions), 1, (ProArray *)&opts));
+            opts[0] = opt;
+            opts[1] = PRO_FEAT_CR_DO_NOT_DISPLAY;
+        }
+    } else {
+        CK(ProArrayAlloc(1, sizeof(ProFeatureCreateOptions), 1, (ProArray *)&opts));
+        opts[0] = opt;
+    }
     ProFeature feat = {};
     ProErrorlist es = {};
     ProError err = ProFeatureWithoptionsCreate(s, root, opts, PRO_REGEN_NO_FLAGS, &feat, &es);

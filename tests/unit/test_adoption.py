@@ -238,6 +238,8 @@ class AdoptionMcpContract(unittest.IsolatedAsyncioTestCase):
         cls.temporary.cleanup()
 
     def client(self):
+        import os
+
         from mcp import Client
         from mcp.client.stdio import StdioServerParameters
 
@@ -252,6 +254,7 @@ class AdoptionMcpContract(unittest.IsolatedAsyncioTestCase):
                     "--serve",
                 ],
                 cwd=str(ROOT),
+                env={**os.environ, "CREO_MCP_TOOL_PROFILE": "full"},
             ),
             read_timeout_seconds=90,
         )

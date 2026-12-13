@@ -56,10 +56,17 @@ def _capabilities_payload(tool_entries: list[dict[str, Any]]) -> dict[str, Any]:
         else {"status": "No multisection Blend integration summary yet"},
     }
     artifacts = _facade.callback_setup_status(bridge.ROOT / "build")
+    tool_profile, tool_profile_source = (
+        _facade.mcp.current_tool_profile()
+        if hasattr(_facade.mcp, "current_tool_profile")
+        else ("full", "default")
+    )
     return {
         "name": "MCP_CREO_MechDog",
         "version": _facade.VERSION,
         "server_version": _facade.VERSION,
+        "tool_profile": tool_profile,
+        "tool_profile_source": tool_profile_source,
         "update": _facade.updates.snapshot(),
         "runtime": {
             "python_executable": sys.executable,

@@ -1,6 +1,7 @@
 // generic_solid.cpp - DEV-004 P3: one domain of the generic job.
 // The split of generic.cpp; shared symbols live in generic_internal.h.
 #include "pch.h"
+#include "display_freeze.h"
 #include "generic_api.h"
 #include "generic_internal.h"
 
@@ -1038,7 +1039,7 @@ J generic_redefine_solidify_body(const J &op) {
     // and crashes the worker (observed 2026-11-20 on Creo 10 / release 42).
     ProFeatureCreateOptions *rd_opts = nullptr;
     CK(ProArrayAlloc(1, sizeof(ProFeatureCreateOptions), 1, (ProArray *)&rd_opts));
-    rd_opts[0] = PRO_FEAT_CR_NO_OPTS;
+    rd_opts[0] = mechdog::effective_default_create_opt();
     ProErrorlist rd_errors = {};
     log("FEAT070 redefine feature=%d strategy=%s\n", fid, strategy.c_str());
     ProError redefine_code =

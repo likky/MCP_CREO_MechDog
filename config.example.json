@@ -13,5 +13,6 @@
   "creo_startup_psf": null,
   "creo_startup_args": [],
   "creo_worker_launch": "auto",
-  "stl_deviation": null
+  "stl_deviation": null,
+  "tool_profile": "compact"
 }

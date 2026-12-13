@@ -279,6 +279,25 @@ from creo_mechdog.surface_ops import (
 )
 from creo_mechdog.validation_errors import operation_validation_error
 
+VerifyMode = Literal["memory", "final_reload", "every_step_reload"]
+VERIFY_MODES: tuple[str, ...] = ("memory", "final_reload", "every_step_reload")
+DEFAULT_VERIFY_MODE: VerifyMode = "final_reload"
+
+
+def normalize_verify_mode(value: str | None) -> VerifyMode:
+    """Validate and normalize verify_mode before any job is created."""
+    if value is None:
+        return DEFAULT_VERIFY_MODE
+    if not isinstance(value, str):
+        raise ValueError(
+            f"verify_mode must be one of {list(VERIFY_MODES)}, got {type(value).__name__}"
+        )
+    normalized = value.strip()
+    if normalized not in VERIFY_MODES:
+        raise ValueError(f"Unknown verify_mode {value!r}; expected one of {list(VERIFY_MODES)}")
+    return normalized  # type: ignore[return-value]
+
+
 Operation = Annotated[
     Union[
         FeatureGroupOp,

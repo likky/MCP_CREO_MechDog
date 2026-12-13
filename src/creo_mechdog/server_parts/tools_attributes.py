@@ -16,6 +16,7 @@ import creo_mechdog.server as _facade
 from creo_mechdog import bridge
 from creo_mechdog import generic_bridge as general
 from creo_mechdog.appearance import preview_recolor, submit_recolor
+from creo_mechdog.schema import VerifyMode
 from creo_mechdog.server_parts.base import CREATE, READ
 
 
@@ -84,7 +85,11 @@ async def creo_recolor_part(
 
 
 async def creo_set_sketch_dimensions(
-    model_id: str, expected_revision: int, sketch: str | int, values: dict[str, float]
+    model_id: str,
+    expected_revision: int,
+    sketch: str | int,
+    values: dict[str, float],
+    verify_mode: VerifyMode = "final_reload",
 ) -> dict[str, Any]:
     """Modify named explicit sketch dimensions, or numeric sketch dimension IDs, and regenerate dependent features."""
     return await _facade.invoke(
@@ -93,6 +98,7 @@ async def creo_set_sketch_dimensions(
         model_id,
         None,
         expected_revision,
+        verify_mode=verify_mode,
     )
 
 

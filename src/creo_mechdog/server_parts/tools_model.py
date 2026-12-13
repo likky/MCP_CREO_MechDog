@@ -24,6 +24,7 @@ from creo_mechdog.schema import (
     AirfoilValues,
     Operation,
     SketchOp,
+    VerifyMode,
     dump_plan_operations,
 )
 from creo_mechdog.server_parts.base import CREATE, READ
@@ -91,6 +92,7 @@ async def creo_execute_plan(
     plan_file: str | None = None,
     response_detail: Literal["full", "compact"] = "full",
     wait_seconds: float | None = None,
+    verify_mode: VerifyMode = "final_reload",
 ) -> dict[str, Any]:
     """Execute an ordered general feature plan. Omit model_id to create a new model of
     model_type ("part" by default).
@@ -232,6 +234,7 @@ async def creo_execute_plan(
         model_type=model_type,
         timeout_seconds=timeout_seconds,
         response_detail=response_detail,
+        verify_mode=verify_mode,
         _wait_seconds=wait_seconds,
     )
     if plan_file_record is not None and isinstance(result, dict):
@@ -317,6 +320,7 @@ async def creo_execute_ir(
     timeout_seconds: int | None = None,
     response_detail: Literal["full", "compact"] = "full",
     wait_seconds: float | None = None,
+    verify_mode: VerifyMode = "final_reload",
 ) -> dict[str, Any]:
     """Validate and execute a declarative Creo Feature Graph JSON IR batch.
 
@@ -343,6 +347,7 @@ async def creo_execute_ir(
         model_type=compiled.model_type,
         timeout_seconds=timeout_seconds,
         response_detail=response_detail,
+        verify_mode=verify_mode,
         _wait_seconds=wait_seconds,
     )
     if isinstance(result, dict):

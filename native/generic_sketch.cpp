@@ -1,6 +1,7 @@
 // generic_sketch.cpp - DEV-004 P3: one domain of the generic job.
 // The split of generic.cpp; shared symbols live in generic_internal.h.
 #include "pch.h"
+#include "display_freeze.h"
 #include "generic_api.h"
 #include "section_diagnostics.h"
 #include "generic_internal.h"
@@ -519,7 +520,7 @@ J feature_error_report(const char *api, ProError code, const char *failed_stage)
 void redefine(ProFeature *f, ProElement root) {
     ProFeatureCreateOptions *options = nullptr;
     CK(ProArrayAlloc(1, sizeof(ProFeatureCreateOptions), 1, (ProArray *)&options));
-    options[0] = PRO_FEAT_CR_NO_OPTS;
+    options[0] = mechdog::effective_default_create_opt();
     ProErrorlist es = {};
     ProError e = ProFeatureWithoptionsRedefine(nullptr, f, root, options, PRO_REGEN_NO_FLAGS, &es);
     errors(es);

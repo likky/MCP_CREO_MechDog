@@ -73,7 +73,7 @@ def _merge_terminal_receipt(
             merged[key] = submit_receipt[key]
     res = merged.get("result")
     if isinstance(res, dict):
-        for key in ("saved_file_reloaded_and_verified", "rollback_succeeded"):
+        for key in ("saved_file_reloaded_and_verified", "verify_mode", "rollback_succeeded"):
             if key not in merged and key in res:
                 merged[key] = res[key]
     merged["inline_completed"] = True

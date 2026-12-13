@@ -1,6 +1,7 @@
 // generic_run.cpp - DEV-004 P3: one domain of the generic job.
 // The split of generic.cpp; shared symbols live in generic_internal.h.
 #include "pch.h"
+#include "display_freeze.h"
 #include "generic_api.h"
 #include "generic_internal.h"
 #include "appearance.h"
@@ -316,23 +317,28 @@ int run_generic_with_session(const std::wstring &job, ProProcessHandle *shared_p
                     CK(ProMdlFiletypeLoad(file, PRO_MDLFILE_UNUSED, PRO_B_FALSE, &board));
                 } else
                     check(found, "FindOwnedModel");
-                if (checkpoint.empty() && !request.value("readonly", false))
+                const bool memory_session_model =
+                    (model.value("verify_mode", "") == "memory" && found == PRO_TK_NO_ERROR);
+                if (checkpoint.empty() && !request.value("readonly", false) &&
+                    !memory_session_model)
                     throw std::runtime_error("model_reconciliation_required: refusing to adopt a "
                                              "checkpointless session model");
-                ProPath origin;
-                CK(ProMdlOriginGet(board, origin));
-                std::wstring actual = origin, prefix = folder + L"\\";
-                if (_wcsnicmp(actual.c_str(), prefix.c_str(), prefix.size()))
-                    // BUG-106: name the unlock path. A same-name copy saved by
-                    // another program, the GUI or a previous session has to be
-                    // erased first; the refusal never erases it for the caller.
-                    throw std::runtime_error(
-                        "Loaded model origin does not match this MCP model's output directory. "
-                        "The session holds a same-name model saved elsewhere: read "
-                        "creo_erase_session_models(action='inspect'), then call "
-                        "creo_erase_session_models(targets=[{name: 'MODEL_NAME', "
-                        "model_type: 'part'}]) with that target and retry creo_save_model. "
-                        "The session copy is never erased automatically.");
+                if (!checkpoint.empty() || !memory_session_model) {
+                    ProPath origin;
+                    CK(ProMdlOriginGet(board, origin));
+                    std::wstring actual = origin, prefix = folder + L"\\";
+                    if (_wcsnicmp(actual.c_str(), prefix.c_str(), prefix.size()))
+                        // BUG-106: name the unlock path. A same-name copy saved by
+                        // another program, the GUI or a previous session has to be
+                        // erased first; the refusal never erases it for the caller.
+                        throw std::runtime_error(
+                            "Loaded model origin does not match this MCP model's output directory. "
+                            "The session holds a same-name model saved elsewhere: read "
+                            "creo_erase_session_models(action='inspect'), then call "
+                            "creo_erase_session_models(targets=[{name: 'MODEL_NAME', "
+                            "model_type: 'part'}]) with that target and retry creo_save_model. "
+                            "The session copy is never erased automatically.");
+                }
                 if ((model.contains("inspection") || model.contains("inspection_ref")) &&
                     !request.value("readonly", false)) {
                     try {
@@ -389,28 +395,102 @@ int run_generic_with_session(const std::wstring &job, ProProcessHandle *shared_p
                 seed_profiles = validate_loft_seed(request["loft_seed"]);
                 suppress_seed_for_profiles(request["loft_seed"]["feature_id"], true);
             }
+            const std::string verify_mode = request.value("verify_mode", "final_reload");
+            const bool is_readonly = request.value("readonly", false);
             int operation_total = static_cast<int>(request["operations"].size());
-            for (auto op : request["operations"]) {
-                last_sketch_solver_info = nullptr;
-                last_sketch_reference_info = nullptr;
-                ++operation_index;
-                operation_position = operation_index;
-                operation_in_flight = op;
-                executing_operation = true;
-                generic_stage("execute_" + op["op"].get<std::string>());
-                generic_progress(operation_index + 1, operation_total, op, "start");
-                log("OPERATION_INDEX=%d INPUT=%s\n", operation_index, op.dump().c_str());
-                if (!request.value("readonly", false)) {
-                    mutated = true;
-                    new_model_evidence.ops_mutated = true;
+            J step_verifications = J::array();
+            auto lightweight_step_verify = [&](int idx) -> J {
+                CK(ProSolidRegenerate((ProSolid)board, PRO_REGEN_NO_FLAGS));
+                J entry = {{"operation_index", idx},
+                           {"mode", verify_mode},
+                           {"regenerated", true},
+                           {"reloaded", false}};
+                if (mdltype == PRO_MDL_PART) {
+                    ProMassProperty step_mp{};
+                    if (ProSolidMassPropertyGet((ProSolid)board, nullptr, &step_mp) ==
+                        PRO_TK_NO_ERROR) {
+                        auto lu = inspect_length_units(board);
+                        auto ls = length_scale_to_mm(board, lu);
+                        double s = (ls.known && ls.scale > 0.0) ? ls.scale : 1.0;
+                        entry["volume_mm3"] = step_mp.volume * s * s * s;
+                    }
+                    int surf_count = 0;
+                    auto count_cb = [](ProSurface, ProError st, ProAppData data) -> ProError {
+                        if (st == PRO_TK_NO_ERROR)
+                            ++(*static_cast<int *>(data));
+                        return PRO_TK_NO_ERROR;
+                    };
+                    if (ProSolidSurfaceVisit((ProSolid)board, count_cb, nullptr, &surf_count) ==
+                        PRO_TK_NO_ERROR) {
+                        entry["surface_count"] = surf_count;
+                    }
                 }
-                mechdog::guard::check_target_model_handle(board, mdltype, mutated);
-                const ULONGLONG t_op = GetTickCount64();
-                execute_operation(op);
-                solve_elapsed_ms += (GetTickCount64() - t_op);
-                generic_progress(operation_index + 1, operation_total, op, "done");
-                executing_operation = false;
+                return entry;
+            };
+            // Phase 2: suppress Creo graphics & model-tree redraws during multi-feature
+            // batch loops; RAII destructor guarantees restore + ProWindowRepaint on normal
+            // exit or exception/rollback.
+            const bool freeze_display =
+                (!is_readonly && operation_total > 1 && verify_mode != "every_step_reload");
+            if (freeze_display)
+                log("DISPLAY_FREEZE=1 operations=%d verify_mode=%s\n", operation_total,
+                    verify_mode.c_str());
+            {
+                mechdog::ScopedDisplayFreeze display_freeze(&board, freeze_display);
+                for (auto op : request["operations"]) {
+                    last_sketch_solver_info = nullptr;
+                    last_sketch_reference_info = nullptr;
+                    ++operation_index;
+                    operation_position = operation_index;
+                    operation_in_flight = op;
+                    executing_operation = true;
+                    generic_stage("execute_" + op["op"].get<std::string>());
+                    generic_progress(operation_index + 1, operation_total, op, "start");
+                    log("OPERATION_INDEX=%d INPUT=%s\n", operation_index, op.dump().c_str());
+                    if (!is_readonly) {
+                        mutated = true;
+                        new_model_evidence.ops_mutated = true;
+                    }
+                    mechdog::guard::check_target_model_handle(board, mdltype, mutated);
+                    const ULONGLONG t_op = GetTickCount64();
+                    execute_operation(op);
+                    solve_elapsed_ms += (GetTickCount64() - t_op);
+                    generic_progress(operation_index + 1, operation_total, op, "done");
+                    executing_operation = false;
+                    // Phase 1: tiered intermediate verification for steps 0 .. N-2.
+                    if (!is_readonly && operation_total > 1 &&
+                        (operation_index + 1) < operation_total) {
+                        if (verify_mode == "every_step_reload") {
+                            generic_substage("step_save_reload_" + std::to_string(operation_index));
+                            CK(ProSolidRegenerate((ProSolid)board, PRO_REGEN_NO_FLAGS));
+                            J step_before = inspection();
+                            std::string step_save_label =
+                                "step_save_" + std::to_string(operation_index);
+                            std::wstring step_saved = save_managed_checkpoint(
+                                checkpoint, step_save_label.c_str(), report);
+                            checkpoint = step_saved;
+                            reload_managed_checkpoint(step_saved, mdltype, true);
+                            CK(ProSolidRegenerate((ProSolid)board, PRO_REGEN_NO_FLAGS));
+                            J step_after = inspection();
+                            verify_saved(step_before, step_after, feature_state_touched);
+                            step_verifications.push_back({{"operation_index", operation_index},
+                                                          {"mode", "every_step_reload"},
+                                                          {"regenerated", true},
+                                                          {"reloaded", true}});
+                        } else {
+                            // final_reload or memory: lightweight in-memory regen + volume/surface
+                            // check only.
+                            step_verifications.push_back(lightweight_step_verify(operation_index));
+                        }
+                    }
+                }
+                display_freeze.unfreeze();
+                if (freeze_display)
+                    log("DISPLAY_FREEZE=0 repainted=%d\n", display_freeze.repainted() ? 1 : 0);
             }
+            report["verify_mode"] = verify_mode;
+            if (!step_verifications.empty())
+                report["step_verifications"] = step_verifications;
             generic_stage("verify_model");
             generic_substage("verify_model_start");
             auto verify_pending_placements = [&](const char *phase) {
@@ -499,7 +579,7 @@ int run_generic_with_session(const std::wstring &job, ProProcessHandle *shared_p
                 report["aliases"] = aliases;
                 generic_substage("verify_model_assertions");
                 verify_assertions(state, request.value("assertions", J::object()));
-                if (!request.value("readonly", false)) {
+                if (!request.value("readonly", false) && verify_mode != "memory") {
                     generic_stage("before_save_blend_validation");
                     generic_substage("verify_model_before_save");
                     report["loft_checks"]["before_save"] = verify_loft_settings(L"before_save");
@@ -543,10 +623,15 @@ int run_generic_with_session(const std::wstring &job, ProProcessHandle *shared_p
                     generic_stage("after_reload_blend_validation");
                     report["loft_checks"]["after_reload"] = verify_loft_settings(L"after_reload");
                     report["saved_file_reloaded_and_verified"] = true;
+                } else if (!request.value("readonly", false) && verify_mode == "memory") {
+                    generic_substage("verify_model_memory_only");
+                    report["saved_file_reloaded_and_verified"] = false;
                 }
             }
             state["inspection_source"] =
-                request.value("readonly", false) ? "live_query" : "saved_reloaded";
+                request.value("readonly", false)
+                    ? "live_query"
+                    : (verify_mode == "memory" ? "memory_verified" : "saved_reloaded");
             state["inspection_available"] = true;
             generic_substage("verify_model_preview");
             generic_stage("display_preview");
@@ -570,6 +655,11 @@ int run_generic_with_session(const std::wstring &job, ProProcessHandle *shared_p
             } else if (request.value("readonly", false) && !mutated) {
                 // FEAT-150: skip redundant rasterization on read-only / dry_run queries.
                 preview_json = {{"status", "skipped"}, {"reason", "readonly_fast_path"}};
+                preview_code = 0;
+                preview_file = nullptr;
+                log("PREVIEW=%s\n", preview_json.dump().c_str());
+            } else if (request.value("skip_preview", false)) {
+                preview_json = {{"status", "skipped"}, {"reason", "skip_preview_requested"}};
                 preview_code = 0;
                 preview_file = nullptr;
                 log("PREVIEW=%s\n", preview_json.dump().c_str());

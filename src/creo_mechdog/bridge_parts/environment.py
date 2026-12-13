@@ -26,6 +26,9 @@ def config(runtime: BridgeRuntime) -> dict:
     value["vcvars64_env"] = runtime.module.validate_compiler_env(value.get("vcvars64_env"))
     if value["vcvars64_env"] is None:
         runtime.module.validate_local_path(value.get("vcvars64"), "vcvars64")
+    from creo_mechdog.config import normalize_tool_profile
+
+    value["tool_profile"] = normalize_tool_profile(value.get("tool_profile"))
     return value
 
 

@@ -41,7 +41,15 @@ def _read_source_version() -> str | None:
 
 async def creo_server_info() -> dict[str, Any]:
     """Return read-only server identity, version, tool count, and channel policy without connecting Toolkit."""
+    from creo_mechdog.validation_errors import ValidationMCPServer
+
     tools = await _facade.mcp.list_tools()
+    if isinstance(_facade.mcp, ValidationMCPServer):
+        all_tools = await _facade.mcp.list_all_tools()
+        tool_profile, tool_profile_source = _facade.mcp.current_tool_profile()
+    else:
+        all_tools = tools
+        tool_profile, tool_profile_source = ("full", "default")
     cfg = bridge.config() if (bridge.ROOT / "config.json").exists() else {}
     source_version = _read_source_version() or _facade.VERSION
     source_changed = _facade._source_fingerprints() != _facade._LOADED_FINGERPRINTS
@@ -51,7 +59,10 @@ async def creo_server_info() -> dict[str, Any]:
         "startup_version": _facade.VERSION,
         "source_version": source_version,
         "source_changed_since_startup": source_changed,
+        "tool_profile": tool_profile,
+        "tool_profile_source": tool_profile_source,
         "tool_count": len(tools),
+        "total_registered_tool_count": len(all_tools),
         "toolkit_channel_mode": "single_channel_nonblocking",
         "units": {"length": "mm", "angle": "deg"},
         "creo_root": cfg.get("creo_root"),
@@ -72,17 +83,139 @@ async def creo_server_info() -> dict[str, Any]:
     return payload
 
 
+_CATEGORY_ALIASES: dict[str, tuple[str, ...]] = {
+    "surface": (
+        "surface",
+        "loft",
+        "sweep",
+        "quilt",
+        "thicken",
+        "solidify",
+        "spatial_curve",
+        "project_curve",
+        "curve",
+        "airfoil",
+    ),
+    "solid": (
+        "extrude",
+        "revolve",
+        "hole",
+        "round",
+        "chamfer",
+        "shell",
+        "draft",
+        "mirror",
+        "rib",
+        "boolean",
+    ),
+    "sketch": ("sketch", "airfoil", "update_sketch"),
+    "sheetmetal": ("sheetmetal", "flange", "wall", "unbend", "bend", "flat_pattern"),
+    "assembly": (
+        "assembly",
+        "assemble",
+        "component",
+        "placement",
+        "constraint",
+        "interference",
+        "recolor",
+    ),
+    "drawing": ("drawing", "gtol", "roughness", "dimension_tolerance"),
+    "pattern": ("pattern", "transform", "mirror"),
+    "datum": ("datum", "plane", "axis", "csys", "point"),
+    "feature": (
+        "feature",
+        "group",
+        "reorder",
+        "udf",
+        "dimension",
+        "parameter",
+        "relation",
+        "material",
+    ),
+}
+
+
+def _category_capabilities_response(
+    category: str,
+    full_payload: dict[str, Any],
+) -> dict[str, Any]:
+    """Return on-demand operation parameter syntax and recipes for one category."""
+    from typing import get_args
+
+    from creo_mechdog.schema import Operation
+
+    key = category.strip().lower()
+    keywords = _CATEGORY_ALIASES.get(key, (key,))
+    families = full_payload.get("families") or {}
+    matching_families: dict[str, Any] = {}
+    for fam_name, fam_val in families.items():
+        haystack = f"{fam_name} {fam_val.get('tool', '')} {' '.join(fam_val.get('operations') or ())}".lower()
+        if any(kw in haystack for kw in keywords):
+            matching_families[fam_name] = fam_val
+
+    matching_ops: dict[str, Any] = {}
+    # Unwrap Annotated[Union[...], Field(...)] -> Union[...] -> op classes
+    union_type = get_args(Operation)[0] if get_args(Operation) else Operation
+    for op_cls in get_args(union_type):
+        op_field = getattr(op_cls, "model_fields", {}).get("op")
+        if op_field is None:
+            continue
+        op_args = get_args(op_field.annotation)
+        op_name = str(op_args[0]) if op_args else op_cls.__name__
+        if any(kw in op_name.lower() for kw in keywords):
+            fields_summary: dict[str, Any] = {}
+            for fname, finfo in op_cls.model_fields.items():
+                if fname == "op":
+                    continue
+                fields_summary[fname] = {
+                    "required": finfo.is_required(),
+                    "type": str(finfo.annotation),
+                }
+            matching_ops[op_name] = {
+                "op": op_name,
+                "fields": fields_summary,
+            }
+
+    all_recipes = recipe_loader.list_recipes().get("recipes") or []
+    matching_recipes = [
+        r
+        for r in all_recipes
+        if any(
+            kw in f"{r.get('topic', '')} {r.get('title', '')} {r.get('summary', '')}".lower()
+            for kw in keywords
+        )
+    ]
+
+    return {
+        "category": category,
+        "tool_profile": full_payload.get("tool_profile"),
+        "available_categories": sorted(_CATEGORY_ALIASES.keys()),
+        "matching_family_count": len(matching_families),
+        "matching_families": matching_families,
+        "matching_operation_count": len(matching_ops),
+        "matching_operations": matching_ops,
+        "recipes": matching_recipes,
+    }
+
+
 async def creo_capabilities(
     detail: Literal["compact", "full"] = "compact",
     section: str | None = None,
     limit: int = 50,
     cursor: str | None = None,
+    category: str | None = None,
 ) -> dict[str, Any]:
-    """Describe capability boundaries, tool families, reference syntax and test evidence. Default detail=compact returns one bounded summary page (name/version/tool_count/scope/support_status/operation list/family index/pagination guide). detail=full pages one section at a time with limit and next_cursor from a frozen in-process snapshot (600 s; cursors from an older snapshot or another process are rejected). Pages stay within 32 KiB; a single oversized entry is reported as an oversize marker instead of being truncated. Migration: before 0.4.2 this tool returned the whole document; page detail=full sections (e.g. references, families, evidence) to rebuild it."""
+    """Describe capability boundaries, tool families, reference syntax and test evidence. Default detail=compact returns one bounded summary page (name/version/tool_count/scope/support_status/operation list/family index/pagination guide). Pass category (e.g. 'surface', 'solid', 'sketch', 'sheetmetal', 'assembly', 'drawing', 'pattern', 'datum') to query on-demand operation parameter syntax and lazy-loaded recipes without listing all 125 tools. detail=full pages one section at a time with limit and next_cursor from a frozen in-process snapshot (600 s; cursors from an older snapshot or another process are rejected)."""
     tool_entries = [
         {"name": tool.name, "description": tool.description}
         for tool in await _facade.mcp.list_tools()
     ]
+    if category is not None and category.strip():
+        return await _facade.invoke(
+            lambda: _category_capabilities_response(
+                category, _facade._capabilities_payload(tool_entries)
+            )
+        )
     return await _facade.invoke(
         capabilities_response,
         lambda: _facade._capabilities_payload(tool_entries),

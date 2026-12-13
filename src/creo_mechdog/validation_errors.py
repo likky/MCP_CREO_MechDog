@@ -120,7 +120,68 @@ class ValidationMCPServer(MCPServer):
     The SDK validates typed tool arguments before invoking their bodies. This
     hook handles that boundary as well, while retaining the registered schemas,
     resolver behavior, and all non-validation error handling in the SDK.
+    Also enforces ``tool_profile`` filtering on ``list_tools()`` so ``compact``
+    mode exposes only the core whitelist while keeping every tool/operation
+    internally callable.
     """
+
+    def __init__(self, *args: Any, config_path: Any = None, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._config_path = config_path
+
+    def current_tool_profile(self) -> tuple[str, str]:
+        from pathlib import Path
+
+        from creo_mechdog.config import resolve_tool_profile
+
+        cfg_path = Path(self._config_path) if self._config_path is not None else None
+        return resolve_tool_profile(config_path=cfg_path)
+
+    async def list_all_tools(self) -> list[Any]:
+        """Return every registered tool regardless of active tool_profile."""
+        return await super().list_tools()
+
+    async def list_tools(self) -> list[Any]:
+        from creo_mechdog.config import COMPACT_TOOL_SET
+
+        all_tools = await super().list_tools()
+        profile, _ = self.current_tool_profile()
+        if profile == "compact":
+            compact_list = []
+            for tool in all_tools:
+                if tool.name not in COMPACT_TOOL_SET:
+                    continue
+                if tool.name == "creo_execute_plan" and isinstance(tool.input_schema, dict):
+                    # Avoid shipping the 200+ KiB 60-way Operation $defs union on every
+                    # tools/list handshake in compact mode; full Pydantic validation still
+                    # runs inside call_tool / creo_execute_plan, and callers can query
+                    # per-category syntax via creo_capabilities(category=...).
+                    props = dict(tool.input_schema.get("properties") or {})
+                    props["operations"] = {
+                        "anyOf": [
+                            {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {"op": {"type": "string"}},
+                                    "required": ["op"],
+                                    "additionalProperties": True,
+                                },
+                            },
+                            {"type": "null"},
+                        ],
+                        "default": None,
+                        "description": (
+                            "Ordered list of feature operations (each dict has 'op'). "
+                            "Query exact fields on demand with creo_capabilities(category=...)."
+                        ),
+                    }
+                    slim_schema = {k: v for k, v in tool.input_schema.items() if k != "$defs"}
+                    slim_schema["properties"] = props
+                    tool = tool.model_copy(update={"input_schema": slim_schema})
+                compact_list.append(tool)
+            return compact_list
+        return all_tools
 
     async def call_tool(self, name: str, arguments: dict[str, Any], context: Any = None) -> Any:
         # BUG-189: reject unknown tool arguments instead of silently dropping them.

@@ -96,6 +96,7 @@ _SOURCE_NAMES = (
     "src/creo_mechdog/__init__.py",
     "src/creo_mechdog/__main__.py",
     "src/creo_mechdog/paths.py",
+    "src/creo_mechdog/config.py",
     "src/creo_mechdog/validation_errors.py",
     "src/creo_mechdog/product_rules.py",
     "examples/product_rules/box_frame.json",
@@ -266,6 +267,7 @@ _SOURCE_NAMES = (
     "native/feature_state.cpp",
     "native/operation_guard.h",
     "native/operation_guard.cpp",
+    "native/display_freeze.h",
     "native/worker_daemon.h",
     "native/worker_daemon.cpp",
     # DEV-004 P3: surface_loft is its own translation unit.
@@ -347,16 +349,18 @@ mcp = ValidationMCPServer(
     "MCP_CREO_MechDog",
     version=VERSION,
     lifespan=server_lifespan,
+    config_path=bridge.ROOT / "config.json",
     instructions="Native parametric modeling in PTC Creo (units: mm, degrees). "
     "Wait for creo_startup_status ready. Batch multi-feature builds into ONE creo_execute_plan "
-    "or creo_execute_ir using edge_filter(merge_same_circle=true) / semantic_ref instead of "
-    "splitting single-feature calls; pass expected_revision on edits. Mutations wait inline up "
-    "to 12s: if inline_completed=true, the terminal compact receipt is already returned (no "
-    "creo_get_job needed); only poll creo_get_job while queued/running. Success requires "
-    "status='succeeded' and saved_file_reloaded_and_verified=true. Single Toolkit channel: "
-    "busy/guard rejections leave models unchanged; never retry unknown_outcome without inspection. "
-    "Call creo_get_recipe before complex surfaces/IR, creo_capabilities before loft, and "
-    "creo_check_update (remind once per latest_version without interrupting modeling).",
+    "or creo_execute_ir (default verify_mode='final_reload'; use verify_mode='memory' for rapid "
+    "in-memory iteration) using edge_filter(merge_same_circle=true) / semantic_ref; pass "
+    "expected_revision on edits. Mutations wait inline up to 12s: if inline_completed=true, the "
+    "terminal compact receipt is returned directly. Success requires status='succeeded' and "
+    "saved_file_reloaded_and_verified=true (or verify_mode='memory' for in-memory drafts). "
+    "Single Toolkit channel: busy/guard rejections leave models unchanged; never retry "
+    "unknown_outcome without inspection. For complex freeform surfaces (boundary blend, sweep, "
+    "trim/merge/solidify), call creo_get_recipe / load creo://recipes/{topic} or call "
+    "creo_capabilities(category='surface'). Call creo_check_update (remind once per latest_version).",
 )
 
 

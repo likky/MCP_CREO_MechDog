@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import platform
 import sys
 import time
@@ -113,7 +114,12 @@ async def run(args: argparse.Namespace) -> dict:
         server_args = ["-c", OFFLINE_SERVER]
         if args.create:
             server_args.append("--create")
-    params = StdioServerParameters(command=sys.executable, args=server_args, cwd=ROOT)
+    params = StdioServerParameters(
+        command=sys.executable,
+        args=server_args,
+        cwd=ROOT,
+        env={**os.environ, "CREO_MCP_TOOL_PROFILE": "full"},
+    )
 
     async def call(client, name, inputs):
         started = time.monotonic()

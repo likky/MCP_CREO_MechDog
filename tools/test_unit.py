@@ -1,10 +1,16 @@
 """Run input validation tests and save a versioned result for release evidence."""
 
+import os
 import sys
 import time
 import unittest
 import uuid
 from pathlib import Path
+
+# Legacy unit tests inspect the full 130-tool surface via server.mcp.list_tools();
+# tests/unit/test_v068_perf_and_compact.py explicitly clears this env var to test
+# the production default tool_profile="compact".
+os.environ.setdefault("CREO_MCP_TOOL_PROFILE", "full")
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))

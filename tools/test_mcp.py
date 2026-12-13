@@ -12,6 +12,7 @@ script and tests/unit/test_mcp_contract.py cannot drift apart.
 import argparse
 import asyncio
 import json
+import os
 import runpy
 import sys
 import traceback
@@ -142,7 +143,11 @@ async def main(
         server_args = [str(ROOT / "tools/test_mcp.py"), "--serve-offline"]
         if legacy_entry:
             server_args.append("--legacy-entry")
-    params = StdioServerParameters(command=sys.executable, args=server_args)
+    params = StdioServerParameters(
+        command=sys.executable,
+        args=server_args,
+        env={**os.environ, "CREO_MCP_TOOL_PROFILE": "full"},
+    )
     report = {
         "transport": "stdio",
         "client_mode": "legacy" if classic else "auto",

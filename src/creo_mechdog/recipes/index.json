@@ -23,6 +23,13 @@
       "applies_to_tools": ["creo_surface_trim", "creo_quilt_merge", "creo_solidify", "creo_redefine_solidify_body"]
     },
     {
+      "topic": "surface_merge_solidify",
+      "file": "surface_trim_merge.md",
+      "title": "Surface Merge & Solidify Workflow (alias of surface_trim_merge)",
+      "summary": "Trimming, quilt merging, solidify add/cut, and stale body recovery with creo_execute_ir and semantic_ref selectors.",
+      "applies_to_tools": ["creo_surface_trim", "creo_quilt_merge", "creo_solidify", "creo_execute_ir"]
+    },
+    {
       "topic": "solid_blend_and_seeds",
       "file": "solid_blend_and_seeds.md",
       "title": "Solid Blend (creo_loft) & Seed Reuse (creo_new_loft_part)",

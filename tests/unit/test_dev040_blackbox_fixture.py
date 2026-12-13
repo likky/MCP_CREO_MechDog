@@ -67,6 +67,8 @@ class FixtureProtocol(unittest.IsolatedAsyncioTestCase):
         self.manifest = fixture.prepare(self.directory)
 
     def client(self):
+        import os
+
         from mcp import Client
         from mcp.client.stdio import StdioServerParameters
 
@@ -81,6 +83,7 @@ class FixtureProtocol(unittest.IsolatedAsyncioTestCase):
                     str(self.directory),
                 ],
                 cwd=str(fixture.ROOT),
+                env={**os.environ, "CREO_MCP_TOOL_PROFILE": "full"},
             ),
             read_timeout_seconds=60,
         )

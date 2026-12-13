@@ -14,7 +14,7 @@ from pydantic import Field
 import creo_mechdog.server as _facade
 from creo_mechdog import generic_bridge as general
 from creo_mechdog.references import PLANE_REFERENCE_DESCRIPTION, RevolveAxis
-from creo_mechdog.schema import Entity, SketchConstraint, SketchDimension
+from creo_mechdog.schema import Entity, SketchConstraint, SketchDimension, VerifyMode
 from creo_mechdog.schemas.entities import to_plan_payload
 from creo_mechdog.server_parts.base import CREATE
 
@@ -210,6 +210,7 @@ async def creo_extrude(
     ] = None,
     cut_side: Literal["inside", "outside"] = "inside",
     keep: Literal["outside", "inside"] | None = None,
+    verify_mode: VerifyMode = "final_reload",
 ) -> dict[str, Any]:
     """Create native extrusion from a sketch label/ID. Supports protrusion, pocket, through cut, symmetric, two-sided asymmetric, surface and thin modes.
     Principal plane normals for direction ("positive" follows normal, "negative" opposes it):
@@ -289,7 +290,14 @@ async def creo_extrude(
         op["cut_side"] = cut_side
     if keep is not None:
         op["keep"] = keep
-    return await _facade.invoke(general.submit, [op], model_id, None, expected_revision)
+    return await _facade.invoke(
+        general.submit,
+        [op],
+        model_id,
+        None,
+        expected_revision,
+        verify_mode=verify_mode,
+    )
 
 
 async def creo_revolve(
@@ -807,7 +815,10 @@ async def creo_shell(
 
 
 async def creo_set_dimensions(
-    model_id: str, expected_revision: int, values: list[dict[str, Any]]
+    model_id: str,
+    expected_revision: int,
+    values: list[dict[str, Any]],
+    verify_mode: VerifyMode = "final_reload",
 ) -> dict[str, Any]:
     """Modify native model dimensions by IDs returned in inspection. values=[{id:int,value:float,expected_value?:float,expected_symbol?:str,expected_owner?:str|int}]. Optional expected_* pins are checked against the live dimension before the first write: a mismatch, an unknown pin target (symbol/owner/value not readable) or a relation-driven dimension refuses the whole plan, so a stale plan cannot move a shifted dimension. Regenerate, save and verify."""
     return await _facade.invoke(
@@ -816,6 +827,7 @@ async def creo_set_dimensions(
         model_id,
         None,
         expected_revision,
+        verify_mode=verify_mode,
     )
 
 

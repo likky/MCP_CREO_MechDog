@@ -9,8 +9,10 @@ benchmark suite and optionally save results with ``--output <path>``.
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import math
+import os
 import re
 import sys
 import time
@@ -18,6 +20,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 _ROOT = Path(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
@@ -146,6 +149,125 @@ def parse_native_log_timings(
     return out
 
 
+def measure_tool_list_tokens() -> dict[str, Any]:
+    """Compare full vs compact MCP tools/list schema payload size and estimated tokens."""
+    from creo_mechdog import server as mcp_server
+
+    def _serialize(tools_list: list[Any]) -> str:
+        return json.dumps(
+            [
+                {
+                    "name": t.name,
+                    "description": t.description,
+                    "inputSchema": t.input_schema,
+                }
+                for t in tools_list
+            ],
+            ensure_ascii=False,
+        )
+
+    with mock.patch.dict(os.environ, {"CREO_MCP_TOOL_PROFILE": "full"}):
+        full_tools = asyncio.run(mcp_server.mcp.list_tools())
+    with mock.patch.dict(os.environ, {"CREO_MCP_TOOL_PROFILE": "compact"}):
+        compact_tools = asyncio.run(mcp_server.mcp.list_tools())
+
+    full_json = _serialize(full_tools)
+    compact_json = _serialize(compact_tools)
+    full_bytes = len(full_json.encode("utf-8"))
+    compact_bytes = len(compact_json.encode("utf-8"))
+    full_tokens = math.ceil(len(full_json) / 4.0)
+    compact_tokens = math.ceil(len(compact_json) / 4.0)
+    reduction_pct = round((1.0 - compact_bytes / full_bytes) * 100.0, 2) if full_bytes else 0.0
+    return {
+        "full_tool_count": len(full_tools),
+        "compact_tool_count": len(compact_tools),
+        "full_schema_bytes": full_bytes,
+        "compact_schema_bytes": compact_bytes,
+        "full_est_tokens": full_tokens,
+        "compact_est_tokens": compact_tokens,
+        "token_reduction_pct": reduction_pct,
+    }
+
+
+def _composite_8_feature_ops() -> list[dict[str, Any]]:
+    """8-feature composite part: sketch + extrude + 2 holes + round + freeform surface & fill."""
+    return [
+        {
+            "op": "sketch",
+            "label": "sk_base",
+            "plane": "XY",
+            "entities": [
+                {"type": "rectangle", "name": "rect", "min": [-40.0, -25.0], "max": [40.0, 25.0]}
+            ],
+        },
+        {"op": "extrude", "label": "ext_base", "sketch": "sk_base", "depth": 15.0},
+        {
+            "op": "hole",
+            "label": "hole_left",
+            "diameter": 10.0,
+            "placement": {"kind": "plane", "normal": [0.0, 0.0, 1.0], "offset": 15.0},
+            "reference1": {"kind": "datum_feature", "label": "RIGHT"},
+            "offset1": -20.0,
+            "reference2": {"kind": "datum_feature", "label": "TOP"},
+            "offset2": 0.0,
+        },
+        {
+            "op": "hole",
+            "label": "hole_right",
+            "diameter": 10.0,
+            "placement": {"kind": "plane", "normal": [0.0, 0.0, 1.0], "offset": 15.0},
+            "reference1": {"kind": "datum_feature", "label": "RIGHT"},
+            "offset1": 20.0,
+            "reference2": {"kind": "datum_feature", "label": "TOP"},
+            "offset2": 0.0,
+        },
+        {
+            "op": "round",
+            "label": "rnd_top",
+            "size": 2.0,
+            "references": [
+                {
+                    "edge": {
+                        "kind": "semantic_ref",
+                        "target": "edge",
+                        "length_mm": 80.0,
+                        "bbox_mm": {"min": [-41.0, 24.0, 14.0], "max": [41.0, 26.0, 16.0]},
+                    }
+                }
+            ],
+        },
+        {
+            "op": "sketch",
+            "label": "sk_srf_wall",
+            "plane": "XY",
+            "offset": 22.0,
+            "entities": [
+                {
+                    "type": "arc",
+                    "name": "a1",
+                    "center": [0.0, 0.0],
+                    "radius": 18.0,
+                    "start_angle": 0.0,
+                    "end_angle": 180.0,
+                },
+                {"type": "line", "name": "l1", "start": [-18.0, 0.0], "end": [18.0, 0.0]},
+            ],
+        },
+        {
+            "op": "extrude",
+            "label": "srf_wall",
+            "sketch": "sk_srf_wall",
+            "mode": "surface",
+            "depth": 12.0,
+        },
+        {
+            "op": "surface_fill",
+            "label": "srf_cap",
+            "sketch": "sk_srf_wall",
+        },
+    ]
+
+
 def run_offline_gate() -> dict[str, Any]:
     """Zero-side-effect offline checks for IR admission, semantic_ref, and timing parser."""
     checks: list[dict[str, Any]] = []
@@ -241,9 +363,19 @@ def run_offline_gate() -> dict[str, Any]:
     assert parsed["launch_ms"] == 1300
     checks.append({"name": "timing_parser_synthetic", "passed": True, "parsed": parsed})
 
+    token_comparison = measure_tool_list_tokens()
+    checks.append(
+        {
+            "name": "tool_list_compact_token_reduction",
+            "passed": token_comparison["token_reduction_pct"] >= 80.0,
+            **token_comparison,
+        }
+    )
+
     return {
         "mode": "offline",
         "passed": all(c["passed"] for c in checks),
+        "tool_list_tokens": token_comparison,
         "checks": checks,
     }
 
@@ -510,6 +642,64 @@ def run_live_gate() -> dict[str, Any]:
         }
     )
 
+    # Case 5: 8-feature composite part verify_mode performance benchmark
+    # Compares baseline (every_step_reload) vs optimized (final_reload + display freeze) vs memory.
+    composite_benchmark: dict[str, Any] = {}
+    ops_8 = _composite_8_feature_ops()
+    for mode in ("every_step_reload", "final_reload", "memory"):
+        t0 = time.perf_counter()
+        sub_b = generic_bridge.submit(
+            ops_8,
+            None,
+            f"mg_8f_{mode[:3]}_{tag}",
+            None,
+            None,
+            verify_mode=mode,
+        )
+        jb = _wait_for_job(sub_b["job_id"])
+        wall_b_ms = int(round((time.perf_counter() - t0) * 1000))
+        vol_b, counts_b, reloaded_b = _extract_job_geometry(jb)
+        expected_reloaded = mode != "memory"
+        b_pass = (
+            jb.get("status") == "succeeded"
+            and (reloaded_b is expected_reloaded)
+            and vol_b > 50000.0
+        )
+        entry = {
+            "name": f"composite_8feat_{mode}",
+            "verify_mode": mode,
+            "job_id": sub_b["job_id"],
+            "model_id": sub_b["model_id"],
+            "passed": b_pass,
+            "status": jb.get("status"),
+            "saved_file_reloaded_and_verified": reloaded_b,
+            "volume_mm3": round(vol_b, 4),
+            "counts": counts_b,
+            "wall_ms": wall_b_ms,
+            "timings": _extract_job_timings(sub_b["job_id"], jb),
+        }
+        cases.append(entry)
+        composite_benchmark[mode] = {
+            "wall_ms": wall_b_ms,
+            "native_total_ms": entry["timings"].get("native_total_ms"),
+            "solve_ms": entry["timings"].get("solve_ms"),
+            "verify_save_reload_ms": entry["timings"].get("verify_save_reload_ms"),
+            "passed": b_pass,
+        }
+    if composite_benchmark.get("every_step_reload", {}).get("wall_ms") and composite_benchmark.get(
+        "final_reload", {}
+    ).get("wall_ms"):
+        base_ms = composite_benchmark["every_step_reload"]["wall_ms"]
+        opt_ms = composite_benchmark["final_reload"]["wall_ms"]
+        mem_ms = composite_benchmark["memory"]["wall_ms"]
+        composite_benchmark["speedup_final_vs_every_step_pct"] = round(
+            (1.0 - opt_ms / base_ms) * 100.0, 2
+        )
+        composite_benchmark["speedup_memory_vs_every_step_pct"] = round(
+            (1.0 - mem_ms / base_ms) * 100.0, 2
+        )
+
+    token_comparison = measure_tool_list_tokens()
     connect_vals = [
         c["timings"]["connect_ms"] for c in cases if c["timings"]["connect_ms"] is not None
     ]
@@ -518,6 +708,8 @@ def run_live_gate() -> dict[str, Any]:
         "mode": "live",
         "passed": all(c["passed"] for c in cases),
         "case_count": len(cases),
+        "tool_list_tokens": token_comparison,
+        "composite_8feat_benchmark": composite_benchmark,
         "cases": cases,
         "summary": {
             "avg_wall_ms": int(round(sum(wall_vals) / len(wall_vals))) if wall_vals else None,
