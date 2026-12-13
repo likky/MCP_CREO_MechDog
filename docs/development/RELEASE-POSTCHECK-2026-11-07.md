@@ -13,6 +13,24 @@
 
 种子包 SHA256 为 `6bdd575567e6fd64adb0c78e164425024ffd5e51e23e960d8b7fbbc608a4b28d`，12 枚种子共 30 个文件，两次独立构包一致。源码包与种子包的摘要分别位于同名 sidecar。发布后执行，当前未验证。[GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.71.1)
 
+### v0.71.1 发布后核对
+
+2026-12-13（UTC `2026-12-13T04:23:10Z` / 北京时间 `2026-12-13T12:23:10+08:00`）核对 GitHub Release（Release `480084903`，发布于 `2026-12-13T04:22:56Z`，非草稿、非 Pre-release，远端附注标签 `2d0e0b37a269df249a8aeea4bf6080bb3c89d483` 解引用为目标提交 `5d82674242930294ffd0cab5f2c15d8db1e72c5f`）：四附件与 Release 正文均已通过 `gh release download v0.71.1` / `gh api` 从远端逐个下载复核，`tools/check_release_assets.py --tag v0.71.1 --dir ... --body-file ...` 退出码 0，输出 `local_verified: four assets present; both sidecars match (version 0.71.1); release body self-proof verified`。
+
+| 附件 | 字节数 | 下载实算及 API SHA256 |
+| --- | ---: | --- |
+| `MCP_CREO_MechDog-0.71.1-source.zip` | 7,174,484 | `86c70561efdeb085d14164e4a53195f6fb9d74ca5bf4fb765c4c535476560d9d` |
+| `MCP_CREO_MechDog-0.71.1-source.zip.sha256` | 101 | `d1ef0e25740546fd20a34e6febb4826848efa8dc8547939b255ddc5ebc43545e` |
+| `MCP_CREO_MechDog-0.71.1-seed-library.zip` | 672,494 | `6bdd575567e6fd64adb0c78e164425024ffd5e51e23e960d8b7fbbc608a4b28d` |
+| `MCP_CREO_MechDog-0.71.1-seed-library.zip.sha256` | 107 | `dcef1c7e2c157da0b941b647110f2f287973f79b0c1be6c6093ce3010ac90e77` |
+
+- `MCP_CREO_MechDog-0.71.1-source.zip`
+- `MCP_CREO_MechDog-0.71.1-source.zip.sha256`
+- `MCP_CREO_MechDog-0.71.1-seed-library.zip`
+- `MCP_CREO_MechDog-0.71.1-seed-library.zip.sha256`
+
+工作树 `5d826742` 上 `tools/test_unit.py`（run_id `a3155afa4b904460a960658e6516a942`）共登记 5424 项，其中 14 项跳过，失败与错误均为 0。
+
 ## v0.71.0（2026-12-13，打包时点）
 
 交付 2 张工作卡（公开工具 130 / 默认 compact 14，内置种子 12 枚）：建模性能与 Token 消耗深度优化（分级校验 `verify_mode`、RAII `ScopedDisplayFreeze` 显示冻结、`tool_profile="compact"` 93.28% 握手 Token 削减、`creo_capabilities(category=...)` 与 `templates/recipes/` 曲面配方懒加载）以及第二轮指甲刀实建反馈修复（相切弧端点焊接诊断/吸附、满板厚孪生边圆角互斥指引、非主平面 `mirror_plane`、`creo_get_job` `response_detail` 别名与 `creo_regenerate(reload_components=true)`）。[版本说明](../release-notes/RELEASE_NOTES_0.71.0.md) · [发布记录](../validation/RELEASE-0.71.0.md)
