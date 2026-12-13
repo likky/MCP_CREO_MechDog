@@ -36,7 +36,7 @@
 - `MCP_CREO_MechDog-0.72.0-seed-library.zip`
 - `MCP_CREO_MechDog-0.72.0-seed-library.zip.sha256`
 
-种子包 SHA256 为 `aa209357a2388f151ce0eabc4bba1de8bcd7d79bb941df251a09e2c6ebecdaa6`，12 枚种子共 30 个文件，两次独立构包一致。源码包与种子包的摘要分别位于同名 sidecar。发布后执行，当前未验证。[GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.72.0)
+种子包 SHA256 为 `aa209357a2388f151ce0eabc4bba1de8bcd7d79bb941df251a09e2c6ebecdaa6`，12 枚种子共 30 个文件，两次独立构包一致。源码包与种子包的摘要分别位于同名 sidecar。发布后核对：四附件已于 2026-12-13 通过 `gh release download v0.72.0` 从远端 Release 逐个下载复核，`tools/check_release_assets.py --tag v0.72.0 --dir ... --body-file ...` 退出码 0，两个 sidecar 与 ZIP 摘要一致且 Release body 双摘要自证通过。[GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.72.0)
 
 ## 相对上一正式包核对（上一版本：0.71.1）
 
