@@ -1171,6 +1171,41 @@ def validate_solid_profile(
                 f" Arc direction hint: {arc_hints} swept >180 deg with dir=+1 (CCW); "
                 "if a clockwise arc was intended, set dir=-1 explicitly."
             )
+    # BUG-283 (P1-1): when self-intersection occurs (often caused by a flipped
+    # three_points/endpoint arc sweeping >180 deg), explicitly name every arc
+    # whose sweep exceeds 180 deg so callers do not chase phantom endpoint gaps.
+    major_arc_advice = ""
+    if "self_intersecting" in problems:
+        self_int_names = {
+            str(n)
+            for item in (report["categories"].get("self_intersecting", {}).get("items") or [])
+            for n in (item.get("entities") or [])
+        }
+        major_arcs: list[tuple[bool, str, float, int]] = []
+        for ent in entities:
+            if not isinstance(ent, dict) or ent.get("construction") or ent.get("type") != "arc":
+                continue
+            if not all(k in ent for k in ("start_angle", "end_angle")):
+                continue
+            ename = str(ent.get("name") or "arc")
+            sa = float(ent["start_angle"])
+            ea = float(ent["end_angle"])
+            d = int(ent.get("dir", 1))
+            sweep = (ea - sa) % 360.0 if d == 1 else (sa - ea) % 360.0
+            if sweep > 180.0 + 1e-6:
+                major_arcs.append((ename not in self_int_names, ename, sweep, d))
+        if major_arcs:
+            major_arcs.sort()
+            arc_summary = ", ".join(
+                f"{n} (sweep={sw:.1f} deg, dir={d:+d})" for _, n, sw, d in major_arcs[:5]
+            )
+            major_arc_advice = (
+                f" Major-arc hint (>180 deg sweep): {arc_summary}; "
+                "a reversed endpoint or misplaced three_points midpoint can flip a minor arc "
+                "into a >180 deg major arc and cause self-intersection. Prefer "
+                "center+radius+start+end with arc_policy='minor', flip dir, or check "
+                "three_points order."
+            )
     seat_advice = ""
     seat_covers_problem = False
     if audit is not None and {"open", "near_tolerance", "no_closed_contour"}.intersection(problems):
@@ -1223,6 +1258,7 @@ def validate_solid_profile(
         + "; ".join(details)
         + "."
         + open_endpoint_advice
+        + major_arc_advice
         + seat_advice
         + remediation
         + weld_advice

@@ -450,6 +450,7 @@ static J build_round_precheck_metrics(const J &edge_diags,
     }
     if (!is_chamfer && !deg_pairs.empty()) {
         out["half_thickness_warning"] = true;
+        out["half_thickness_warning_source"] = "twin_pairs";
         out["twin_pair_count"] = (int)deg_pairs.size();
         std::set<int> group_a, group_b;
         for (const auto &pair : deg_pairs) {
@@ -477,6 +478,52 @@ static J build_round_precheck_metrics(const J &edge_diags,
             {{"name", "group_a"}, {"edge_ids", ga}},
             {{"name", "group_b"}, {"edge_ids", gb}},
         };
+    } else if (!is_chamfer && req_size > 0.0) {
+        // FEAT-161 (P1-4): even when edges are pre-split to one side of a thin
+        // plate (so no opposing twin pairs exist inside the submitted set),
+        // warn if any adjacent side wall's approx_width_mm <= 2 * R (+5%).
+        J thin_wall_ids = J::array();
+        double min_wall_width = -1.0;
+        const double threshold = 2.0 * req_size * 1.05;
+        for (const auto &entry : edge_diags) {
+            if (!entry.is_object())
+                continue;
+            int eid = entry.value("edge_id", -1);
+            if (entry.contains("dihedral_angle_deg") && entry["dihedral_angle_deg"].is_number() &&
+                std::fabs(entry["dihedral_angle_deg"].get<double>() - 180.0) < 2.0) {
+                continue;
+            }
+            if (!entry.contains("adjacent_surfaces") || !entry["adjacent_surfaces"].is_array())
+                continue;
+            double edge_min_w = -1.0;
+            for (const auto &srec : entry["adjacent_surfaces"]) {
+                if (!srec.is_object() || !srec.contains("approx_width_mm") ||
+                    !srec["approx_width_mm"].is_number()) {
+                    continue;
+                }
+                double w = srec["approx_width_mm"].get<double>();
+                if (w > 1e-6 && (edge_min_w < 0.0 || w < edge_min_w))
+                    edge_min_w = w;
+            }
+            if (edge_min_w > 0.0 && edge_min_w <= threshold) {
+                if (eid > 0)
+                    thin_wall_ids.push_back(eid);
+                if (min_wall_width < 0.0 || edge_min_w < min_wall_width)
+                    min_wall_width = edge_min_w;
+            }
+        }
+        if (!thin_wall_ids.empty()) {
+            out["half_thickness_warning"] = true;
+            out["half_thickness_warning_source"] = "adjacent_wall_span";
+            out["thin_wall_edge_ids"] = thin_wall_ids;
+            out["min_adjacent_wall_width_mm"] = min_wall_width;
+            out["half_thickness_note"] =
+                "Requested radius is at or above half of an adjacent side-wall width "
+                "(approx_width_mm <= 2*R). Keep opposing sides in separate round features "
+                "or use surface_type='full_round'.";
+        } else {
+            out["half_thickness_warning"] = false;
+        }
     } else {
         out["half_thickness_warning"] = false;
     }

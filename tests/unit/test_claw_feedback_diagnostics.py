@@ -146,9 +146,9 @@ class EndpointWeldDiscoverabilityTests(unittest.TestCase):
         for model in (SketchOp, SketchGeometryOp):
             policy = model.model_fields["endpoint_policy"].description
             self.assertIn("'weld'", policy)
-            self.assertIn("REQUIRES max_endpoint_move_mm", policy)
+            self.assertIn("max_endpoint_move_mm", policy)
             bound = model.model_fields["max_endpoint_move_mm"].description
-            self.assertIn("Required with endpoint_policy='weld'", bound)
+            self.assertIn("endpoint_policy='weld'", bound)
             self.assertIn("0.01-0.05 mm", bound)
 
 

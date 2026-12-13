@@ -476,9 +476,20 @@ def reference_capabilities() -> dict[str, Any]:
                 "defined in a single earlier multi-point datum_points operation."
             ),
             "edge_filter_dihedral": (
-                "edge_filter supports min_dihedral_deg / max_dihedral_deg ([0, 180] deg between "
-                "adjacent surface normals), exclude_tangent_edges (<=1 deg), and "
-                "exclude_coplanar_edges (excludes 180-deg planar seam edges)."
+                "edge_filter supports: on_face ({kind:'surface', id:N} OR geometric "
+                "{kind:'plane', normal:[nx,ny,nz], offset:mm, tolerance_mm?:0.01}), "
+                "adjacent_surface_ids, curve_type ('arc'|'circle'|'line'|'any'), "
+                "length_range_mm, radius_range_mm, radii_mm, x_range_mm/y_range_mm/z_range_mm, "
+                "min_dihedral_deg/max_dihedral_deg ([0, 180] deg), exclude_tangent_edges (<=1 deg), "
+                "exclude_coplanar_edges (180-deg planar seam edges), feature_label, "
+                "merge_same_circle, expected_count (int or 'all'), "
+                "expected_count_mode ('exact'|'at_least'|'closest'), and near_point_mm."
+            ),
+            "arc_forms": (
+                "Sketch Arc accepts three forms: (1) center + start + end (optional radius, "
+                "dir=+1/-1 or arc_policy='minor'/'major' so minor arcs never flip >180 deg); "
+                "(2) three_points:[start, on_arc, end] (optional arc_policy='minor' guard); "
+                "(3) center + radius + start_angle + end_angle/sweep_deg."
             ),
             "sketch_tolerance_order": (
                 "Endpoint welding accepts 1e-9 mm; closed-profile detection samples the sketch "
@@ -846,18 +857,25 @@ def reference_capabilities() -> dict[str, Any]:
                     {
                         "edge": {
                             "kind": "edge_filter",
-                            "min_length_mm": 10,
-                            "max_length_mm": 60,
-                            "edge_types": ["line"],
+                            "on_face": {
+                                "kind": "plane",
+                                "normal": [0, 1, 0],
+                                "offset": -0.5,
+                            },
+                            "length_range_mm": [10, 60],
+                            "curve_type": "line",
+                            "exclude_tangent_edges": True,
+                            "expected_count": "all",
                         }
                     }
                 ],
                 "point_on_curved_edge": {
                     "edge": {
-                        "kind": "circular_edge",
+                        "kind": "geometry_selector",
+                        "target": "edge",
                         "center_mm": [0, 0, 0],
                         "radius_mm": 12.7,
-                        "normal": [0, 0, 1],
+                        "axis": [0, 0, 1],
                         "point_mm": [12.7, 0, 0],
                     },
                     "requires": (
@@ -869,13 +887,20 @@ def reference_capabilities() -> dict[str, Any]:
                 },
                 "full_circle_interrupted": {
                     "edge": {
-                        "kind": "circular_edge",
+                        "kind": "geometry_selector",
+                        "target": "edge",
                         "center_mm": [0, 0, 0],
                         "radius_mm": 12.7,
-                        "normal": [0, 0, 1],
+                        "axis": [0, 0, 1],
                         "full_circle": True,
                         "circle_policy": "largest_arc",
                     },
+                    "semantics": (
+                        "geometry_selector always resolves to ONE deterministic edge (with "
+                        "full_circle=true, it picks one arc of a full/interrupted circle rather "
+                        "than expanding to multiple edges). For batch selection of all arcs on a "
+                        "circle or face, use kind='edge_filter' with curve_type='arc'/radii_mm."
+                    ),
                     "receipt": "selected_sweep_deg, total_sweep_deg, total_length_mm, partial_circle='interrupted'",
                 },
                 "full_round_edge_pair": [{"edges": [edge, {"kind": "edge", "id": 13}]}],

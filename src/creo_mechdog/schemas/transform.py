@@ -92,11 +92,13 @@ class AssemblyPose(StrictModel):
             "(p_local is a row vector; the matrix is not a column-vector transpose). "
             "It is a 3x3 matrix whose rows are the local X/Y/Z axes in the parent frame, "
             "must be orthogonal (R*R^T = I) with determinant +1 within rotation_tolerance "
-            "(default 1e-7), and is mutually exclusive with rotation (Euler). The values are "
-            "applied exactly as given: never transposed, orthonormalized or repaired. "
-            "A pose table rounded to a few decimals usually fails the 1e-7 gate, so "
-            "orthonormalize on the client first (FEAT-112): x = normalize(X); "
-            "y = normalize(Y - (Y.x)*x); z = cross(x, y); rows = [x, y, z]."
+            "(default 1e-7), and is mutually exclusive with rotation (Euler). By default "
+            "(rotation_input='as_given') the values are applied exactly as given: never "
+            "transposed, orthonormalized or repaired. A pose table rounded to a few decimals "
+            "usually fails the 1e-7 gate, so either pass rotation_input='orthonormalize' "
+            "(FEAT-115, Gram-Schmidt repair within 1e-3) or orthonormalize on the client first "
+            "(FEAT-112): x = normalize(X); y = normalize(Y - (Y.x)*x); z = cross(x, y); "
+            "rows = [x, y, z]."
         ),
     )
     rotation_convention: Literal["row", "column"] | None = Field(

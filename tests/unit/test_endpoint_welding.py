@@ -290,9 +290,21 @@ class EndpointWeldContractTests(unittest.TestCase):
         self.assertIsNone(create.get("max_endpoint_move_mm"))
         self.assertIsNone(update.get("max_endpoint_move_mm"))
 
-    def test_weld_policy_needs_an_explicit_bound(self):
-        """The weld needs max_endpoint_move_mm: the bound is the control."""
+    def test_weld_policy_defaults_bound_and_rejects_invalid_bound(self):
+        """BUG-283 (P2-2): omitted max_endpoint_move_mm defaults to conservative 0.01 mm;
+        explicit invalid values (<= 0) are still refused."""
         from creo_mechdog.capabilities import require_available
+
+        ops = [
+            {
+                "op": "sketch",
+                "label": "s1",
+                "entities": [{"type": "line", "name": "l1", "start": [0, 0], "end": [1, 0]}],
+                "endpoint_policy": "weld",
+            }
+        ]
+        require_available(ops)
+        self.assertAlmostEqual(ops[0]["max_endpoint_move_mm"], 0.01)
 
         with self.assertRaises(ValueError) as caught:
             require_available(
@@ -304,6 +316,7 @@ class EndpointWeldContractTests(unittest.TestCase):
                             {"type": "line", "name": "l1", "start": [0, 0], "end": [1, 0]}
                         ],
                         "endpoint_policy": "weld",
+                        "max_endpoint_move_mm": 0.0,
                     }
                 ]
             )

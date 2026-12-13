@@ -26,16 +26,16 @@ from creo_mechdog.schemas.entities import BSpline, Entity, SketchConstraint, Ske
 ENDPOINT_POLICY_DESCRIPTION = (
     "Endpoint gap policy of this profile: 'report' (default) only records the pairing "
     "evidence; 'reject' refuses a profile whose endpoints could be welded; 'weld' lets the "
-    "native side close sub-tolerance gaps and REQUIRES max_endpoint_move_mm in the same "
-    "operation (the plan is refused before any job exists otherwise). snap_endpoints=true "
-    "is the Python-side alternative that rewrites the endpoint pairs before dispatch."
+    "native side close sub-tolerance gaps (uses max_endpoint_move_mm, defaulting to a "
+    "conservative 0.01 mm when omitted). snap_endpoints=true is the Python-side alternative "
+    "that rewrites the endpoint pairs before dispatch."
 )
 MAX_ENDPOINT_MOVE_DESCRIPTION = (
     "Upper bound in mm for the per-endpoint move of a welded or snapped pair (the native "
-    "side moves each welded endpoint by half the gap). Required with endpoint_policy='weld'; "
-    "with snap_endpoints=true it bounds the rewrite and defaults to closure_tolerance_mm "
-    "when omitted. Typical 0.01-0.05 mm for arc/line profiles whose endpoints were rounded "
-    "to a few decimals."
+    "side moves each welded endpoint by half the gap). Defaults to 0.01 mm with "
+    "endpoint_policy='weld' when omitted; with snap_endpoints=true it bounds the rewrite "
+    "and defaults to closure_tolerance_mm when omitted. Typical 0.01-0.05 mm for arc/line "
+    "profiles whose endpoints were rounded to a few decimals."
 )
 
 

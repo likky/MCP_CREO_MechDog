@@ -1110,6 +1110,8 @@ def validate_operations(operations: list[dict]) -> list[dict]:
                 policy = source.get("endpoint_policy", "report")
                 want_weld = policy == "weld"
                 max_move = source.get("max_endpoint_move_mm")
+                if want_weld and max_move is None:
+                    max_move = 0.01
                 # BUG-272: match endpoint_welding.prepare_operations() micro_default
                 # so an inline sketch + extrude/revolve inside creo_execute_plan
                 # applies the same sub-micrometre auto-snap preview as standalone

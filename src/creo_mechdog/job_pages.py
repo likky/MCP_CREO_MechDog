@@ -336,6 +336,10 @@ def job_page(
         "next_cursor": None,
         "response_budget_bytes": RESPONSE_BUDGET,
     }
+    if start == 0 and section is None:
+        ops_summary = _build_compact_operations_summary(manifest)
+        if ops_summary and serialized_size(ops_summary) <= 4096:
+            response["operations_summary"] = ops_summary
     end = start
     while end < len(records) and end - start < limit:
         name, record = records[end]
@@ -399,6 +403,45 @@ def job_page(
             )
         end -= 1
         response["data"][records[end][0]].pop()
+
+
+def _build_compact_operations_summary(manifest: dict[str, Any]) -> list[dict[str, Any]]:
+    """FEAT-161 (P2-4): compact per-op summary pinned on page 1 of paginated detail='full'."""
+    ops = section_records(manifest, "operations_result") or []
+    summary: list[dict[str, Any]] = []
+    for idx, rec in enumerate(ops):
+        if not isinstance(rec, dict):
+            continue
+        item: dict[str, Any] = {"index": idx}
+        for key in (
+            "op",
+            "label",
+            "execution_status",
+            "effect_status",
+            "status",
+            "material_delta_mm3",
+            "material_removed_mm3",
+            "degraded",
+        ):
+            if key in rec and rec[key] is not None:
+                item[key] = rec[key]
+        per_edge = rec.get("per_edge")
+        if isinstance(per_edge, list) and per_edge:
+            succeeded = sum(
+                1 for e in per_edge if isinstance(e, dict) and e.get("status") == "succeeded"
+            )
+            failed = sum(1 for e in per_edge if isinstance(e, dict) and e.get("status") == "failed")
+            skipped = sum(
+                1 for e in per_edge if isinstance(e, dict) and e.get("status") == "skipped"
+            )
+            item["per_edge_counts"] = {
+                "total": len(per_edge),
+                "succeeded": succeeded,
+                "failed": failed,
+                "skipped": skipped,
+            }
+        summary.append(item)
+    return summary
 
 
 def _record_path(record: Any, index: int) -> Any:

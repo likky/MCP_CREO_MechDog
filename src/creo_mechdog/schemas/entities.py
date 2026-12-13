@@ -139,6 +139,12 @@ class Arc(Circle):
     # sagitta < 1e-3 mm), fallback_to_line=True converts the arc into a line
     # between start and end instead of emitting a near-degenerate giant circle.
     fallback_to_line: Annotated[StrictBool, Field(default=False, exclude=True)] = False
+    # FEAT-161 (P1-1): optional arc sweep policy. "minor" picks dir (+1 or -1)
+    # so the swept angle is < 180 deg; "major" picks > 180 deg. With three_points
+    # it acts as a guard that rejects unintended >180 deg (or <180 deg) flips.
+    arc_policy: Annotated[Literal["minor", "major"] | None, Field(default=None, exclude=True)] = (
+        None
+    )
 
     @model_validator(mode="before")
     @classmethod
@@ -162,7 +168,8 @@ class Arc(Circle):
                 "Unknown arc field(s): "
                 + "; ".join(hints)
                 + ". Valid arc fields: type, name, center, radius, start_angle, end_angle, "
-                "sweep_deg, start, end, three_points, dir, construction"
+                "sweep_deg, start, end, three_points, dir, arc_policy, fallback_to_line, "
+                "construction"
             )
         return data
 
@@ -230,6 +237,23 @@ class Arc(Circle):
                     "Arc dir conflicts with the on-arc point of three_points; omit dir or move "
                     "the on-arc point onto the intended arc"
                 )
+            if self.arc_policy is not None:
+                sweep_3pt = (
+                    (end_angle - start_angle) % 360.0
+                    if derived_dir == 1
+                    else (start_angle - end_angle) % 360.0
+                )
+                if self.arc_policy == "minor" and sweep_3pt > 180.0 + 1e-6:
+                    raise ValueError(
+                        f"Arc three_points sweeps {sweep_3pt:.2f} deg (>180 deg), which conflicts "
+                        "with arc_policy='minor'; move the on-arc point, swap start/end, or omit "
+                        "arc_policy"
+                    )
+                if self.arc_policy == "major" and sweep_3pt < 180.0 - 1e-6:
+                    raise ValueError(
+                        f"Arc three_points sweeps {sweep_3pt:.2f} deg (<180 deg), which conflicts "
+                        "with arc_policy='major'; move the on-arc point or omit arc_policy"
+                    )
             self.center = [center_x + 0.0, center_y + 0.0]
             self.radius = radius
             self.start_angle = start_angle
@@ -276,6 +300,25 @@ class Arc(Circle):
             self.end_angle = math.degrees(
                 math.atan2(self.end[1] - self.center[1], self.end[0] - self.center[0])
             )
+            if self.arc_policy is not None:
+                ccw_sweep = (self.end_angle - self.start_angle) % 360.0
+                if abs(ccw_sweep - 180.0) <= 1e-6:
+                    raise ValueError(
+                        "Arc start and end are diametrically opposite (180 deg); "
+                        f"arc_policy='{self.arc_policy}' is ambiguous - specify dir (+1/-1) or "
+                        "three_points"
+                    )
+                policy_dir = (
+                    (1 if ccw_sweep < 180.0 else -1)
+                    if self.arc_policy == "minor"
+                    else (1 if ccw_sweep > 180.0 else -1)
+                )
+                if "dir" in self.model_fields_set and self.dir != policy_dir:
+                    raise ValueError(
+                        f"Arc dir={self.dir} conflicts with arc_policy='{self.arc_policy}' "
+                        f"(requires dir={policy_dir}); omit dir or adjust arc_policy"
+                    )
+                self.dir = policy_dir
         else:
             if self.center is None:
                 raise ValueError(
@@ -307,6 +350,25 @@ class Arc(Circle):
                 self.end_angle = self.start_angle + self.sweep_deg
             elif self.end_angle is None:
                 raise ValueError("Arc requires end_angle or sweep_deg")
+            elif self.arc_policy is not None:
+                ccw_sweep = (self.end_angle - self.start_angle) % 360.0
+                if abs(ccw_sweep - 180.0) <= 1e-6:
+                    raise ValueError(
+                        "Arc start_angle and end_angle are 180 deg apart; "
+                        f"arc_policy='{self.arc_policy}' is ambiguous - specify dir (+1/-1) or "
+                        "sweep_deg"
+                    )
+                policy_dir = (
+                    (1 if ccw_sweep < 180.0 else -1)
+                    if self.arc_policy == "minor"
+                    else (1 if ccw_sweep > 180.0 else -1)
+                )
+                if "dir" in self.model_fields_set and self.dir != policy_dir:
+                    raise ValueError(
+                        f"Arc dir={self.dir} conflicts with arc_policy='{self.arc_policy}' "
+                        f"(requires dir={policy_dir}); omit dir or adjust arc_policy"
+                    )
+                self.dir = policy_dir
         if not math.isfinite(self.end_angle):
             raise ValueError("Arc angles must be finite degrees")
         sweep = (
@@ -593,12 +655,28 @@ class BSpline(StrictModel):
         list[Point2] | None, Field(default=None, min_length=2, max_length=200, exclude=True)
     ] = None
     parametrization: Annotated[
-        Literal["centripetal", "chord"], Field(default="centripetal", exclude=True)
+        Literal["centripetal", "chord", "uniform"], Field(default="centripetal", exclude=True)
     ] = "centripetal"
     knots: list[float] | None = None
     weights: list[float] | None = None
     approximation_segments: Annotated[int, Field(strict=True, ge=2, le=199)] | None = None
     construction: bool = False
+
+    @model_validator(mode="before")
+    @classmethod
+    def _accept_parameterization_alias(cls, data: Any) -> Any:
+        # FEAT-161 (P2-5): accept US spelling "parameterization" alongside "parametrization".
+        if isinstance(data, dict) and "parameterization" in data:
+            copied = dict(data)
+            us_val = copied.pop("parameterization")
+            if "parametrization" in copied and copied["parametrization"] != us_val:
+                raise ValueError(
+                    "Provide either parametrization or parameterization for b_spline, "
+                    "or give matching values"
+                )
+            copied.setdefault("parametrization", us_val)
+            return copied
+        return data
 
     @field_validator("degree", mode="before")
     @classmethod

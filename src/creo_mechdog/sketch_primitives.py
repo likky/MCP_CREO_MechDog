@@ -105,16 +105,18 @@ def interpolate_bspline_through_points(
     """Global B-spline interpolation (Piegl & Tiller Algorithm A9.1).
 
     Supports ``parametrization="centripetal"`` (default, alpha=0.5 — prevents
-    oscillation/overshoot on sharply varying chord lengths, FEAT-156) and
-    ``parametrization="chord"`` (alpha=1.0).
+    oscillation/overshoot on sharply varying chord lengths, FEAT-156),
+    ``parametrization="chord"`` (alpha=1.0), and ``parametrization="uniform"``
+    (equal parameter spacing, FEAT-161).
 
     Returns ``(control_points, knots)`` for a clamped B-spline of ``degree``
     that passes through every point in ``through_points`` with sub-nanometre
     residual.
     """
-    if parametrization not in ("centripetal", "chord"):
+    if parametrization not in ("centripetal", "chord", "uniform"):
         raise ValueError(
-            f"b_spline parametrization must be 'centripetal' or 'chord' (got {parametrization!r})"
+            "b_spline parametrization must be 'centripetal', 'chord', or 'uniform' "
+            f"(got {parametrization!r})"
         )
     count = len(through_points)
     if count < 2:
@@ -127,8 +129,11 @@ def interpolate_bspline_through_points(
     raw_chords = [math.dist(pts[i], pts[i + 1]) for i in range(count - 1)]
     if sum(raw_chords) <= 1e-12:
         raise ValueError("b_spline through_points have zero total chord length")
-    alpha = 0.5 if parametrization == "centripetal" else 1.0
-    steps = [c**alpha for c in raw_chords]
+    if parametrization == "uniform":
+        steps = [1.0] * (count - 1)
+    else:
+        alpha = 0.5 if parametrization == "centripetal" else 1.0
+        steps = [c**alpha for c in raw_chords]
     total_step = sum(steps)
     if total_step <= 1e-12:
         raise ValueError("b_spline through_points have zero total chord length")

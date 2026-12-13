@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "generic_api.h"
+#include "edge_filter_plane.h"
 #include "inspection_units.h"
 #include "assembly_units.h"
 #include "edge_dihedral.h"
@@ -142,18 +143,6 @@ static std::string selector_edge_error(const std::string &form, const std::vecto
     return "geometry_selector edge " + form + " matched " + std::to_string(matches.size()) +
            " edges (ids " + selector_id_list(matches) +
            "); use a smaller tolerance_mm or an anchor that belongs to exactly one edge";
-}
-
-// DEV-098: zero-match edge selectors report the closest eligible edges so the
-// caller can re-read the measurements instead of retrying the same anchor. This
-// is diagnostic only - the matcher never selects one of these edges.
-static bool selector_edge_on_face(const J &selector, const J &edge) {
-    if (!selector.contains("on_face"))
-        return true;
-    if (!edge.contains("adjacent_surfaces") || !edge.at("adjacent_surfaces").is_array())
-        return false;
-    const auto &faces = edge.at("adjacent_surfaces");
-    return std::find(faces.begin(), faces.end(), selector.at("on_face").at("id")) != faces.end();
 }
 
 // FEAT-097: an edge adjacent to both named faces is their shared edge
@@ -1660,6 +1649,10 @@ std::vector<int> expand_edge_filter_ids(const J &filter, const J &state, double 
     const J empty_edges = J::array();
     const J &edges =
         (state.contains("edges") && state.at("edges").is_array()) ? state.at("edges") : empty_edges;
+    const auto on_face_plane_ids =
+        filter.contains("on_face")
+            ? resolve_on_face_plane_ids(filter.at("on_face"), state, mm_scale)
+            : std::set<int>{};
 
     for (const auto &edge : edges) {
         scanned++;
@@ -1681,7 +1674,8 @@ std::vector<int> expand_edge_filter_ids(const J &filter, const J &state, double 
                     continue;
             }
         }
-        if (filter.contains("on_face") && !selector_edge_on_face(filter, edge))
+        if (filter.contains("on_face") &&
+            !edge_matches_on_face(filter.at("on_face"), edge, &on_face_plane_ids))
             continue;
         if (has_adj) {
             bool adj_ok = false;

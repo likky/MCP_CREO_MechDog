@@ -205,22 +205,22 @@ def require_available(operations: list[dict]) -> None:
             op["op"] in ("sketch", "airfoil_sketch", "update_sketch_geometry")
             and op.get("endpoint_policy") == "weld"
         ):
-            # FEAT-039/W01: the native side regularises the welded endpoints by
-            # half the gap before it writes them, so the bound the caller gives
-            # is what keeps the move controlled. Without a bound the request is
-            # refused before a job exists.
+            # BUG-283 (P2-2): default omitted max_endpoint_move_mm to a
+            # conservative 0.01 mm bound instead of rejecting the entire plan;
+            # still reject explicit invalid bounds (<= 0, bool, non-finite).
             bound = op.get("max_endpoint_move_mm")
-            if (
+            if bound is None:
+                op["max_endpoint_move_mm"] = 0.01
+            elif (
                 not isinstance(bound, (int, float))
                 or isinstance(bound, bool)
                 or not math.isfinite(float(bound))
                 or float(bound) <= 0.0
             ):
                 raise ValueError(
-                    "endpoint_policy weld needs max_endpoint_move_mm: the native side "
-                    "moves each welded endpoint by half the gap, so the bound is what "
-                    "keeps the move controlled (typical 0.01-0.05 mm for endpoints "
-                    "rounded to a few decimals)"
+                    "endpoint_policy weld max_endpoint_move_mm must be a finite positive "
+                    "number in mm (omit to use the conservative 0.01 mm default; typical "
+                    "0.01-0.05 mm for endpoints rounded to a few decimals)"
                 )
         if op["op"] == "surface_trim" and op.get("offset_mm") is not None:
             # FEAT-039/S07: a distance here is not the published "keep one side"

@@ -341,6 +341,56 @@ def _range_pair(value: Any, path: str, *, require_nonnegative: bool = False) -> 
     return [low, high]
 
 
+def _validate_on_face(face: Any, path: str) -> dict[str, Any]:
+    """Validate on_face: either {kind:'surface', id:N} or {kind:'plane', normal, offset[, tolerance_mm]}."""
+    if not isinstance(face, dict):
+        raise ValueError(
+            f"{path} requires {{kind:'surface',id:N}} or "
+            "{kind:'plane',normal:[nx,ny,nz],offset:mm}"
+        )
+    kind = face.get("kind")
+    if kind == "surface":
+        if (
+            set(face) != {"kind", "id"}
+            or type(face["id"]) is not int
+            or not 0 <= face["id"] < 2**31
+        ):
+            raise ValueError(f"{path} requires {{kind:'surface',id:N}} from current inspection")
+        return {"kind": "surface", "id": face["id"]}
+    if kind == "plane":
+        allowed = {"kind", "normal", "offset", "tolerance_mm"}
+        unknown = sorted(set(face) - allowed)
+        if unknown or "normal" not in face or "offset" not in face:
+            raise ValueError(
+                f"{path} plane requires {{kind:'plane',normal:[nx,ny,nz],offset:mm}} "
+                "(optional tolerance_mm > 0)"
+            )
+        normal = face["normal"]
+        if not isinstance(normal, (list, tuple)) or len(normal) != 3:
+            raise ValueError(f"{path}.normal must be a 3-element vector [nx, ny, nz]")
+        nx = _number(normal[0], f"{path}.normal[0]")
+        ny = _number(normal[1], f"{path}.normal[1]")
+        nz = _number(normal[2], f"{path}.normal[2]")
+        nlen = math.sqrt(nx * nx + ny * ny + nz * nz)
+        if nlen <= 1e-12:
+            raise ValueError(f"{path}.normal must be non-zero")
+        offset = _number(face["offset"], f"{path}.offset")
+        result: dict[str, Any] = {
+            "kind": "plane",
+            "normal": [nx / nlen, ny / nlen, nz / nlen],
+            "offset": offset,
+        }
+        if "tolerance_mm" in face:
+            tol = _number(face["tolerance_mm"], f"{path}.tolerance_mm")
+            if tol <= 0:
+                raise ValueError(f"{path}.tolerance_mm must be > 0")
+            result["tolerance_mm"] = tol
+        return result
+    raise ValueError(
+        f"{path} requires {{kind:'surface',id:N}} or {{kind:'plane',normal:[nx,ny,nz],offset:mm}}"
+    )
+
+
 def validate_edge_filter(value: Any, path: str = "edge_filter") -> dict[str, Any]:
     """FEAT-125 (MCP-4): validate a batch geometric edge filter for round/chamfer."""
     if not isinstance(value, dict) or value.get("kind") != EDGE_FILTER_KIND:
@@ -404,18 +454,7 @@ def validate_edge_filter(value: Any, path: str = "edge_filter") -> dict[str, Any
             has_criterion = True
 
     if "on_face" in value:
-        face = value["on_face"]
-        if (
-            not isinstance(face, dict)
-            or set(face) != {"kind", "id"}
-            or face["kind"] != "surface"
-            or type(face["id"]) is not int
-            or not 0 <= face["id"] < 2**31
-        ):
-            raise ValueError(
-                f"{path}.on_face requires {{kind:'surface',id:N}} from current inspection"
-            )
-        normalized["on_face"] = {"kind": "surface", "id": face["id"]}
+        normalized["on_face"] = _validate_on_face(value["on_face"], f"{path}.on_face")
         has_criterion = True
 
     if "adjacent_surface_ids" in value:

@@ -1148,6 +1148,9 @@ def prepare_operations(operations: list[dict[str, Any]]) -> list[dict[str, Any]]
         snap = bool(operation.get("snap_endpoints"))
         cluster_tol = operation.get("closure_tolerance_mm")
         max_move = operation.get("max_endpoint_move_mm")
+        if policy == "weld" and max_move is None:
+            max_move = 0.01
+            operation["max_endpoint_move_mm"] = max_move
         entities = operation.get("entities", [])
         overrides = _endpoint_overrides(operation)
         normalization = operation.get("arc_endpoint_normalization")
