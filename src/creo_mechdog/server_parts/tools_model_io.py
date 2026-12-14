@@ -75,7 +75,9 @@ async def creo_export_model(
                 "alias of isometric. Optional view_matrix accepts "
                 "a 3x3 right-handed orthonormal rotation matrix (row-major, v_screen = v_model * M) "
                 "for arbitrary datum-plane or custom views. width_px and height_px each accept "
-                "200–2400 pixels."
+                "200–2400 pixels. Optional fit ('default' | 'tight' | 'bbox', where 'tight'/'bbox' "
+                "applies a 1.8x tight framing boost), zoom (0.1–20.0, multiplied with fit), and "
+                "target_mm ([x, y, z] model point in mm to center in the viewport)."
             )
         ),
     ] = None,

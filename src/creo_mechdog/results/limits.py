@@ -198,6 +198,10 @@ OUTCOME_OPERATION_KEYS = (
     "feature_level_mirror",
     "bspline_fit",
     "bspline_fairness",
+    # FEAT-162: preserve extrude_direction and disconnected-add material_side_warning.
+    "extrude_direction",
+    "direction_may_be_flipped",
+    "material_side_warning",
 )
 
 

@@ -284,12 +284,27 @@ def _suggestions(entry: dict[str, Any]) -> list[str]:
             "cleanly enters and exits the solid"
         )
     direction = entry["direction"]
+    mat_interval = entry.get("material_interval_mm")
+    mat_available = isinstance(mat_interval, dict) and mat_interval.get("available") is True
+    mat_pos = mat_interval.get("positive_side_has_material") if mat_available else None
+    mat_neg = mat_interval.get("negative_side_has_material") if mat_available else None
     opposite = {"positive": "negative", "negative": "positive"}.get(direction)
     if opposite is not None:
-        suggestions.append(
-            f'retry with direction="{opposite}": the cut travelled in the {direction} sense '
-            "along the sketch normal and removed no material"
-        )
+        if mat_available and direction == "positive" and mat_pos is False and mat_neg is True:
+            suggestions.append(
+                "existing solid lies on the negative side of the sketch normal; retry with "
+                'direction="negative" or into_material=true'
+            )
+        elif mat_available and direction == "negative" and mat_neg is False and mat_pos is True:
+            suggestions.append(
+                "existing solid lies on the positive side of the sketch normal; retry with "
+                'direction="positive" or into_material=true'
+            )
+        else:
+            suggestions.append(
+                f'retry with direction="{opposite}" (or into_material=true): the cut travelled in '
+                f"the {direction} sense along the sketch normal and removed no material"
+            )
     elif direction == "symmetric":
         suggestions.append(
             'direction="symmetric" already sweeps both sides of the sketch plane; if no material '
@@ -299,8 +314,15 @@ def _suggestions(entry: dict[str, Any]) -> list[str]:
     else:
         suggestions.append(
             "the recorded direction is not positive, negative or symmetric; set direction "
-            'explicitly ("positive", "negative", or "symmetric") so the cut reaches the material'
+            'explicitly ("positive", "negative", or "symmetric") or into_material=true so the '
+            "cut reaches the material"
         )
+    if entry.get("operation") == "extrude" and direction != "symmetric":
+        if not any("into_material=true" in s for s in suggestions):
+            suggestions.append(
+                "if unsure which side of the sketch plane contains solid material, retry with "
+                "into_material=true"
+            )
     interval = entry["depth_interval_mm"]
     start = _scalar(interval.get("start_offset_mm"))
     end = _scalar(interval.get("end_offset_mm"))
@@ -351,7 +373,28 @@ def _summary(entry: dict[str, Any]) -> str | None:
     )
     removed = _scalar(entry["volume_mm3"].get("removed"))
     removed_text = f", removed {removed:.6f} mm3" if removed is not None else ""
-    return f"no material removed ({direction}{span}{removed_text})"
+    mat_text = ""
+    mat = entry.get("material_interval_mm")
+    if isinstance(mat, dict) and mat.get("available") is True:
+        mat_min = _scalar(mat.get("min"))
+        mat_max = _scalar(mat.get("max"))
+        if mat_min is not None and mat_max is not None:
+            mat_text = f"; solid spans [{mat_min:.6g}, {mat_max:.6g}] mm along normal"
+            if (
+                direction == "positive"
+                and mat.get("positive_side_has_material") is False
+                and mat.get("negative_side_has_material") is True
+            ):
+                mat_text += ' (use direction="negative" or into_material=true)'
+            elif (
+                direction == "negative"
+                and mat.get("negative_side_has_material") is False
+                and mat.get("positive_side_has_material") is True
+            ):
+                mat_text += ' (use direction="positive" or into_material=true)'
+            elif entry.get("operation") == "extrude":
+                mat_text += " (or try into_material=true)"
+    return f"no material removed ({direction}{span}{removed_text}{mat_text})"
 
 
 def normalize_cut_geometry_context(block: Any) -> dict[str, Any]:
@@ -385,6 +428,39 @@ def normalize_cut_geometry_context(block: Any) -> dict[str, Any]:
     entry["depth_interval_mm"] = _normalize_interval(
         block.get("depth_interval_mm"), entry["sketch_frame"], entry["direction_sign"]
     )
+    raw_mat = block.get("material_interval_mm")
+    if isinstance(raw_mat, dict):
+        mat_out: dict[str, Any] = {
+            "available": raw_mat.get("available") is True,
+        }
+        if mat_out["available"]:
+            mat_out["min"] = _scalar(raw_mat.get("min"))
+            mat_out["max"] = _scalar(raw_mat.get("max"))
+            mat_out["positive_side_mm"] = (
+                raw_mat.get("positive_side_mm")
+                if isinstance(raw_mat.get("positive_side_mm"), list)
+                else None
+            )
+            mat_out["negative_side_mm"] = (
+                raw_mat.get("negative_side_mm")
+                if isinstance(raw_mat.get("negative_side_mm"), list)
+                else None
+            )
+            mat_out["positive_side_has_material"] = (
+                raw_mat.get("positive_side_has_material")
+                if type(raw_mat.get("positive_side_has_material")) is bool
+                else None
+            )
+            mat_out["negative_side_has_material"] = (
+                raw_mat.get("negative_side_has_material")
+                if type(raw_mat.get("negative_side_has_material")) is bool
+                else None
+            )
+            if isinstance(raw_mat.get("basis"), str):
+                mat_out["basis"] = raw_mat["basis"]
+        if type(raw_mat.get("query_code")) is int:
+            mat_out["query_code"] = raw_mat["query_code"]
+        entry["material_interval_mm"] = mat_out
     entry["volume_mm3"] = _normalize_volume(block.get("volume_mm3"))
     entry["volume_change"] = _classify_volume_change(entry["volume_mm3"])
     entry["diagnosis"] = _diagnosis(entry["volume_change"], entry["volume_mm3"])

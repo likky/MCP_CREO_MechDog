@@ -332,15 +332,15 @@ class ExtrudeOp(StrictModel):
                 )
             self.direction = "symmetric"
         if self.into_material:
-            if self.mode != "cut":
+            if self.mode not in ("cut", "add"):
                 raise ValueError(
-                    "into_material is supported for cuts only (mode='cut'); an add extrusion has "
-                    "no existing material to cut into"
+                    "into_material is supported for solid extrusions only (mode='cut' or "
+                    "mode='add'); surface extrusions have no solid material side"
                 )
             if self.direction == "symmetric":
                 raise ValueError(
                     "into_material picks one material side; it cannot be combined with "
-                    "direction='symmetric' (use both_sides=true for a two-sided cut)"
+                    "direction='symmetric' (use both_sides=true for a two-sided extrusion)"
                 )
         if self.depth_type == "through_all" and self.mode != "cut":
             # BUG-221: keep the historical prefix (tests and clients match it)

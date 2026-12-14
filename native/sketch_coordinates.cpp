@@ -342,6 +342,21 @@ J coordinate_dimensions(ProSection section, int origin, const std::map<std::stri
 // profiles are still rejected, and this is a judgement fix, not a looser precision.
 static constexpr double RIGID_TRANSLATION_LIMIT_MM = 0.01;
 
+static double suggest_geometry_tolerance_mm(double measured_mm) {
+    // BUG-284: suggest ~2x the measured deviation rounded up to a clean 2-sig-fig value (>= 0.001).
+    double raw = std::max(measured_mm * 2.0, 0.001);
+    if (!std::isfinite(raw) || raw <= 0.0)
+        return 0.01;
+    double mag = std::pow(10.0, std::floor(std::log10(raw)) - 1.0);
+    return std::ceil(raw / mag) * mag;
+}
+
+static std::string format_suggested_tolerance(double val) {
+    char buf[64];
+    std::snprintf(buf, sizeof(buf), "%.6g", val);
+    return std::string(buf);
+}
+
 J verify_coordinate_plan(ProSection section, const J &targets, int origin,
                          const DeviationPolicy &policy) {
     const double tolerance_mm = policy.tolerance;
@@ -531,11 +546,15 @@ J verify_coordinate_plan(ProSection section, const J &targets, int origin,
                 top.push_back(shift_sample[i]);
             message += "; shifted_sample=" + top.dump();
         }
-        message += "; if this rounding drift is acceptable, retry with geometry_tolerance_mm "
-                   "(e.g. 0.001)";
-        message += "; hint: this sketch used coordinates; spline/arc quantization alone can "
-                   "exceed 1e-5 mm. Pass dimensioning='autodim' to accept with a 1e-3 mm warning, "
-                   "or geometry_tolerance_mm=<cap> to set an explicit acceptance threshold";
+        const double suggested_tol = suggest_geometry_tolerance_mm(deviation);
+        const std::string suggested_str = format_suggested_tolerance(suggested_tol);
+        message += "; if this rounding drift is acceptable, retry with geometry_tolerance_mm=" +
+                   suggested_str;
+        message += "; hint: this sketch used coordinates; spline/arc/inclined-plane quantization "
+                   "can exceed the default tolerance. Pass geometry_tolerance_mm=" +
+                   suggested_str +
+                   " (geometry_tolerance_mm=<cap> sets an explicit acceptance threshold, or pass "
+                   "dimensioning='autodim' to accept with a 1e-3 mm warning)";
         throw std::runtime_error(message);
     }
     if (deviation > tolerance_mm && rigid_accepted)
@@ -1089,7 +1108,8 @@ J geometry_deviation_report(const J &regenerate_stage, const J &feature_stage, d
 // falling back to 1e-5 mm. Automatic coordinate mode checks absolute
 // positions. The explicit coordinates path retains its rigid-translation
 // policy.
-DeviationPolicy resolve_geometry_tolerance(const J &op, const std::string &mode) {
+DeviationPolicy resolve_geometry_tolerance(const J &op, const std::string &mode,
+                                           bool inclined_plane) {
     const bool strict_position =
         mode == "coordinates" && op.value("dimensioning", "auto") == "auto";
     auto it = op.find("geometry_tolerance_mm");
@@ -1108,13 +1128,26 @@ DeviationPolicy resolve_geometry_tolerance(const J &op, const std::string &mode)
         // of the supplied lengths (three decimals -> 5e-4 mm). An explicit
         // geometry_tolerance_mm above still wins, and the default 1e-5 mm
         // remains the floor when no numeric input is present.
+        double derived_tol = DEFAULT_COORDINATE_TOLERANCE_MM;
+        const char *derived_source = "default_coordinates";
         auto derived = op.find("input_precision_tolerance_mm");
         if (derived != op.end() && derived->is_number()) {
             const double value = derived->get<double>();
-            if (std::isfinite(value) && value > 0)
-                return {value, true, "input_precision", strict_position};
+            if (std::isfinite(value) && value > 0) {
+                derived_tol = value;
+                derived_source = "input_precision";
+            }
         }
-        return {DEFAULT_COORDINATE_TOLERANCE_MM, true, "default_coordinates", strict_position};
+        // BUG-284: sketches on oblique/inclined datum planes (e.g. 3-point planes)
+        // commonly exhibit ~0.001-0.01 mm rigid projection drift in Creo's section
+        // solver; widen the automatic floor to 0.01 mm unless an explicit
+        // geometry_tolerance_mm was requested.
+        constexpr double INCLINED_PLANE_DEFAULT_TOLERANCE_MM = 0.01;
+        if (inclined_plane && derived_tol < INCLINED_PLANE_DEFAULT_TOLERANCE_MM) {
+            return {INCLINED_PLANE_DEFAULT_TOLERANCE_MM, true, "inclined_plane_default",
+                    strict_position};
+        }
+        return {derived_tol, true, derived_source, strict_position};
     }
     return {0.001, false, "default_autodim", false};
 }
@@ -1183,13 +1216,23 @@ void enforce_geometry_deviation(const J &report, const DeviationPolicy &policy,
                            std::to_string(stage["translation_magnitude_mm"].get<double>()) +
                            " mm, beyond the rigid translation limit of " +
                            std::to_string(RIGID_TRANSLATION_LIMIT_MM) + " mm)";
-            if (report.value("tolerance_source", "") == "default_coordinates" ||
-                report.value("tolerance_source", "") == "request")
-                message += "; hint: this sketch used coordinates; spline/arc quantization alone "
-                           "can exceed 1e-5 mm. Pass dimensioning='autodim' to accept with a "
-                           "1e-3 mm warning, or geometry_tolerance_mm=<cap> to set an explicit "
-                           "acceptance threshold";
-            reject(message);
+            const double measured_dev = stage["max_deviation_mm"].get<double>();
+            const double suggested_tol = suggest_geometry_tolerance_mm(measured_dev);
+            const std::string suggested_str = format_suggested_tolerance(suggested_tol);
+            const std::string tol_source = report.value("tolerance_source", "");
+            if (tol_source == "default_coordinates" || tol_source == "input_precision" ||
+                tol_source == "inclined_plane_default" || tol_source == "request")
+                message += "; hint: retry with geometry_tolerance_mm=" + suggested_str +
+                           " to accept this measured drift (or pass dimensioning='autodim' "
+                           "to accept with a 1e-3 mm warning)";
+            {
+                J report_with_hint = report;
+                report_with_hint["suggested_geometry_tolerance_mm"] = suggested_tol;
+                J staged = has_staged_operation_result ? staged_operation_result : J::object();
+                staged["geometry_deviation"] = report_with_hint;
+                stage_operation_result(staged);
+            }
+            throw std::runtime_error(message);
         }
     }
 }

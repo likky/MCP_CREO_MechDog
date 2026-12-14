@@ -30,6 +30,7 @@ FAMILY_INDEX_KEYS = frozenset(
         "limits_note",
         "runtime_admission",
         "runtime_ready",
+        "usable_now",
         "runtime_callable",
         "runtime_status",
     }

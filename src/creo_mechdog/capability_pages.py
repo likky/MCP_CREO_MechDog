@@ -302,9 +302,16 @@ def _section_summary(payload: dict) -> dict:
     summary = {}
     for name, family in families.items():
         status = _runtime_status(family)
+        callable_flag = _runtime_callable(family, status)
+        usable_now = (
+            bool(family["usable_now"])
+            if isinstance(family, dict) and isinstance(family.get("usable_now"), bool)
+            else bool(callable_flag)
+        )
         summary[name] = {
             "enabled": family.get("enabled") if isinstance(family, dict) else None,
-            "runtime_callable": _runtime_callable(family, status),
+            "usable_now": usable_now,
+            "runtime_callable": callable_flag,
             "runtime_status": status,
             **({"tool": family["tool"]} if isinstance(family, dict) and "tool" in family else {}),
         }

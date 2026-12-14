@@ -76,7 +76,9 @@ def modeling_families() -> dict:
             "dependency_rule": (
                 "every affected descendant must be listed explicitly; a missing dependency "
                 "returns the dependency list and refuses the plan (native re-checks before "
-                "executing; no automatic cascade)"
+                "executing; no automatic cascade). Auto-created unnamed (no_name) supporting "
+                "datum planes owned by a deleted feature are automatically included in "
+                "auto_included_dependencies and tombstoned together"
             ),
             "identity": (
                 "deleted labels become tombstones and are never rebound unless deleted with "
@@ -151,7 +153,8 @@ def modeling_families() -> dict:
             "native_test": "XYZ offsets 10/20/30, Z rotation 45 degrees, native origin check and offset dimension edit",
             "limits": (
                 "three-point planes: offline contract and native judgment implemented "
-                "(FEAT-053); Creo 12.4 live acceptance pending; no four-point fitting "
+                "(FEAT-053), live-verified on Creo 10.0.0.0 (oblique planes and cuts); "
+                "Creo 12.4 live acceptance pending; no four-point fitting "
                 "and no guessing a point out of a multi-point feature"
             ),
         },

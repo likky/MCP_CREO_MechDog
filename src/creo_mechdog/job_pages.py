@@ -305,6 +305,33 @@ def job_page(
             return whole
     if subtree_section is not None:
         sec_key, sec_records = subtree_section
+        # FEAT-162 (P2-1): if the caller requested a single op subtree
+        # (operations_result[i] / operations_input[i]) without a cursor and the
+        # whole op object fits in RESPONSE_BUDGET, return the full op inline in
+        # one call instead of exploding it into dozens of {path, value} leaves.
+        if token is None:
+            op_match = _INDEXED_OP_SECTION.fullmatch(sec_key)
+            if op_match:
+                op_base, op_idx_str = op_match.group(1), op_match.group(2)
+                op_list = section_records(manifest, op_base) or []
+                op_obj = op_list[int(op_idx_str)]
+                inline_resp = {
+                    **_summary(manifest),
+                    "detail": "full",
+                    "section": section,
+                    "sections_available": list(SECTIONS),
+                    "section_counts": section_counts(manifest),
+                    "data": {sec_key: [op_obj]},
+                    "offset": 0,
+                    "returned_count": 1,
+                    "total": 1,
+                    "complete": True,
+                    "next_cursor": None,
+                    "subtree_inline": True,
+                    "response_budget_bytes": RESPONSE_BUDGET,
+                }
+                if serialized_size(inline_resp) <= RESPONSE_BUDGET:
+                    return inline_resp
         names = [sec_key]
         records = [(sec_key, rec) for rec in sec_records]
         op_indices = [None] * len(records)

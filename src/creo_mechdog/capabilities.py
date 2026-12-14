@@ -555,6 +555,16 @@ def _panel_route_document(identity: object, callback_runtime: object = None) -> 
     return document
 
 
+def _attach_usable_now(families_doc: dict) -> dict:
+    """FEAT-162 (P0-1): publish a single boolean usable_now verdict on every family."""
+    for fam in families_doc.values():
+        if isinstance(fam, dict):
+            fam["usable_now"] = bool(
+                fam.get("enabled") is not False and fam.get("runtime_ready") is not False
+            )
+    return families_doc
+
+
 def project_worker_availability(
     families_doc: dict,
     identity: object,
@@ -591,7 +601,7 @@ def project_worker_availability(
     feature = _verified_worker_feature(identity, "surface_loft")
     entry = families_doc.get("surface_loft")
     if not isinstance(entry, dict):
-        return families_doc
+        return _attach_usable_now(families_doc)
     panel_doc = _panel_route_document(identity, callback_runtime=callback_runtime)
     if feature is None:
         # No verified tree declaration: the top-level fields keep their published
@@ -610,7 +620,7 @@ def project_worker_availability(
             "resident_panel": panel_doc,
         }
         entry["runtime_ready"] = bool(panel_doc.get("runtime_ready"))
-        return families_doc
+        return _attach_usable_now(families_doc)
     available = feature["available"]
     entry["available"] = available
     entry["availability"] = "available" if available else "unavailable"
@@ -710,7 +720,7 @@ def project_worker_availability(
             "runtime_admission is null or omitted when all runtime admission checks passed; "
             "query creo_callback_status to confirm readiness='ready' and reason='live_identity_verified'"
         )
-    return families_doc
+    return _attach_usable_now(families_doc)
 
 
 KNOWN_LIMITATIONS = (

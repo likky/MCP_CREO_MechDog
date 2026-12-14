@@ -146,11 +146,13 @@ _STAGES = ("section_regenerate", "complete_feature")
 #: submitted profile already is from what the caller wrote.
 PYTHON_STAGES = ("parse", "python_profile_check")
 _ALL_STAGES = PYTHON_STAGES + _STAGES
+INCLINED_PLANE_DEFAULT_TOLERANCE_SOURCE = "inclined_plane_default"
 _TOLERANCE_SOURCES = (
     "default_coordinates",
     "default_autodim",
     "request",
     INPUT_PRECISION_TOLERANCE_SOURCE,
+    INCLINED_PLANE_DEFAULT_TOLERANCE_SOURCE,
 )
 _SAMPLE_ENTRY_FIELDS = ("entity", "kind", "measurement", "deviation_mm", "reason")
 
@@ -550,6 +552,16 @@ def normalize_geometry_deviation(block: Any) -> dict[str, Any]:
         "rigid": rigid,
         "translation_mm": translation,
         "accepted_rigid": accepted_rigid,
+        **(
+            {"suggested_geometry_tolerance_mm": suggested_tol}
+            if (
+                suggested_tol := _optional_finite_positive(
+                    block.get("suggested_geometry_tolerance_mm")
+                )
+            )
+            is not None
+            else {}
+        ),
         "stages": stages,
     }
 
@@ -968,4 +980,22 @@ def attach_failed_operation_geometry_deviation(result: dict[str, Any]) -> dict[s
     summary = geometry_deviation_summary(deviation)
     if summary:
         block["geometry_deviation_summary"] = summary
+    suggested = (
+        _optional_finite_positive(deviation.get("suggested_geometry_tolerance_mm"))
+        if isinstance(deviation, dict)
+        else None
+    )
+    if suggested is None and isinstance(deviation, dict):
+        measured = _finite_non_negative(deviation.get("max_deviation_mm"))
+        if measured is not None and measured > 0:
+            raw = max(measured * 2.0, 0.001)
+            mag = 10.0 ** (math.floor(math.log10(raw)) - 1.0)
+            suggested = math.ceil(raw / mag) * mag
+    if suggested is not None:
+        block["suggested_geometry_tolerance_mm"] = suggested
+        if not block.get("hint"):
+            block["hint"] = (
+                f"Retry the sketch with geometry_tolerance_mm={suggested:g} "
+                "(or dimensioning='autodim') if this measured solver drift is acceptable."
+            )
     return result

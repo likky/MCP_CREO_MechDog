@@ -40,6 +40,7 @@ class CapabilityPageRules(unittest.TestCase):
             compact["families"]["family_0"],
             {
                 "enabled": True,
+                "usable_now": True,
                 "runtime_callable": True,
                 "runtime_status": "unverified",
                 "tool": "t0",

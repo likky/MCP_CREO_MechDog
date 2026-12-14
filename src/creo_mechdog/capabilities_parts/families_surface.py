@@ -9,6 +9,11 @@ def surface_families() -> dict:
     return {
         "boolean_bodies": {
             "enabled": True,
+            "scope": (
+                "parametric multi-body union/subtract/intersect accepting either "
+                "{kind:'body', id:<int>} or {kind:'body', label:'<creating_feature_label>'} "
+                "(including same-plan new_body=true extrude/revolve features)"
+            ),
             "native_test": "overlapping cubes: union 1500, difference 500 and intersection 500 mm3",
             "limits": "multi-target/tool lists and keep_tools require further native validation; Creo initial body ID -5778 is supported when active (other negative IDs and empty/inactive bodies are refused); sheetmetal-to-solid fusion is refused by the Creo kernel and is no longer merely unverified: a union with the sheetmetal body as target returns ProFeatureWithoptionsCreate=-1 on both Creo 10.0.0.0 (release 42, 2026-11-28, job 3298360c095d402dbfd62a7793e6ffd3, rollback verified) and Creo 12.4 (2026-11-07), and the 0.50.0 -5778 allowance covers ordinary solid bodies only",
         },

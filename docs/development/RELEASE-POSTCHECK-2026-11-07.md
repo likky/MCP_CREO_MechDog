@@ -2,6 +2,17 @@
 
 本文件补记 DEV-075 指出的缺口：`RELEASING.md` 第 7 步要求「发布后用 `gh release view` 或 `tools/check_release_assets.py --tag <tag>` 核对远端恰有四个附件、两个 sidecar 与对应远端 ZIP 摘要一致，核对结果写入发布记录」，但此前只在各版 `RELEASE-*.md` 里记结论，没有可复核的发布后留存。原有小节记录**发布之后**对远端实际对象的重新下载与重算结果；2026-11-08新增小节另标历史索引、外部元数据和未核验事实；发布前的本地打包、CI 与验收结论仍以各版版本说明和发布记录为准。
 
+## v0.74.0（2026-12-14，打包时点）
+
+交付 2 张工作卡（公开工具 130 / 默认 compact 16，内置种子 12 枚）：`creo_capabilities` 统一 `usable_now` 单一可用判定与 `BLEND_CALLBACK_SETUP_REQUIRED` 同零件无回调替代路线、零去料切割双侧 `material_interval_mm` 与 `into_material=true` 建议、`ExtrudeOp.into_material=true` 扩展支持 `mode="add"` 与背向悬空增料 `direction_may_be_flipped` 告警、`input_precision` 提示修复与 `suggested_geometry_tolerance_mm`/斜基准面 `0.01 mm` 默认容差、`operations_result[i]` 预算内单 op 子树直出、JPEG `fit="bbox"`/`target_mm` 聚焦，以及补齐 `boolean_bodies` `{kind:"body", label}` 文档与 `boundary_highlights` 边界摘要。[版本说明](../release-notes/RELEASE_NOTES_0.74.0.md) · [发布记录](../validation/RELEASE-0.74.0.md)
+
+- `MCP_CREO_MechDog-0.74.0-source.zip`
+- `MCP_CREO_MechDog-0.74.0-source.zip.sha256`
+- `MCP_CREO_MechDog-0.74.0-seed-library.zip`
+- `MCP_CREO_MechDog-0.74.0-seed-library.zip.sha256`
+
+种子包 SHA256 为 `2ec6914c3b76f502c25b80c5e3b9c366b511856696b1df4a84b95100bf0fc7fa`，12 枚种子共 30 个文件，两次独立构包一致。源码包与种子包的摘要分别位于同名 sidecar。发布后执行，当前未验证。[GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.74.0)
+
 ## v0.73.0（2026-12-13，打包时点）
 
 交付 2 张工作卡（公开工具 130 / 默认 compact 16，内置种子 12 枚）：`Arc.arc_policy="minor"|"major"`、草图自交诊断 >180° 优弧点名、`edge_filter.on_face` 几何平面选择器、`round(dry_run=true)` 单侧薄板边 `half_thickness_warning`（`adjacent_wall_span`）、`detail="full"` 分页首页 `operations_summary`、`b_spline.through_points` 均匀参数化及 `parameterization` 别名、`endpoint_policy="weld"` 保守默认容差 `0.01 mm` 及能力文档同步。[版本说明](../release-notes/RELEASE_NOTES_0.73.0.md) · [发布记录](../validation/RELEASE-0.73.0.md)

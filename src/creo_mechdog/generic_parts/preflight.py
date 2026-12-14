@@ -403,7 +403,12 @@ def callback_free_route_hint(*, has_loft: bool, has_panel: bool) -> str:
             "cover 2/3/4/5/6 straight & 2/3/4/5/6/7/8 smooth; use creo_list_seeds; cannot "
             "append to an existing part - for multi-part builds without the callback, create "
             "the lofted body with creo_new_loft_part and assemble it via creo_new_assembly + "
-            "assemble_component)."
+            "assemble_component). Same-part callback-free alternatives: (1) extrude with "
+            "draft_angle for tapered transitions; (2) revolve(new_body=true) + "
+            "extrude(new_body=true) + boolean_bodies(method='intersect', "
+            "targets=[{kind:'body', label:'<revolve_label>'}], "
+            "tools=[{kind:'body', label:'<extrude_label>'}]) for variable-section ellipsoids; "
+            "(3) multi-segment extrude/revolve or angled datum_plane cuts."
         )
     if has_panel:
         return (
@@ -411,6 +416,8 @@ def callback_free_route_hint(*, has_loft: bool, has_panel: bool) -> str:
             "creo_new_loft_part is scope=new_part_only (it only creates a NEW solid "
             "blend part; it cannot generate open surfaces and cannot append to an "
             "existing model). Load the resident callback via Creo Auxiliary "
-            "Applications, then retry creation_route='resident_panel'."
+            "Applications, then retry creation_route='resident_panel'. For solid approximations "
+            "without callback, use extrude+draft_angle, revolve+boolean_bodies(intersect) with "
+            "body labels, or multi-segment thin extrude/revolve."
         )
     return ""

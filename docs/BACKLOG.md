@@ -1,6 +1,6 @@
 # 统一开发台账
 
-最新正式版 **0.73.0**（2026-12-13 MINOR，公开工具 130 / 默认 compact 16，内置种子 12 枚）。交付 [FEAT-161](work-items/FEAT-161.md) 与 [BUG-283](work-items/BUG-283.md)（`Arc.arc_policy="minor"|"major"`、自交诊断 >180° 优弧点名、`edge_filter.on_face` 几何平面选择器、`round(dry_run=true)` 单侧薄板 `half_thickness_warning`、`detail="full"` 分页首页 `operations_summary`、`b_spline.through_points` 均匀参数化及 `parameterization` 别名、`endpoint_policy="weld"` 默认容差与能力文档同步）。完整近况见 [近期动态](#近期动态)，当前分类统计见 [使用与计数](#使用与计数)，更早记录见 历史时间线。
+最新正式版 **0.74.0**（2026-12-14 MINOR，公开工具 130 / 默认 compact 16，内置种子 12 枚）。交付 [FEAT-162](work-items/FEAT-162.md) 与 [BUG-284](work-items/BUG-284.md)（`usable_now` 单一可用判定与同零件无回调替代路线、零去料切割双侧 `material_interval_mm` 与 `into_material=true` 建议、`ExtrudeOp.into_material=true` 支持 `mode="add"` 与背向悬空增料告警、`input_precision` 提示修复与 `suggested_geometry_tolerance_mm`/斜基准面 `0.01 mm` 默认容差、`operations_result[i]` 单 op 子树直出、JPEG `fit="bbox"`/`target_mm` 聚焦及 `boolean_bodies` body `label` 与 `boundary_highlights` 文档同步）。完整近况见 [近期动态](#近期动态)，当前分类统计见 [使用与计数](#使用与计数)，更早记录见 历史时间线。
 
 ## 使用与计数
 
@@ -8,13 +8,13 @@
 
 诊断交付不等于根因修复；部分交付不关整卡；缺其他版本证据不自动判未修。观察项等自然新现场，不制造故障。已完成且无保留范围的行移入 [完成档案](BACKLOG_COMPLETED.md#已完成事项)。原进展/证据保留日期，不再回填第二份待办。小修复沿用卡与证据，复杂跨模块任务才另建完整计划。
 
-当前唯一 ID **443**（BUG **229**、FEAT **158**、DEV **56**）；2026-11-07整理时移入完成档案23项（含DEV-073、DEV-075），该句为历史时点，归档项不计入当前行数。DEV-077起运行 `python tools/check_backlog_counts.py` 自检声明行、表行与分类表三方计数，不一致exit 1；该脚本只校验计数，不替代逐ID人工核对。
+当前唯一 ID **445**（BUG **230**、FEAT **159**、DEV **56**）；2026-11-07整理时移入完成档案23项（含DEV-073、DEV-075），该句为历史时点，归档项不计入当前行数。DEV-077起运行 `python tools/check_backlog_counts.py` 自检声明行、表行与分类表三方计数，不一致exit 1；该脚本只校验计数，不替代逐ID人工核对。
 
 | 当前分类 | 唯一 ID 数 |
 | --- | --- |
 | 仍需修复 | 3 |
 | 待复现/待核实 | 32 |
-| 已有修复但待验收 | 236 |
+| 已有修复但待验收 | 238 |
 | 观察中 | 5 |
 | 其它 agent 处理范围 | 20 |
 | 开发中 | 0 |
@@ -75,6 +75,8 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 
 | ID / 工作卡 | 优先级 | 当前状态 | 目标版本 | 简短剩余工作 / 依赖 |
 | --- | --- | --- | --- | --- |
+| [FEAT-162](work-items/FEAT-162.md) | P1 | 已有修复但待验收 | 0.74.0 | `creo_capabilities` 统一 `usable_now` 判定与 `BLEND_CALLBACK_SETUP_REQUIRED` 同零件无回调替代路线、零去料切割双侧 `material_interval_mm` 与 `into_material=true` 建议（拆出 `native/cut_diagnostics.h`）、`ExtrudeOp.into_material=true` 支持 `mode="add"` 与背向悬空增料 `direction_may_be_flipped` 告警、`operations_result[i]` 预算内单 op 子树直出及 JPEG `fit="bbox"`/`target_mm` 聚焦；单测 8/8、全量 `dev_check` 与 Creo 10 实机 5 场景全通过。剩：Creo 9/12.4 与 WorkBuddy 黑盒。 |
+| [BUG-284](work-items/BUG-284.md) | P1 | 已有修复但待验收 | 0.74.0 | 补齐 `boolean_bodies` `{kind:"body", label}` 文档并实机验证旋转体∩棱柱、修复 `input_precision` 漏打 `hint` 并新增 `suggested_geometry_tolerance_mm` 与三点斜基准面 `0.01 mm` 默认容差（`inclined_plane_default`）、同步 `creo_capabilities` `boundary_highlights` 与 `through_points` Creo 10 实测状态；单测、全量 `dev_check` 与 Creo 10 实机通过。剩：Creo 9/12.4 与 WorkBuddy 黑盒。 |
 | [FEAT-161](work-items/FEAT-161.md) | P1 | 已有修复但待验收 | 0.73.0 | `Arc.arc_policy="minor"|"major"`、`edge_filter.on_face` 几何平面 `{kind:"plane", normal, offset}`、`round(dry_run=true)` 单侧薄板边 `half_thickness_warning`（`adjacent_wall_span`）、`detail="full"` 分页首页 `operations_summary` 及 `b_spline.through_points` `parametrization="uniform"`/`parameterization` 别名；单测 11/11、布局门禁 9/9、全量 `dev_check` 与 Creo 10 实机 4 场景全通过。剩：Creo 9/12.4 与 WorkBuddy 黑盒。 |
 | [BUG-283](work-items/BUG-283.md) | P1 | 已有修复但待验收 | 0.73.0 | 草图 `[self_intersecting]` 自交诊断点名 >180° 优弧、`endpoint_policy="weld"` 漏传 `max_endpoint_move_mm` 保守默认 `0.01 mm`、同步 `edge_filter`/`creo_round`/`rotation_matrix` 文档并移除 `edge_types`/`min_length_mm`/`circular_edge` 过时示例及更新 `job_results.md` 备注；单测、全量 `dev_check` 与 Creo 10 实机通过。剩：Creo 9/12.4 与 WorkBuddy 黑盒。 |
 | [FEAT-160](work-items/FEAT-160.md) | P1 | 已有修复但待验收 | 0.72.0 | 草图解析/内核双面积交叉校验 `section_area_agreement` 与 `SKETCH_AREA_MISMATCH` 告警、`round` 干跑 `precheck`（预估去料量、G1 相切边识别、半板厚警告与孪生边无冲突 `suggested_groups`）、同名覆写 `replace_if_exists`、按需跳过预览 `skip_preview`（`preview_status="skipped"`）与 JPEG 紧致取景 `fit="tight"`/`zoom`；单测 7/7、全量 `dev_check` 与 Creo 10 实机 4 场景全通过。剩：Creo 9/12.4 与 WorkBuddy 黑盒。 |

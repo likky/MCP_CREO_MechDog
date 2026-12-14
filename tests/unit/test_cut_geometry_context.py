@@ -381,7 +381,10 @@ class NativeCutContextContractTests(unittest.TestCase):
         return read_native("generic.cpp")
 
     def test_zero_material_branch_stages_a_structured_context(self):
-        source = self.native_source()
+        from pathlib import Path
+
+        cut_diag = Path("native/cut_diagnostics.h").read_text(encoding="utf-8")
+        source = cut_diag + "\n" + self.native_source()
         start = source.index("static J cut_geometry_context(")
         end = source.index("static bool hole_plane_normal(", start)
         body = source[start:end]

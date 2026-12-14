@@ -246,10 +246,11 @@ async def creo_extrude(
     bounding boxes (null when a query could not complete, never true on missing evidence). A
     created feature that does not carry the requested scope fails the job with
     F08_SCOPE_RESOLVE_FAILED and rolls back.
-    into_material (cut only) measures the existing solid along the sketch normal and flips the cut into
-    the material; the operation result publishes cut_direction with the requested/applied direction and
-    material_interval_mm. both_sides=true is the 'both sides' recipe: direction becomes symmetric (depth
-    is the total span); leave direction at its default when using it. into_material and both_sides are
+    into_material (mode='cut' or 'add') measures the existing solid along the sketch normal and
+    orients the extrusion into the material; the operation result publishes extrude_direction
+    (and cut_direction on cuts) with the requested/applied direction and material_interval_mm.
+    both_sides=true is the 'both sides' recipe: direction becomes symmetric (depth is the total
+    span); leave direction at its default when using it. into_material and both_sides are
     mutually exclusive."""
     op = {
         "op": "extrude",

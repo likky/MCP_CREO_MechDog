@@ -1493,10 +1493,13 @@ static J sketch_attempt(const J &op, const J &approximations, const char *force_
                 }
             }
         }
-        // FEAT-010/BUG-049: resolve the deviation policy before solving so a
-        // malformed explicit tolerance fails before any mutation.
-        const DeviationPolicy deviation_policy =
-            resolve_geometry_tolerance(op, solving_op["dimensioning"].get<std::string>());
+        // FEAT-010/BUG-049/BUG-284: resolve the deviation policy before solving so a
+        // malformed explicit tolerance fails before any mutation, and oblique planes
+        // get a 0.01 mm floor when geometry_tolerance_mm is omitted.
+        const bool inclined_plane = std::max({std::fabs(frame.n[0]), std::fabs(frame.n[1]),
+                                              std::fabs(frame.n[2])}) < 1.0 - 1e-6;
+        const DeviationPolicy deviation_policy = resolve_geometry_tolerance(
+            op, solving_op["dimensioning"].get<std::string>(), inclined_plane);
         const char *deviation_context = std::string(deviation_policy.source) == "request"
                                             ? "geometry_tolerance_mm"
                                             : "Coordinate dimensioning";

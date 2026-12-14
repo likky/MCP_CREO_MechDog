@@ -408,25 +408,51 @@ static bool bind_model_window(ProMdl model, PreviewStepOutcome &outcome) {
     return true;
 }
 
-// FEAT-052: the refit/refresh/repaint tail shared by the raster capture and
-// the display-only repaint after appearance changes.
-static bool repaint_bound_window(int window, PreviewStepOutcome &outcome, double zoom = 1.0) {
+// FEAT-052 / FEAT-160 / FEAT-162: the refit/refresh/repaint tail shared by the
+// raster capture and the display-only repaint after appearance changes.
+static bool repaint_bound_window(int window, PreviewStepOutcome &outcome, double zoom = 1.0,
+                                 ProMdl model = nullptr, bool has_target = false,
+                                 const double target_mm[3] = nullptr,
+                                 const double (*view_matrix)[4] = nullptr) {
     int code = ProWindowRefit(window);
     outcome.refit_code = code;
     preview_record(outcome, "refit", code);
     if (code != PRO_TK_NO_ERROR)
         return false;
 
-    // FEAT-160 (A9): optional zoom/tight-fit boost on top of ProWindowRefit via
-    // ProWindowCurrentMatrixGet + ProWindowPanZoomMatrixSet so small/slender parts
-    // fill the frame instead of sitting at ~11% height. Best-effort: never fails export.
+    // FEAT-160 (A9) / FEAT-162 (P2-2): optional zoom/tight-fit boost and optional
+    // target_mm pan on top of ProWindowRefit via ProWindowCurrentMatrixGet +
+    // ProWindowPanZoomMatrixSet. Best-effort: never fails export.
     outcome.effective_zoom = zoom;
-    if (std::isfinite(zoom) && zoom > 0.0 && std::fabs(zoom - 1.0) > 1e-4) {
+    const bool apply_zoom = std::isfinite(zoom) && zoom > 0.0 && std::fabs(zoom - 1.0) > 1e-4;
+    if (apply_zoom || has_target) {
         ProMatrix pz = {};
         if (ProWindowCurrentMatrixGet(pz) == PRO_TK_NO_ERROR) {
-            for (int r = 0; r < 3; ++r) {
-                for (int c = 0; c < 3; ++c)
-                    pz[r][c] *= zoom;
+            if (has_target && target_mm != nullptr && model != nullptr && view_matrix != nullptr) {
+                Pro3dPnt outline[2] = {};
+                if (ProSolidOutlineGet((ProSolid)model, outline) == PRO_TK_NO_ERROR) {
+                    const double cx = 0.5 * (outline[0][0] + outline[1][0]);
+                    const double cy = 0.5 * (outline[0][1] + outline[1][1]);
+                    const double cz = 0.5 * (outline[0][2] + outline[1][2]);
+                    const double dx = target_mm[0] - cx;
+                    const double dy = target_mm[1] - cy;
+                    const double dz = target_mm[2] - cz;
+                    const double sx =
+                        dx * view_matrix[0][0] + dy * view_matrix[1][0] + dz * view_matrix[2][0];
+                    const double sy =
+                        dx * view_matrix[0][1] + dy * view_matrix[1][1] + dz * view_matrix[2][1];
+                    const double base_scale = std::hypot(pz[0][0], pz[0][1]);
+                    if (std::isfinite(base_scale) && base_scale > 0.0) {
+                        pz[3][0] -= sx * base_scale;
+                        pz[3][1] -= sy * base_scale;
+                    }
+                }
+            }
+            if (apply_zoom) {
+                for (int r = 0; r < 3; ++r) {
+                    for (int c = 0; c < 3; ++c)
+                        pz[r][c] *= zoom;
+                }
             }
             outcome.pan_zoom_code = ProWindowPanZoomMatrixSet(window, pz);
         }
@@ -466,7 +492,8 @@ static nlohmann::json preview_window_codes_json(const PreviewStepOutcome &outcom
 static void capture_preview_steps(ProMdl model, const std::wstring &file, bool apply_view_matrix,
                                   double width_inches, double height_inches, ProRasterType type,
                                   PreviewStepOutcome &outcome, ProMatrix view_matrix,
-                                  double zoom = 1.0) {
+                                  double zoom = 1.0, bool has_target = false,
+                                  const double target_mm[3] = nullptr) {
     outcome.path = file;
     if (preview_has_no_geometry(model, outcome.empty_geometry_basis)) {
         outcome.skipped_no_geometry = true;
@@ -496,7 +523,8 @@ static void capture_preview_steps(ProMdl model, const std::wstring &file, bool a
         outcome.view_matrix_matches = preview_rotation_matches(actual, view_matrix);
     }
 
-    if (!repaint_bound_window(outcome.window, outcome, zoom))
+    if (!repaint_bound_window(outcome.window, outcome, zoom, model, has_target, target_mm,
+                              apply_view_matrix ? view_matrix : nullptr))
         return;
 
     if (file.size() >= PRO_PATH_SIZE) {
@@ -522,10 +550,11 @@ static PreviewStepOutcome capture_preview(ProMdl model, const std::wstring &file
                                           bool apply_view_matrix, double width_inches,
                                           double height_inches, ProRasterType type,
                                           ProMatrix view_matrix = preview_isometric_view,
-                                          double zoom = 1.0) {
+                                          double zoom = 1.0, bool has_target = false,
+                                          const double target_mm[3] = nullptr) {
     PreviewStepOutcome outcome;
     capture_preview_steps(model, file, apply_view_matrix, width_inches, height_inches, type,
-                          outcome, view_matrix, zoom);
+                          outcome, view_matrix, zoom, has_target, target_mm);
     return outcome;
 }
 

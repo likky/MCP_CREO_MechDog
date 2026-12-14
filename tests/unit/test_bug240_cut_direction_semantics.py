@@ -49,9 +49,11 @@ class IntoMaterialTests(unittest.TestCase):
         self.assertTrue(entry.into_material)
         self.assertEqual(entry.direction, "negative")
 
-    def test_add_is_refused(self):
+    def test_add_is_accepted_and_surface_is_refused(self):
+        entry = extrude(mode="add", into_material=True)
+        self.assertTrue(entry.into_material)
         with self.assertRaises(ValidationError):
-            extrude(mode="add", into_material=True)
+            extrude(mode="surface", into_material=True)
 
     def test_symmetric_is_refused(self):
         with self.assertRaises(ValidationError):

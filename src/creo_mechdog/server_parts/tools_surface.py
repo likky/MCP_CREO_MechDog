@@ -524,7 +524,12 @@ async def creo_boolean_bodies(
     tools: list[dict[str, Any]],
     keep_tools: bool = False,
 ) -> dict[str, Any]:
-    """Create a parametric multi-body Boolean feature using {kind:'body',id:...}.
+    """Create a parametric multi-body Boolean feature using {kind:'body', id:<int>} or {kind:'body', label:'<creating_feature_label>'}.
+
+    Body labels resolve to the active body created by that feature label (including earlier
+    new_body=true extrude/revolve operations in the same plan, or bodies[].label from
+    creo_inspect_model), enabling callback-free boolean intersect/subtract/union without
+    hardcoding integer body IDs.
 
     operation='union' merges tool bodies into the target body (there is no 'union_keep_bodies'
     mode; pass keep_tools=true only to retain copies of the tool bodies alongside the merged

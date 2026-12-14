@@ -549,8 +549,14 @@ def reference_capabilities() -> dict[str, Any]:
             },
             "creo_boolean_bodies": {
                 "targets": [{"kind": "body", "id": 1}],
+                "targets_by_label": [{"kind": "body", "label": "revolve_body"}],
                 "tools": [{"kind": "body", "id": 2}],
-                "requires": "Explicit distinct body IDs, not feature IDs",
+                "tools_by_label": [{"kind": "body", "label": "extrude_body"}],
+                "requires": (
+                    "Explicit distinct body IDs ({kind:'body', id:<int>}) or body labels "
+                    "({kind:'body', label:'<creating_feature_label>'}, works for same-plan "
+                    "new_body=true features and inspected bodies[].label)"
+                ),
             },
             "creo_solidify": {
                 "reference": plane,

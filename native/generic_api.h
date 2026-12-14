@@ -185,7 +185,8 @@ J geometry_deviation_stage(ProSection section, const J &targets, const Deviation
 J skipped_geometry_deviation(const std::string &reason);
 J geometry_deviation_report(const J &regenerate_stage, const J &feature_stage, double tolerance_mm,
                             bool enforce, const char *source);
-DeviationPolicy resolve_geometry_tolerance(const J &op, const std::string &mode);
+DeviationPolicy resolve_geometry_tolerance(const J &op, const std::string &mode,
+                                           bool inclined_plane = false);
 void enforce_geometry_deviation(const J &report, const DeviationPolicy &policy,
                                 const char *context);
 

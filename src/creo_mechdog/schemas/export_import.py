@@ -93,13 +93,30 @@ def _validate_view_matrix(value: Any) -> list[list[float]] | None:
 JPEG_VIEW_ALIASES = {"iso": "isometric"}
 
 
+def _validate_target_mm(value: Any) -> list[float] | None:
+    if value is None:
+        return None
+    if not isinstance(value, (list, tuple)) or len(value) != 3:
+        raise ValueError("jpeg_options.target_mm must be a 3-element [x, y, z] list in mm")
+    out: list[float] = []
+    for idx, item in enumerate(value):
+        if isinstance(item, bool) or not isinstance(item, (int, float)):
+            raise ValueError(f"jpeg_options.target_mm[{idx}] must be a finite number")
+        num = float(item)
+        if not math.isfinite(num):
+            raise ValueError(f"jpeg_options.target_mm[{idx}] must be finite")
+        out.append(num)
+    return out
+
+
 class JpegOptions(StrictModel):
     view: Literal["isometric", "front", "back", "top", "bottom", "left", "right"] = "isometric"
     view_matrix: Annotated[list[list[float]] | None, BeforeValidator(_validate_view_matrix)] = None
     width_px: Annotated[int, Field(strict=True, ge=200, le=2400)] = 800
     height_px: Annotated[int, Field(strict=True, ge=200, le=2400)] = 600
-    fit: Literal["default", "tight"] = "default"
+    fit: Literal["default", "tight", "bbox"] = "default"
     zoom: Annotated[float, Field(ge=0.1, le=20.0)] = 1.0
+    target_mm: Annotated[list[float] | None, BeforeValidator(_validate_target_mm)] = None
 
     @field_validator("view", mode="before")
     @classmethod
@@ -117,6 +134,8 @@ class JpegOptions(StrictModel):
             data.pop("fit", None)
         if data.get("zoom") == 1.0:
             data.pop("zoom", None)
+        if data.get("target_mm") is None:
+            data.pop("target_mm", None)
         return data
 
 
