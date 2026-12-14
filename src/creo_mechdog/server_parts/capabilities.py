@@ -173,6 +173,15 @@ def _capabilities_payload(tool_entries: list[dict[str, Any]]) -> dict[str, Any]:
                 "boolean_bodies targets/tools accept either {kind:'body', id:<int>} or "
                 "{kind:'body', label:'<creating_feature_label>'} (including same-plan new_body=true)"
             ),
+            "extrude_draft_sign": (
+                "extrude draft_angle > 0 flares OUTWARD; draft_angle < 0 tapers INWARD "
+                "(neutral plane = sketch plane, blind solid add/cut only)"
+            ),
+            "closed_bspline_cut": (
+                "closed b_spline sketches can fail ProFeatStatus=6 or remove 0 material in "
+                "extrude(mode='cut'); set approximation_segments on b_spline or "
+                "b_spline_cut_approximation_segments on extrude"
+            ),
         },
         "extrude_both_sides_alias": "both_sides=true selects direction='symmetric' (depth is total span)",
         "extrude_through_all_modes": ["cut"],

@@ -30,11 +30,13 @@
 - Creo 原生插值样条形态与外部 Catmull-Rom/自然三次样条可能存在偏差，且 `dimensioning="coordinates"` 拒收插值样条。精度敏感轮廓遇到样条时，**直接用 Sagitta（矢高）自适应采样转为折线**，不必反复做多变体对照。
 - **单草图总实体数控制在 ≤ 25–30 段**：盲目密化到 50+ 段易触发 autodim 过约束导致拉伸失败。
 - **有 ≥2 段样条的轮廓，面积要单独对一次**：0.70.0 实测 P04，`geometry_deviation` 报 0、`closed_contour_count=1` 全绿，但 Creo 求解面积 88.955 对输入 91.878（差 2.92 mm²），成品体积 −2.82%。判据是回执里的 `solved_section_area_mm2` 与本地解析面积的差，**不能只看 `geometry_deviation`**——它只反映型值点，不反映点间的样条形态。
+- **闭合 `b_spline` 草图用于 `extrude(mode="cut")` 易报 `ProFeatStatus=6` 或零去料**：实测 Creo 10 船艉三次贝塞尔切除即使闭合偏差 `1.49e-11 mm` 仍失败回滚；直接给 `b_spline` 配 `approximation_segments`（如 `20`–`32`）或在 `extrude` 上设 `b_spline_cut_approximation_segments` 离散后一次通过。
 
 ## 拉伸深度与回转轮廓
 
 - `direction="symmetric"` 的 `depth` 是**总跨度**（depth=74 即 ±37）；回执 `extrude_depth.per_side_mm` 可核对。
 - 两侧不等深：`depth` + `depth2`（仅 blind + positive/negative）。
+- **`extrude.draft_angle` 正负号约定（Creo 10 实测）**：中性面为草图平面，**正值（如 `+15`）沿拉伸方向向外张开（flare），负值（如 `-15`、`-42`）向内收窄（taper）**；落盘后可用 `creo_inspect_model(..., section="features", label=..., include_extent=true)` 立即核对局部包络。
 - **回转轮廓沿回转轴的边必须是单条直线**：把轴线边拆成两段共线线段（如 `(0,17.272)→(0,7.62)→(0,0)`）会导致 Creo 报 `unregenerated`；务必合并成 `(0,17.272)→(0,0)`（BUG-286 起提交前即以 `REVOLVE_AXIS_COLLINEAR_SPLIT` 拦截并给出合并起终点）。
 - **草图 `branched` 报错优先排查重复顶点/重边**：BUG-286 起 `branched` 诊断会区分 `cause="duplicate_vertex"`（零长度自环）、`cause="duplicate_edge"`（同端点重边）与真实 `t_junction`，直接按 `hint` 删掉多余点/段即可。
 

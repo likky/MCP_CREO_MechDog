@@ -1249,8 +1249,10 @@ static bool material_interval_along_normal(const V &origin, const V &normal, dou
     }
     u = scale(u, 1.0 / u_length);
     const V v = cross(n, u);
+    // BUG-287: ProSolidOutlineCompute transforms points as row vectors (p_out = p_in * frame),
+    // so target axes (u, v, n) must occupy the COLUMNS of `frame` (p_out[2] = dot(p_in, n)).
     ProMatrix frame = {
-        {u[0], u[1], u[2], 0}, {v[0], v[1], v[2], 0}, {n[0], n[1], n[2], 0}, {0, 0, 0, 1}};
+        {u[0], v[0], n[0], 0}, {u[1], v[1], n[1], 0}, {u[2], v[2], n[2], 0}, {0, 0, 0, 1}};
     ProSolidOutlExclTypes excludes[] = {PRO_OUTL_EXC_DATUM_PLANE, PRO_OUTL_EXC_DATUM_POINT,
                                         PRO_OUTL_EXC_DATUM_CSYS, PRO_OUTL_EXC_DATUM_AXES,
                                         PRO_OUTL_EXC_ALL_CRVS};

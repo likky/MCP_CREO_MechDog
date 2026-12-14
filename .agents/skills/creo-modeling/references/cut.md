@@ -17,6 +17,7 @@
 
 - 成功的切除回执里有 `material_removed_mm3`，可直接对锚点表。
 - 只切多实体中的一个：`scope={kind:"bodies", body_ids:[N]}`。
+- **闭合 `b_spline` 切除**：Creo 10 对精确闭合 B 样条执行 `extrude(mode="cut")` 易报 `ProFeatStatus=6` 零去料；若允许折线近似，直接在 `b_spline` 上设 `approximation_segments`（如 `20`–`32`）或在 `extrude` 上设 `b_spline_cut_approximation_segments`。
 
 ## 镜像
 

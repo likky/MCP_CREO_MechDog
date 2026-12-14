@@ -147,6 +147,8 @@ static std::string cut_no_material_failure(bool revolve, const J &context) {
                           (regen_failed ? " cut failed to regenerate and removed no material."
                                         : " cut removes no material.");
     const J &section = context["native_section"];
+    const bool has_closed_bspline =
+        section.value("b_spline_entities", 0) > 0 && section.value("closed_contours", 0) > 0;
     if (regen_failed) {
         int st = context.value("created_feature_status", -1);
         message +=
@@ -155,12 +157,16 @@ static std::string cut_no_material_failure(bool revolve, const J &context) {
             "end cap, coplanar boundary, or complex fillet intersection) rather than "
             "necessarily missing material. Adjust the sketch offset or cut depth slightly "
             "so the cut cleanly enters and exits the solid.";
-    } else if (section.value("b_spline_entities", 0) > 0 && section.value("closed_contours", 0) > 0)
-        message += " The solved section contains a closed contour and B-splines. Creo can report "
-                   "zero removal for this combination. If an approximation is acceptable, create "
-                   "the B-spline with approximation_segments or provide a sampled polyline.";
-    else
+    }
+    if (has_closed_bspline) {
+        message += " The solved section contains a closed contour and B-splines. Creo can fail "
+                   "regeneration or report zero removal for this combination. If an approximation "
+                   "is acceptable, set approximation_segments on the b_spline entity (or "
+                   "b_spline_cut_approximation_segments on the extrude) or provide a sampled "
+                   "polyline.";
+    } else if (!regen_failed) {
         message += " Check the sketch position, direction and depth against existing geometry.";
+    }
     const J &frame = context["sketch_frame"];
     if (frame.value("available", false)) {
         const J &origin = frame["origin_mm"], &normal = frame["normal"];

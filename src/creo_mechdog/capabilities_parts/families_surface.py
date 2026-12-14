@@ -293,11 +293,14 @@ def surface_families() -> dict:
                 {"section_count": 3, "interpolation": "smooth"},
                 {"section_count": 4, "interpolation": "straight"},
                 {"section_count": 4, "interpolation": "smooth"},
+                {"section_count": 5, "interpolation": "straight"},
                 {"section_count": 5, "interpolation": "smooth"},
                 {"section_count": 6, "interpolation": "straight"},
                 {"section_count": 6, "interpolation": "smooth"},
+                {"section_count": 7, "interpolation": "smooth"},
+                {"section_count": 8, "interpolation": "smooth"},
             ],
-            "missing_bundled_combinations": [{"section_count": 5, "interpolation": "straight"}],
+            "missing_bundled_combinations": [],
             "mode_verification": "requested interpolation must match the saved seed; native PRO_FEAT_INFO checked before save, after parameter edits and after reload",
             "compatibility_evidence": (
                 "external Creo 9 reported the tested seeds failing with -16; a Creo 10 "
@@ -309,6 +312,6 @@ def surface_families() -> dict:
                 "identity, SHA256 and the session release; the error alone never names the cause"
             ),
             "native_test": "five-section smooth rectangles and NACA 0012 spline airfoils; middle sketch/plane edits; saved reload, all-section STL checks and failed-assertion rollback; two-section rectangle/circle/triangle regression",
-            "limits": "new_part_only (no existing-target insertion); bundled seeds cover 2/3/4/6 straight and 2/3/4/5/6 smooth ONLY (5/straight is not bundled; 7-20 sections require an explicit compatible seed_file and seed_feature_id), Chinese/English Creo; XY sketches with strictly increasing Z offsets; no seed section insertion/removal, mode conversion, cut/surface or tangency controls; use direct creo_loft for existing-target insertion; seed endpoint settings and datums are inherited; input range is not proof that every count/profile is tested; free endpoints may produce identical geometry with two sections",
+            "limits": "new_part_only (no existing-target insertion); bundled seeds cover 2/3/4/5/6 straight and 2/3/4/5/6/7/8 smooth (12 seeds total; 9-20 sections require an explicit compatible seed_file and seed_feature_id), Chinese/English Creo; XY sketches with strictly increasing Z offsets; no seed section insertion/removal, mode conversion, cut/surface or tangency controls; use direct creo_loft for existing-target insertion; seed endpoint settings and datums are inherited; input range is not proof that every count/profile is tested; free endpoints may produce identical geometry with two sections",
         },
     }

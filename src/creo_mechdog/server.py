@@ -374,6 +374,7 @@ def _recipe_resource(topic: str) -> str:
 
 async def invoke(fn, *args, **kwargs):
     wait_seconds = kwargs.pop("_wait_seconds", None)
+    inline_detail_override = kwargs.pop("_inline_detail", None)
     try:
         is_async_mutation = fn in (
             bridge.create_job,
@@ -388,8 +389,16 @@ async def invoke(fn, *args, **kwargs):
         if is_async_mutation:
             from creo_mechdog import inline_wait
 
-            requested_detail = kwargs.get("response_detail")
-            inline_detail = "full" if requested_detail == "full" else "compact"
+            requested_detail = (
+                inline_detail_override
+                if inline_detail_override is not None
+                else kwargs.get("response_detail")
+            )
+            inline_detail = (
+                requested_detail
+                if requested_detail in ("full", "compact", "poll", "summary")
+                else "compact"
+            )
             result = await inline_wait.await_terminal_if_requested(
                 result, wait_seconds=wait_seconds, detail=inline_detail
             )

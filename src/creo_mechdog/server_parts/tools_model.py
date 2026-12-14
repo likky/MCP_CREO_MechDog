@@ -43,14 +43,16 @@ async def creo_new_loft_part(
     model_name: str | None = None,
     assertions: dict[str, Any] | None = None,
     interpolation: Literal["straight", "smooth"] = "straight",
-    response_detail: Literal["full", "compact"] = "full",
+    response_detail: Literal["full", "compact", "poll", "summary"] = "full",
 ) -> dict[str, Any]:
     """Create a NEW metric part with a native solid Blend by rebinding a verified seed (2-20 XY sections).
 
     Omit seed_file and seed_feature_id to auto-select a bundled seed matching section count and
     interpolation ('straight'|'smooth'). Call creo_list_seeds or creo_get_recipe(topic='solid_blend_and_seeds')
-    for verified combinations and limits.
+    for verified combinations and limits. response_detail='summary'|'poll' returns a minimal inline
+    terminal receipt when the job completes within the inline wait budget.
     """
+    submit_detail = "full" if response_detail == "full" else "compact"
     return await _facade.invoke(
         general.new_loft_part,
         seed_file,
@@ -60,7 +62,8 @@ async def creo_new_loft_part(
         model_name,
         assertions,
         interpolation,
-        response_detail,
+        submit_detail,
+        _inline_detail=response_detail,
     )
 
 
@@ -90,7 +93,7 @@ async def creo_execute_plan(
     model_type: Literal["part", "sheetmetal", "assembly", "drawing"] = "part",
     timeout_seconds: int | None = None,
     plan_file: str | None = None,
-    response_detail: Literal["full", "compact"] = "full",
+    response_detail: Literal["full", "compact", "poll", "summary"] = "full",
     wait_seconds: float | None = None,
     verify_mode: VerifyMode = "final_reload",
     replace_if_exists: bool = False,
@@ -233,6 +236,7 @@ async def creo_execute_plan(
             payload = dump_plan_operations(operations)
     except (ValueError, OSError) as exc:
         raise ToolError(str(exc)) from None
+    submit_detail = "full" if response_detail == "full" else "compact"
     result = await _facade.invoke(
         general.submit,
         payload,
@@ -242,11 +246,12 @@ async def creo_execute_plan(
         assertions,
         model_type=model_type,
         timeout_seconds=timeout_seconds,
-        response_detail=response_detail,
+        response_detail=submit_detail,
         verify_mode=verify_mode,
         replace_if_exists=replace_if_exists,
         skip_preview=skip_preview,
         _wait_seconds=wait_seconds,
+        _inline_detail=response_detail,
     )
     if plan_file_record is not None and isinstance(result, dict):
         result["plan_file"] = plan_file_record

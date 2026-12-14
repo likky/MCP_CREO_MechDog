@@ -420,41 +420,48 @@ static bool repaint_bound_window(int window, PreviewStepOutcome &outcome, double
     if (code != PRO_TK_NO_ERROR)
         return false;
 
-    // FEAT-160 (A9) / FEAT-162 (P2-2): optional zoom/tight-fit boost and optional
-    // target_mm pan on top of ProWindowRefit via ProWindowCurrentMatrixGet +
-    // ProWindowPanZoomMatrixSet. Best-effort: never fails export.
+    // FEAT-160 (A9) / FEAT-162 (P2-2) / BUG-287: optional zoom/tight-fit boost and optional
+    // target_mm pan on top of ProWindowRefit following PTC SDK UgGraphZoomAtPoint.c:
+    //   1. ProViewMatrixGet(model, nullptr, vm) + ProPntTrfEval(t_point, vm, scrpnt)
+    //   2. ProWindowCurrentMatrixGet(pz) -> scale = eff_zoom * pz[0][0]
+    //   3. zoom_matrix[3][j] = (window_outline[1][j] - window_outline[0][j]) / 2.0 - scrpnt[j] *
+    //   scale
+    // Best-effort: never fails export.
+    (void)view_matrix;
     outcome.effective_zoom = zoom;
     const bool apply_zoom = std::isfinite(zoom) && zoom > 0.0 && std::fabs(zoom - 1.0) > 1e-4;
-    if (apply_zoom || has_target) {
-        ProMatrix pz = {};
-        if (ProWindowCurrentMatrixGet(pz) == PRO_TK_NO_ERROR) {
-            if (has_target && target_mm != nullptr && model != nullptr && view_matrix != nullptr) {
-                Pro3dPnt outline[2] = {};
-                if (ProSolidOutlineGet((ProSolid)model, outline) == PRO_TK_NO_ERROR) {
-                    const double cx = 0.5 * (outline[0][0] + outline[1][0]);
-                    const double cy = 0.5 * (outline[0][1] + outline[1][1]);
-                    const double cz = 0.5 * (outline[0][2] + outline[1][2]);
-                    const double dx = target_mm[0] - cx;
-                    const double dy = target_mm[1] - cy;
-                    const double dz = target_mm[2] - cz;
-                    const double sx =
-                        dx * view_matrix[0][0] + dy * view_matrix[1][0] + dz * view_matrix[2][0];
-                    const double sy =
-                        dx * view_matrix[0][1] + dy * view_matrix[1][1] + dz * view_matrix[2][1];
-                    const double base_scale = std::hypot(pz[0][0], pz[0][1]);
-                    if (std::isfinite(base_scale) && base_scale > 0.0) {
-                        pz[3][0] -= sx * base_scale;
-                        pz[3][1] -= sy * base_scale;
+    if ((apply_zoom || has_target) && model != nullptr) {
+        ProMatrix cur_vm = {};
+        ProMatrix cur_pz = {};
+        Pro3dPnt outline[2] = {};
+        if (ProViewMatrixGet(model, nullptr, cur_vm) == PRO_TK_NO_ERROR &&
+            ProWindowCurrentMatrixGet(cur_pz) == PRO_TK_NO_ERROR &&
+            (has_target || ProSolidOutlineGet((ProSolid)model, outline) == PRO_TK_NO_ERROR)) {
+            Pro3dPnt t_point = {};
+            if (has_target && target_mm != nullptr) {
+                t_point[0] = target_mm[0];
+                t_point[1] = target_mm[1];
+                t_point[2] = target_mm[2];
+            } else {
+                t_point[0] = 0.5 * (outline[0][0] + outline[1][0]);
+                t_point[1] = 0.5 * (outline[0][1] + outline[1][1]);
+                t_point[2] = 0.5 * (outline[0][2] + outline[1][2]);
+            }
+            Pro3dPnt scrpnt = {};
+            if (ProPntTrfEval(t_point, cur_vm, scrpnt) == PRO_TK_NO_ERROR) {
+                const double eff_zoom = apply_zoom ? zoom : 1.0;
+                const double scale = eff_zoom * cur_pz[0][0];
+                if (std::isfinite(scale) && scale > 0.0) {
+                    const double virtual_center[3] = {500.0, 421.875, 0.0};
+                    ProMatrix zoom_matrix = {};
+                    for (int j = 0; j < 3; ++j) {
+                        zoom_matrix[j][j] = scale;
+                        zoom_matrix[3][j] = virtual_center[j] - scrpnt[j] * scale;
                     }
+                    zoom_matrix[3][3] = 1.0;
+                    outcome.pan_zoom_code = ProWindowPanZoomMatrixSet(window, zoom_matrix);
                 }
             }
-            if (apply_zoom) {
-                for (int r = 0; r < 3; ++r) {
-                    for (int c = 0; c < 3; ++c)
-                        pz[r][c] *= zoom;
-                }
-            }
-            outcome.pan_zoom_code = ProWindowPanZoomMatrixSet(window, pz);
         }
     }
 

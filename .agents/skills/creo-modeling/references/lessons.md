@@ -85,3 +85,11 @@
 - **源码改动后未重启服务会导致 `source_changed_since_startup=true` 且放样门禁判 `unknown`** → 先看 `creo_server_info` 版本与漂移告警，必要时重启服务再调 `creo_callback_status`（0.75.0 起已在 `compact` 工具集内）→ 0.75.0 起 → 通用
 - **24 实例复杂装配 `rotation_matrix` 行约定再次实证**：按规格书三根局部基向量逐行填入 `rotation_matrix`（不转置），24 实例一次提交通过（job `36932823…`），整机 Y 包络 297.250 mm / 最高点 577.771 mm 精确命中 → 0.74.0 起 → 通用
 
+## 2026-12-14 · 简易护卫舰全舰建模（6 零件 + 总装，0.75.0 运行 / BUG-287 & FEAT-165）
+
+- **回调不可用/源码漂移时多放样体绕行**：`creo_loft`/`surface_loft` 被拒时，把各放样体拆成独立零件用无回调 `creo_new_loft_part`（内置 12 枚种子含 `two_straight` 与 `eight_smooth`）建好，再通过 `creo_execute_plan(model_type="assembly")` 精确位姿组装；非 XY 截面（如沿 X 分布的 8 截面球鼻艏）先在局部 XY 建好再在装配里乘 `rotation_matrix` 旋转对齐（job `d255d698…`/`52991e5d…`） → 0.75.0 起 → 通用
+- **薄壁曲面放样（`surface_loft + thicken`）无回调替代**：把上下两缘各自向内偏移 `t` 拼成封闭薄带环，直接作为 `creo_new_loft_part(interpolation="straight")` 的两个截面，一次成型变截面斜围板（job `ba4af057…`，85.6 m 前伸 20 mm 围板一次通过） → 0.75.0 起 → 通用
+- **`extrude.draft_angle` 正负号实测**：正值向外张开（flare，如驾驶室 `+15°`），负值向内收窄（taper，如屋盖 `-42°`、圆台 `-7.5°`）；落盘后用 `creo_inspect_model(section="features", label=..., include_extent=true)` 核对（job `bb1748d9…` → `55409c27…`） → 通用 → **已并入 sketch.md**
+- **闭合 `b_spline` 拉伸切除 `ProFeatStatus=6` 零去料**：即使草图闭合偏差 `1.49e-11 mm` 仍会失败回滚（job `a98b872e…`/`4cfe6e46…`）；改设 `approximation_segments=20` 一次通过（job `39ea1124…`） → 0.75.0 起 → **已并入 sketch.md / cut.md**
+- **内联完成需要极简回执**：`creo_execute_plan` / `creo_new_loft_part` 传 `response_detail="summary"` 或 `"poll"`（FEAT-165 起支持）可直接返回紧凑终态回执，避免 2000 行 compact 文本被客户端截断落盘 → FEAT-165 起 → 通用
+
