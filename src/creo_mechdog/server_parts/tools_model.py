@@ -36,7 +36,8 @@ async def creo_new_part(model_name: str | None = None) -> dict[str, Any]:
 
 
 async def creo_new_loft_part(
-    sections: Annotated[list[SketchOp | AirfoilSketchOp], Field(min_length=2, max_length=20)],
+    sections: Annotated[list[SketchOp | AirfoilSketchOp], Field(min_length=2, max_length=20)]
+    | None = None,
     seed_file: str | None = None,
     seed_feature_id: int | None = None,
     label: str = "loft",
@@ -44,27 +45,56 @@ async def creo_new_loft_part(
     assertions: dict[str, Any] | None = None,
     interpolation: Literal["straight", "smooth"] = "straight",
     response_detail: Literal["full", "compact", "poll", "summary"] = "full",
+    plan_file: str | None = None,
+    wait_seconds: float | None = None,
+    replace_if_exists: bool = False,
 ) -> dict[str, Any]:
     """Create a NEW metric part with a native solid Blend by rebinding a verified seed (2-20 XY sections).
 
+    Scope is new_part_only (cannot append to an existing part; when the resident callback is
+    unavailable, build each lofted body as a separate part and assemble with placement='fixed').
     Omit seed_file and seed_feature_id to auto-select a bundled seed matching section count and
     interpolation ('straight'|'smooth'). Call creo_list_seeds or creo_get_recipe(topic='solid_blend_and_seeds')
-    for verified combinations and limits. response_detail='summary'|'poll' returns a minimal inline
-    terminal receipt when the job completes within the inline wait budget.
+    for verified combinations and limits. Pass plan_file (an absolute local JSON array of 2-20
+    sketch/airfoil_sketch ops) instead of inline sections for large profiles, replace_if_exists=true
+    to overwrite an existing same-name model in session, wait_seconds (default 12 s, capped at 25 s)
+    for bounded inline waiting, and response_detail='summary'|'poll' for a minimal inline terminal receipt.
     """
+    plan_file_record: dict[str, Any] | None = None
+    try:
+        if plan_file is not None:
+            if sections:
+                raise ValueError(
+                    "creo_new_loft_part accepts either sections or plan_file, not both"
+                )
+            section_payload, plan_file_record = plan_files.load_plan_operations(plan_file)
+        else:
+            if not sections:
+                raise ValueError(
+                    "creo_new_loft_part requires 2-20 sections or a plan_file containing a JSON "
+                    "array of 2-20 sketch/airfoil_sketch operations"
+                )
+            section_payload = [s.model_dump(exclude_none=True) for s in sections]
+    except (ValueError, OSError) as exc:
+        raise ToolError(str(exc)) from None
     submit_detail = "full" if response_detail == "full" else "compact"
-    return await _facade.invoke(
+    result = await _facade.invoke(
         general.new_loft_part,
         seed_file,
         seed_feature_id,
-        [s.model_dump(exclude_none=True) for s in sections],
+        section_payload,
         label,
         model_name,
         assertions,
         interpolation,
         submit_detail,
+        replace_if_exists=replace_if_exists,
+        _wait_seconds=wait_seconds,
         _inline_detail=response_detail,
     )
+    if plan_file_record is not None and isinstance(result, dict):
+        result["plan_file"] = plan_file_record
+    return result
 
 
 async def creo_list_seeds() -> dict[str, Any]:
@@ -158,6 +188,9 @@ async def creo_execute_plan(
     orthogonal with det +1 within 1e-7 and never repaired: orthonormalize a pose table
     rounded to a few decimals on the client first (x = normalize(X);
     y = normalize(Y - (Y.x)*x); z = cross(x, y); rows = [x, y, z]).
+    Use placement="fixed" (default) or "packaged" whenever passing a non-identity pose;
+    placement="default" snaps to the assembly origin (PRO_ASM_DEF_PLACEMENT) and rejects
+    non-zero translation or non-identity rotation/rotation_matrix.
     Each accepted input yields one result with a zero-based index, execution_status
     (succeeded/failed/not_executed/unknown) and effect_status
     (committed/rolled_back/no_effect/unknown); succeeded only reports execution, not

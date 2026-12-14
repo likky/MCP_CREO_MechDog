@@ -131,10 +131,28 @@ async def creo_callback_status(detail: Literal["full", "compact"] = "full") -> d
     except (OSError, ValueError) as error:
         result["generation_inventory"] = {"available": False, "reason": str(error)}
     if result["service"]["source_changed_since_startup"]:
+        # BUG-288: keep BUG-260's top-level readiness="unknown"/reason="service_source_changed"
+        # warning while preserving the underlying live probe verdict so callers can tell
+        # whether the callback DLL is actually loaded and admittable in Creo right now.
+        prior_readiness = result.get("readiness")
+        prior_reason = result.get("reason")
+        result["probe_readiness"] = prior_readiness
+        result["probe_reason"] = prior_reason
+        result["loft_admittable_now"] = prior_readiness == "ready"
         result.update(
             readiness="unknown",
             reason="service_source_changed",
-            instruction="Restart this MCP service to load the deployed code, then query again. Preserve unknown jobs/models.",
+            instruction=(
+                "Restart this MCP service to load the deployed code, then query again. "
+                "Preserve unknown jobs/models."
+                + (
+                    " (Underlying live native probe returned readiness='ready'; direct loft/"
+                    "surface_loft admission checks the live probe and may still succeed without "
+                    "restarting.)"
+                    if prior_readiness == "ready"
+                    else ""
+                )
+            ),
         )
     result = {**result, **callback_guidance(result)}
     return (

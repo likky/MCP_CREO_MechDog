@@ -16,8 +16,8 @@ description: 调用 MCP_CREO_MechDog 工具在 Creo 中建模、改模、装配�
 
 1. **锚点表前置**：动手前把每个零件、每道工序的目标列成表——该工序 ΔV、累计体积、面积、质心、包络——并标明每个数是**实测值**还是**估算值**。估算值不能当验收值（规格书里“按平均料厚估算”的数可能差 30%）。
 2. **几何机读化（按复杂度选路）**：简单规则轮廓（如 < 8–10 段、无多段圆弧换算）**直接写 JSON 提交**，不要强行写脚本。仅当来自 TXT/点表、单草图 ≥ 8–10 段、或含多段需由圆心+半径换算圆弧时，才写轻量幂等脚本：弧一律写成**三点弧并取劣弧**（不信文字里的“顺/逆”），**相邻两弧求精确交点/相切归一化**，精度敏感样条改 **Sagitta 自适应折线并控单草图 ≤ 25–30 实体**，本地自检打印 `max_gap` 与实体数，保持脚本极简、不过度封装（详见 [sketch](references/sketch.md)）。
-3. **查配方**：`creo_get_recipe()` 列主题，相关的读全文。
-4. **合并提交**：每次提交都有固定的保存→重载→检查开销（约 40–90 s）。同一零件的低风险特征尽量放进一个 `creo_execute_plan`；对称特征在同一 plan 里用镜像展开（见 [cut](references/cut.md)）。
+3. **查配方与放样回调决策**：`creo_get_recipe()` 列主题，相关的读全文。涉及放样/自由曲面时先调 `creo_callback_status`（查看 `readiness` 及源码漂移时的 `probe_readiness`/`loft_admittable_now`）：回调未就绪时，直建 `loft`/`surface_loft(resident_panel)` 不可追加到已有零件，必须改用 `creo_new_loft_part`（仅新建零件首特征，拆成多零件后总装），或参考 `creo_capabilities(category="surface")` 顶部的 `callback_free_alternatives`。
+4. **合并提交与 `plan_file`**：每次提交都有固定的保存→重载→检查开销（约 40–90 s）。同一零件的低风险特征尽量放进一个 `creo_execute_plan`；对称特征在同一 plan 里用镜像展开（见 [cut](references/cut.md)）。大模型/多阶段计划或大截面放样优先写本地 JSON 数组文件，通过 `plan_file` 提交（`creo_execute_plan` 与 `creo_new_loft_part` 均支持 `plan_file`、`replace_if_exists`、`wait_seconds`），避免内联大载荷。
 5. **高风险操作先预演**：圆角/倒角先 `dry_run=true`，看完诊断再提交；已报 `degenerate_full_round`（2×R 满板厚）直接按相邻面拆两次调用，绝不硬交整组（见 [round](references/round.md)）。
 6. **轮询与读结果**：用 `detail="poll"` 加 `wait_seconds` 轮询；要看单个 op 的细节用 `sections` 过滤（见 [job_results](references/job_results.md)），不要为读结果写一次性解析脚本。
 7. **逐工序验收**：每个 op 的 `material_delta_mm3` 对锚点表打勾；最后核对体积、面积、质心与 `saved_file_reloaded_and_verified=true`。
@@ -28,6 +28,8 @@ description: 调用 MCP_CREO_MechDog 工具在 Creo 中建模、改模、装配�
 - **同一假设失败 2 次必须换策略**：停下来读诊断字段、跑 `dry_run`、查 references，不要微调参数再交第 3 次。
 - 修改已有模型必须带最新 `expected_revision`；返回 `busy` 时不要循环重提，只轮询已接受的 job。
 - `creo_execute_plan` 没有 `mode` 参数；它返回 job，之后用 `creo_get_job` 轮询。
+- **装配传位姿必须用 `placement="fixed"`（或 `"packaged"`）**：`placement="default"` 固定对齐装配原点，BUG-288 起传入非零 `translation` 或非单位 `rotation`/`rotation_matrix` 会被准入拒绝（0.76.0 及更早版本曾静默丢弃位姿）。
+- **同草图内相切/相交闭合环会被拒绝**：共享边或相交的多矩形（如 H 标记）须先并成单一外轮廓，不能拆成多个相切闭环塞进同一草图。
 - 自己的几何和规格书对不上时，先拿 `material_delta_mm3` 逐项相加对账，不要先写独立积分器；积分器属于事后核对。
 
 ## 按需读取

@@ -737,6 +737,7 @@ def new_loft_part(
     assertions: dict | None = None,
     interpolation: str = "straight",
     response_detail: str = "full",
+    replace_if_exists: bool = False,
 ) -> dict:
     """Create a new part by rebinding a native Blend seed with matching section count."""
     sections = validate_operations(sections)
@@ -841,6 +842,7 @@ def new_loft_part(
         assertions=assertions,
         loft_seed=binding,
         response_detail=response_detail,
+        replace_if_exists=replace_if_exists,
     )
     if isinstance(result, dict):
         if response_detail == "compact":

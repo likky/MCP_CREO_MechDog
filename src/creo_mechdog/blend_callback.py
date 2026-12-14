@@ -634,6 +634,13 @@ def callback_guidance(payload: dict) -> dict:
             "Restart this MCP service (reconnect the MCP client) to load the current code, then re-query creo_callback_status.",
             "Preserve any unknown jobs/models across the restart; only after restarting check whether the Creo Auxiliary Application needs Start.",
         ]
+        if payload.get("probe_readiness") == "ready":
+            steps.append(
+                "Note: the underlying live native probe succeeded (probe_readiness='ready', "
+                "loft_admittable_now=true); direct loft/surface_loft admission checks the live "
+                "probe and may still proceed without restarting, though restarting is recommended "
+                "to load the latest Python source."
+            )
     elif reason == "startup_in_progress":
         steps = [
             "Wait for Creo startup coordination to finish (poll creo_startup_status).",

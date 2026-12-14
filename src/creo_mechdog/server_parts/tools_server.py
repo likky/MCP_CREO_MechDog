@@ -188,16 +188,46 @@ def _category_capabilities_response(
         )
     ]
 
-    return {
+    result: dict[str, Any] = {
         "category": category,
         "tool_profile": full_payload.get("tool_profile"),
         "available_categories": sorted(_CATEGORY_ALIASES.keys()),
-        "matching_family_count": len(matching_families),
-        "matching_families": matching_families,
-        "matching_operation_count": len(matching_ops),
-        "matching_operations": matching_ops,
-        "recipes": matching_recipes,
     }
+    if key == "surface":
+        result["callback_free_alternatives"] = {
+            "summary": (
+                "When resident Blend callback is unavailable or source_changed_since_startup=true, "
+                "direct loft / surface_loft(resident_panel) cannot append to an existing part. "
+                "Use these callback-free routes instead:"
+            ),
+            "routes": [
+                {
+                    "use_case": "Multi-section solid loft (2-8 XY sections, straight or smooth)",
+                    "tool": "creo_new_loft_part",
+                    "scope": "new_part_only (creates a new part; combine multiple loft parts in an assembly with placement='fixed')",
+                },
+                {
+                    "use_case": "Thin tapered curved wall (surface_loft + thicken alternative)",
+                    "tool": "creo_new_loft_part(interpolation='straight')",
+                    "scope": "Construct closed thin-band offsets at each Z station as solid loft sections",
+                },
+                {
+                    "use_case": "Same-part tapered transition or variable-section solid",
+                    "tool": "creo_execute_plan",
+                    "scope": "extrude(draft_angle=...) for tapered walls, or revolve(new_body=true) + extrude(new_body=true) + boolean_bodies(method='intersect')",
+                },
+            ],
+        }
+    result.update(
+        {
+            "matching_family_count": len(matching_families),
+            "matching_families": matching_families,
+            "matching_operation_count": len(matching_ops),
+            "matching_operations": matching_ops,
+            "recipes": matching_recipes,
+        }
+    )
+    return result
 
 
 async def creo_capabilities(

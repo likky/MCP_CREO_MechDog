@@ -56,7 +56,7 @@ class DetailContractTests(unittest.TestCase):
         tools = {tool.name: tool for tool in asyncio.run(server.mcp.list_tools())}
         schema = tools["creo_execute_plan"].input_schema["properties"]["response_detail"]
         self.assertEqual(schema["default"], "full")
-        self.assertEqual(schema["enum"], ["full", "compact"])
+        self.assertEqual(schema["enum"], ["full", "compact", "poll", "summary"])
 
 
 class CompactReceiptTests(unittest.TestCase):

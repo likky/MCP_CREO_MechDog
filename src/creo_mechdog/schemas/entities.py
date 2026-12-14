@@ -185,7 +185,9 @@ class Arc(Circle):
             ):
                 raise ValueError(
                     "Provide either three_points or start/end/start_angle/end_angle/sweep_deg "
-                    "for an arc, not both"
+                    "for an arc, not both. When using three_points=[start, on_arc, end], omit "
+                    "start/end/start_angle/end_angle/sweep_deg (and center/radius are also "
+                    "unnecessary since three_points uniquely defines the circle)."
                 )
             points = list(self.three_points)
             if len(points) != 3:

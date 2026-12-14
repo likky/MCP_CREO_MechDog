@@ -140,11 +140,35 @@ class AssemblyConstraint(StrictModel):
         return self
 
 
+def _has_non_identity_pose(pose: AssemblyPose) -> bool:
+    """Return True when an AssemblyPose requests a non-zero translation or non-identity rotation."""
+    if any(abs(float(v)) > 1e-12 for v in pose.translation):
+        return True
+    if pose.rotation is not None and any(abs(float(v)) > 1e-12 for v in pose.rotation):
+        return True
+    if pose.rotation_matrix is not None:
+        identity = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+        for row, id_row in zip(pose.rotation_matrix, identity):
+            if any(abs(float(a) - b) > 1e-12 for a, b in zip(row, id_row)):
+                return True
+    return False
+
+
 class AssembleOp(AssemblyPose):
     op: Literal["assemble_component"]
     label: Label
     source_model_id: Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
-    placement: Literal["fixed", "default", "constraints", "packaged"] = "fixed"
+    placement: Literal["fixed", "default", "constraints", "packaged"] = Field(
+        default="fixed",
+        description=(
+            "Component placement mode: 'fixed' (default) applies translation/rotation/rotation_matrix "
+            "and freezes the component with PRO_ASM_FIX; 'packaged' applies the pose with zero "
+            "constraints (first component must still use a real placement such as 'fixed' or 'default'); "
+            "'default' snaps the component CSYS to the assembly origin (PRO_ASM_DEF_PLACEMENT) and "
+            "rejects non-zero translation or non-identity rotation/rotation_matrix; 'constraints' "
+            "solves explicit mate/align/insert/csys constraints."
+        ),
+    )
     constraints: list[AssemblyConstraint] = Field(
         default=[],
         description=(
@@ -163,6 +187,13 @@ class AssembleOp(AssemblyPose):
             raise ValueError("Constraint placement needs constraints")
         if self.placement != "constraints" and self.constraints:
             raise ValueError("Use placement=constraints when providing constraints")
+        if self.placement == "default" and _has_non_identity_pose(self):
+            raise ValueError(
+                "placement='default' aligns the component to the assembly origin "
+                "(PRO_ASM_DEF_PLACEMENT) and ignores translation/rotation/rotation_matrix. "
+                "Use placement='fixed' (or placement='packaged') when specifying a non-identity "
+                "pose, or omit translation/rotation/rotation_matrix to place at the assembly origin."
+            )
         return self
 
 
@@ -212,6 +243,17 @@ class ReplaceComponentOp(AssemblyPose):
     source_model_id: Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
     placement: Literal["fixed", "default", "constraints", "packaged"] = "fixed"
     constraints: list[AssemblyConstraint] = []
+
+    @model_validator(mode="after")
+    def placement_valid(self):
+        if self.placement == "default" and _has_non_identity_pose(self):
+            raise ValueError(
+                "placement='default' aligns the component to the assembly origin "
+                "(PRO_ASM_DEF_PLACEMENT) and ignores translation/rotation/rotation_matrix. "
+                "Use placement='fixed' (or placement='packaged') when specifying a non-identity "
+                "pose, or omit translation/rotation/rotation_matrix to place at the assembly origin."
+            )
+        return self
 
 
 class AssemblyPatternOp(AssemblyPose):

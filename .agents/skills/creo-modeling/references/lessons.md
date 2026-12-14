@@ -93,3 +93,12 @@
 - **闭合 `b_spline` 拉伸切除 `ProFeatStatus=6` 零去料**：即使草图闭合偏差 `1.49e-11 mm` 仍会失败回滚（job `a98b872e…`/`4cfe6e46…`）；改设 `approximation_segments=20` 一次通过（job `39ea1124…`） → 0.75.0 起 → **已并入 sketch.md / cut.md**
 - **内联完成需要极简回执**：`creo_execute_plan` / `creo_new_loft_part` 传 `response_detail="summary"` 或 `"poll"`（FEAT-165 起支持）可直接返回紧凑终态回执，避免 2000 行 compact 文本被客户端截断落盘 → FEAT-165 起 → 通用
 
+## 2026-12-14 · 简易护卫舰第二轮（4 零件 + 总装，0.76.0 运行 / BUG-288 & FEAT-166）
+
+- **`assemble_component` 用 `placement="default"` 静默忽略位姿**：0.76.0 中球鼻艏传了 `translation`/`rotation_matrix` 但配 `placement="default"`，结果落回装配原点（job `a140e74c…`）；改 `placement="fixed"` 后正确（job `5ba05e18…`）。BUG-288 起 `placement="default"` 带非单位位姿会在准入阶段直接拒绝并提示改用 `fixed` → 通用 → **已并入 SKILL.md**
+- **查装配逐组件包围盒不要看 `inspection.component_bounds`**：摘要块只放 `counts`/`items_hint`，真正逐组件包围盒在 `creo_inspect_model(detail="full", section="component_bounds")` 的 `data.component_bounds`（BUG-288 起已提到响应顶层并附带 `label`/`source_model_id`），或 `creo_get_job(detail="compact", sections=["component_bounds"])` → BUG-288 起 → **已并入 job_results.md**
+- **源码漂移时 `creo_callback_status` 可同时查看底层探针结论**：BUG-288 起在 `readiness="unknown"` / `reason="service_source_changed"` 旁保留 `probe_readiness` 与 `loft_admittable_now`，无需盲猜回调 DLL 是否已加载；回调不可用时直接看 `creo_capabilities(category="surface")` 顶部的 `callback_free_alternatives` → BUG-288 起 → **已并入 SKILL.md**
+- **放样大截面与同名覆盖**：FEAT-166 起 `creo_new_loft_part` 支持 `plan_file`、`replace_if_exists=true`、`wait_seconds`，且 `compact` 白名单新增 `creo_erase_session_models`（20 工具），不再需要反复换名 → FEAT-166 起 → **已并入 SKILL.md / job_results.md**
+- **同草图相切闭环（H 标记 3 矩形）被 `[tangent]` 拒绝**：合并为 12 点单一外轮廓一次通过（job `b62de56d…`）；解析平面不带 `"kind": "analytic"`；`thin` 开放折线拉伸与 `sweep` 圆杆在 0.76.0 实测可用 → 通用 → **已并入 sketch.md / planes.md**
+
+

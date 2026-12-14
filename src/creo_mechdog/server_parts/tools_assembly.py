@@ -53,7 +53,7 @@ async def creo_assemble_component(
     Disk footprint note: each assemble_component call creates an independent physical copy
     (c_<job>_<n>.prt.1) inside the assembly output directory — N instances of the same source
     part produce N physical copy files (not shared references).
-    Native placement can be fixed, packaged (positioned at the given transform with zero constraints), default or mate/align/insert/csys constraints. A managed assembly may also be a source: it is copied like a part, so its own file and components are never moved, and the receipt names source_model_type, source_snapshot and component_count (drawings are refused).
+    Native placement modes: 'fixed' (default, applies translation/rotation/rotation_matrix and freezes with PRO_ASM_FIX — use this whenever specifying a pose), 'packaged' (positioned at the given transform with zero constraints; note Creo requires the first component to have a real placement), 'default' (snaps to assembly origin via PRO_ASM_DEF_PLACEMENT and rejects non-zero translation or non-identity rotation/rotation_matrix), or 'constraints' (mate/align/insert/csys). A managed assembly may also be a source: it is copied like a part, so its own file and components are never moved, and the receipt names source_model_type, source_snapshot and component_count (drawings are refused).
     """
     return await _facade.invoke(
         general.submit,

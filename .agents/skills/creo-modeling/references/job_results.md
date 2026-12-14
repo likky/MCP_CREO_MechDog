@@ -10,6 +10,7 @@
 | 只要体积/包络/保存校验 | `detail="summary"` |
 | 看各 op 的结果（ΔV、方向、圆角落地数） | `detail="compact"`，`sections=["operations"]`；也可点名单个块，如 `"extrude_depth"`、`"profile"`、`"parameters"` |
 | 逐条完整记录 | `detail="full"`，`section="operations_result"`，配 `limit`/`cursor` 翻页 |
+| 装配逐组件包围盒/圆柱轴 | `creo_inspect_model(detail="full", section="component_bounds"\|"component_cylindrical_axes")` 读顶层 `data.<section>`（带 `label`/`source_model_id`/`feature_id`/`bounding_box_mm`），或 `creo_get_job(detail="compact", sections=["component_bounds"])` |
 
 - `sections` 只配 compact/poll；`section`/`cursor` 只配 full。写错块名会被拒并列出全部可用名。
 - compact 有 32 KiB 预算，可能出现 `detail_truncated: true`（**0.70.0 起**同时输出 `truncated_fields` 与 `truncation_warning`）；**此时 `operations_status_counts` 仍在，别误当完整回执**。
@@ -29,5 +30,5 @@
 
 - **`step_verifications`（0.72.0 起已修复）**：包含 `0..N-1` 全部算子的逐步核查记录（早期 0.70/0.71 版本曾少最后一条，0.72.0 起已补齐）。
 - **`counts.surfaces`**：反映圆角/切口落盘后的真实拓扑面数（例如 1.0 mm 薄板上下两侧做 R0.5+R0.5 满板厚圆角时，中间 9 个竖直侧壁会被完全吃掉，29 − 9 = 20 即为正确面数，并非缓存未刷新）。拓扑 id 在特征改动后仍可能重编号，**不要跨作业复用旧 id**（或改用 `edge_filter.on_face: {kind:"plane", normal, offset}` 几何定位）。
-- 失败的 probe 模型：**0.70.0 起**可直接调 `creo_set_model_archived(model_id, archived=True)` 归档隐藏，不再污染 `creo_list_models`（0.69.0 仅支持归档 `ready` 模型，起名带 `probe_` 便于区分）。
+- 失败或残留的会话模型：同名重建直接传 `replace_if_exists=true`（`creo_execute_plan` 与 `creo_new_loft_part` 均支持）；需要手动清理 Creo 会话残留时，`compact` 工具集已暴露 `creo_erase_session_models`（FEAT-166 起，20 工具）；模型台账隐藏可用 `creo_set_model_archived(model_id, archived=True)`。
 - `jobs/` 下按 `<run_id>/` 分目录并记录 manifest（第几次尝试、为什么、结果），重试时不易拿错文件。

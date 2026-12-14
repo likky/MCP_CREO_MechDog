@@ -198,7 +198,13 @@ async def main(
                 loft_tool.input_schema.get("required", [])
             )
             sections = loft_tool.input_schema["properties"]["sections"]
-            assert sections["minItems"] == 2 and sections["maxItems"] == 20, sections
+            sections_array = next(
+                (branch for branch in sections.get("anyOf", []) if branch.get("type") == "array"),
+                sections,
+            )
+            assert sections_array["minItems"] == 2 and sections_array["maxItems"] == 20, sections
+            for parity_param in ("plan_file", "replace_if_exists", "wait_seconds"):
+                assert parity_param in loft_tool.input_schema["properties"], parity_param
             report["loft_section_count_schema_verified"] = True
             report["loft_interpolation_schema_verified"] = True
             capabilities = await client.call_tool("creo_capabilities", {})

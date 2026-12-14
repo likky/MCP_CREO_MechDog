@@ -725,9 +725,10 @@ def inspection_summary(inspection: Any) -> dict[str, Any]:
             if key in component_bounds
         }
         summary["component_bounds"]["items_hint"] = (
-            "detail='full' (or section='component_bounds' there), or "
-            "creo_get_job(detail='compact'|'poll', sections=['component_bounds']), returns one "
-            "bounding_box_mm per component occurrence"
+            "Read per-component boxes in data.component_bounds via "
+            "creo_inspect_model(detail='full', section='component_bounds'), or "
+            "creo_get_job(detail='compact'|'poll', sections=['component_bounds']); returns one "
+            "bounding_box_mm (with label/source_model_id/feature_id) per component occurrence"
         )
     # FEAT-120 range 2: world-space cylinder axes in the full inspection; the
     # summary keeps only counts so a 46-instance assembly stays inside budget.
@@ -739,9 +740,10 @@ def inspection_summary(inspection: Any) -> dict[str, Any]:
             if key in component_axes
         }
         summary["component_cylindrical_axes"]["items_hint"] = (
-            "detail='full' (or section='component_cylindrical_axes' there), or "
-            "creo_get_job(detail='compact'|'poll', sections=['component_cylindrical_axes']), "
-            "returns surface_id, radius_mm, axis_world, origin_mm and span_mm per cylinder face"
+            "Read per-axis entries in data.component_cylindrical_axes via "
+            "creo_inspect_model(detail='full', section='component_cylindrical_axes'), or "
+            "creo_get_job(detail='compact'|'poll', sections=['component_cylindrical_axes']); "
+            "returns label, source_model_id, surface_id, radius_mm, axis_world, origin_mm and span_mm"
         )
     # FEAT-131: per-feature round/chamfer sizes plus by-size aggregates for the
     # "R45.72x4" style build-sheet comparison. Evidence only; never a verdict.
@@ -1093,7 +1095,24 @@ def section_records(model: dict[str, Any], section: str) -> list[Any] | None:
     if section in ("component_bounds", "component_cylindrical_axes"):
         block = state.get(section)
         if isinstance(block, dict) and isinstance(block.get("items"), list):
-            return block["items"]
+            # BUG-288: attach business label and source_model_id (joining strictly
+            # on model_identity+feature_id) so callers can identify which component
+            # owns each bounding box or cylinder axis without cross-referencing aliases.
+            from creo_mechdog import component_identity
+
+            decorated = component_identity.decorate_component_records(model, block["items"])
+            result_items = []
+            for raw, dec in zip(block["items"], decorated):
+                if not isinstance(raw, dict):
+                    result_items.append(raw)
+                    continue
+                enriched = {
+                    "label": dec.get("label"),
+                    "source_model_id": dec.get("source_model_id"),
+                    **raw,
+                }
+                result_items.append(enriched)
+            return result_items
         return None
     values = state.get(section)
     if not isinstance(values, list):
@@ -1755,17 +1774,38 @@ def inspect_page(
     start = token["offset"] if token else 0
     if start > len(records):
         raise ValueError("Invalid query cursor offset")
-    response.update(
-        data={name: [] for name in names},
-        complete=False,
-        next_cursor=None,
-        offset=start,
-        section=section,
-        unavailable_sections=[name for name in names if section_records(model, name) is None],
-        returned_count=0,
-        page_count=0,
-        total_count=len(records),
-    )
+    if section is not None:
+        # BUG-288: when the caller asks for a specific section (e.g. component_bounds),
+        # place the paged data and counts at the top of the JSON payload so clients
+        # that truncate large tool outputs never hide data.<section> behind the ~4 KiB
+        # inspection summary.
+        ordered: dict[str, Any] = {
+            "section": section,
+            "returned_count": 0,
+            "page_count": 0,
+            "total_count": len(records),
+            "offset": start,
+            "complete": False,
+            "next_cursor": None,
+            "data": {name: [] for name in names},
+            "unavailable_sections": [
+                name for name in names if section_records(model, name) is None
+            ],
+        }
+        ordered.update(response)
+        response = ordered
+    else:
+        response.update(
+            data={name: [] for name in names},
+            complete=False,
+            next_cursor=None,
+            offset=start,
+            section=section,
+            unavailable_sections=[name for name in names if section_records(model, name) is None],
+            returned_count=0,
+            page_count=0,
+            total_count=len(records),
+        )
     end = start
     while end < len(records) and end - start < limit:
         name, record = records[end]

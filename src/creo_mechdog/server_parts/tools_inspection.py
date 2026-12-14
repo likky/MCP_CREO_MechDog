@@ -443,8 +443,12 @@ async def creo_inspect_model(
 
     Use detail=full for geometry; large snapshots return data grouped by section,
     complete=false and next_cursor. Repeat with the same detail/section and cursor.
+    When section is specified, the paged items are returned at the top of the response under
+    data.<section> (with label and source_model_id attached on component_bounds and
+    component_cylindrical_axes).
     Sections: features, dimensions, surfaces, edges, quilts, bodies, datum_planes, datum_axes,
-    parameters, aliases, components, feature_geometry, sketch_dimensions.
+    parameters, aliases, components, component_bounds, component_cylindrical_axes,
+    feature_geometry, sketch_dimensions.
     For assembly component poses, use the dedicated paging entry
     creo_list_components(model_id, fields=['label','source_model_id','feature_id','transform'],
     limit=40) and follow next_cursor; it returns only the requested record keys, while this
