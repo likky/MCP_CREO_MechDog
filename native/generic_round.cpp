@@ -821,14 +821,15 @@ J generic_round(const J &op, bool chamfer) {
             }
         }
     }
-    reject_duplicate_round_circles(resolved_op, chamfer);
+    const bool auto_dedup = op.value("deduplicate_same_circle", true);
+    const J dedup_receipt =
+        round_preview::deduplicate_same_circle_references(resolved_refs, chamfer, auto_dedup);
+    resolved_op["references"] = resolved_refs;
     const bool angle_chamfer = chamfer && op.contains("angle_deg");
     const bool two_distance_chamfer = chamfer && op.contains("distance_1");
     const bool curvature_continuous = !chamfer && op.value("curvature_continuous", false);
     const bool propagate_chain = chamfer && op.value("propagate", "single") == "chain";
-    const std::string reference_mode =
-        !chamfer ? op.value("reference_mode", std::string("single_feature"))
-                 : std::string("single_feature");
+    const std::string reference_mode = op.value("reference_mode", std::string("single_feature"));
     // FEAT-130: skip_failed keeps individually viable references instead of rolling the
     // whole op back when one reference fails; fail_all (default) preserves old behavior.
     const std::string on_ref_fail = op.value("on_reference_failure", std::string("fail_all"));
@@ -929,14 +930,18 @@ J generic_round(const J &op, bool chamfer) {
         node(root, PRO_E_RNDCH_TRANSITIONS);
         return root;
     };
-    if (!chamfer && reference_mode == "sequential" && multi_ref) {
+    if (reference_mode == "sequential" && multi_ref) {
         const std::string base_label = op.at("label").get<std::string>();
-        const double seq_req_size =
-            op.contains("size") && op["size"].is_number() ? op["size"].get<double>() : 0.0;
+        const double seq_req_size = op.contains("size") && op["size"].is_number()
+                                        ? op["size"].get<double>()
+                                        : (op.contains("distance_1") && op["distance_1"].is_number()
+                                               ? op["distance_1"].get<double>()
+                                               : 0.0);
         // BUG-268 / BUG-280 (P1-5): detect all 2*size twin pairs before sequential rounds consume
         // edges.
         const auto pre_deg_pairs =
-            find_all_degenerate_full_round_pairs(resolved_refs, seq_req_size, mm_scale);
+            !chamfer ? find_all_degenerate_full_round_pairs(resolved_refs, seq_req_size, mm_scale)
+                     : std::vector<DegenerateRoundPair>{};
         const bool pre_degenerate_full_round = !pre_deg_pairs.empty();
         const DegenerateRoundPair pre_degenerate =
             pre_degenerate_full_round ? pre_deg_pairs.front() : DegenerateRoundPair{};
@@ -1127,13 +1132,20 @@ J generic_round(const J &op, bool chamfer) {
                 "); see operations[...].round_failure.failed_references for per-edge evidence");
         }
         remember(op, first_feat, {{"sequential_feature_ids", seq_ids}});
-        J details = {{"size", op.at("size")},
-                     {"reference_mode", "sequential"},
+        J details = {{"reference_mode", "sequential"},
                      {"sequential_feature_ids", seq_ids},
                      {"per_edge", per_edge},
                      {"per_reference_results", per_ref},
                      {"created_surface_count", total_created_surfaces},
                      {"created_surface_area_mm2", total_created_area_mm2}};
+        if (op.contains("size") && !op["size"].is_null())
+            details["size"] = op.at("size");
+        if (two_distance_chamfer) {
+            details["distance_1"] = op.at("distance_1");
+            details["distance_2"] = op.at("distance_2");
+        }
+        if (angle_chamfer)
+            details["angle_deg"] = op.at("angle_deg");
         if (skip_failed && !failed_per_ref.empty()) {
             J deg = {
                 {"reference_mode", "sequential"},
@@ -1152,6 +1164,8 @@ J generic_round(const J &op, bool chamfer) {
         }
         if (curvature_continuous)
             details["curvature_continuous"] = true;
+        if (!dedup_receipt.empty())
+            details["deduplicated_same_circle_refs"] = dedup_receipt;
         return details;
     }
     ProElement root = build_round_tree(op.at("label").get<std::string>(), resolved_refs);
@@ -1340,17 +1354,28 @@ J generic_round(const J &op, bool chamfer) {
                 }
                 if (req_size > 0.0 && min_adj > 0.0 && req_size >= min_adj) {
                     failure_class = "radius_too_large";
-                    char buf[256];
+                    const double max_est =
+                        round_preview::conservative_max_feasible_size_mm(min_adj);
+                    diag["limiting_geometry_mm"] = min_adj;
+                    diag["max_feasible_size_mm"] = max_est;
+                    char buf[320];
                     std::snprintf(
                         buf, sizeof(buf),
                         "Requested size (%.4g mm) meets or exceeds min_adjacent_edge_mm (%.4g mm); "
-                        "reduce size below %.4g mm or split high-risk edges into separate ops.",
-                        req_size, min_adj, min_adj);
+                        "try max_feasible_size_mm<=%.4g mm or split high-risk edges into separate "
+                        "ops.",
+                        req_size, min_adj, max_est);
                     guidance = buf;
                 }
                 // BUG-271: check adjacent surface effective width for closed circular edges.
-                round_preview::classify_surface_width_oversize(ed, req_size, failure_class,
-                                                               guidance);
+                double surf_limit = -1.0;
+                double surf_max_est = -1.0;
+                round_preview::classify_surface_width_oversize(
+                    ed, req_size, failure_class, guidance, &surf_limit, &surf_max_est);
+                if (surf_limit > 0.0 && surf_max_est > 0.0) {
+                    diag["limiting_geometry_mm"] = surf_limit;
+                    diag["max_feasible_size_mm"] = surf_max_est;
+                }
             }
             diag["failure_class"] = failure_class;
             if (!guidance.empty())
@@ -1495,7 +1520,9 @@ J generic_round(const J &op, bool chamfer) {
     // surface areas so PRO_FEAT_CR_DO_NOT_DISPLAY or full-thickness rounds never report 0.0.
     ProSolidRegenerate((ProSolid)board, PRO_REGEN_NO_FLAGS);
     details.update(collect_created_surface_metrics(f, mm_scale, chamfer));
-    details["reference_application"] = round_reference_application(f, (int)op["references"].size());
+    details["reference_application"] = round_reference_application(f, (int)resolved_refs.size());
+    if (!dedup_receipt.empty())
+        details["deduplicated_same_circle_refs"] = dedup_receipt;
     return details;
 }
 J generic_shell(const J &op) {

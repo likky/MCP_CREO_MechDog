@@ -99,6 +99,8 @@ _CATEGORY_ALIASES: dict[str, tuple[str, ...]] = {
     "solid": (
         "extrude",
         "revolve",
+        "loft",
+        "sweep",
         "hole",
         "round",
         "chamfer",

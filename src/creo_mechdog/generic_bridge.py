@@ -65,6 +65,7 @@ from creo_mechdog.generic_parts.preflight import (  # noqa: F401
     _check_draft_collapse,
     _check_loft_sections,
     _check_panel_surface_loft_sections,
+    _check_revolve_axis_collinear_split,
     _check_revolve_axis_missing,
     _sketch_plane_normal_and_offset,
     callback_free_route_hint,
@@ -1598,11 +1599,27 @@ def submit(
             route_hint = callback_free_route_hint(
                 has_loft=bool(loft_requests), has_panel=bool(panel_requests)
             )
+            stale_hint = ""
+            try:
+                srv = sys.modules.get("creo_mechdog.server")
+                if (
+                    srv is not None
+                    and hasattr(srv, "_source_fingerprints")
+                    and hasattr(srv, "_LOADED_FINGERPRINTS")
+                    and srv._source_fingerprints() != srv._LOADED_FINGERPRINTS
+                ):
+                    stale_hint = (
+                        " [SERVICE_SOURCE_CHANGED_SINCE_STARTUP]: running MCP service differs "
+                        "from source tree on disk; restart the MCP service and call "
+                        "creo_callback_status first."
+                    )
+            except Exception:
+                pass
             raise ValueError(
                 "BLEND_CALLBACK_SETUP_REQUIRED (before-job preflight): "
                 f"readiness={cb.get('readiness')!r}, reason={cb.get('reason')!r}, "
                 f"next_action={cb.get('next_action') or cb.get('instruction')!r}, "
-                f"registry_file={cb.get('registry_file')!r}.{route_hint}"
+                f"registry_file={cb.get('registry_file')!r}.{stale_hint}{route_hint}"
             )
     assertions = Assertions.model_validate(assertions or {}).model_dump(exclude_none=True)
     if loft_seed and (model_id is not None or readonly or model_type != "part"):
@@ -1960,6 +1977,7 @@ def submit(
         # BUG-233: fail fast when revolve omits an explicit axis and its sketch
         # has no construction centerline (instead of opaque native -1).
         _check_revolve_axis_missing(operations, aliases)
+        _check_revolve_axis_collinear_split(operations, aliases)
         # FEAT-035: native receives the frozen hole-table row (fastener id, tap
         # drill, nominal, limit) instead of deriving any of it itself.
         from creo_mechdog import hole_standards

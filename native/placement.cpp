@@ -200,6 +200,21 @@ void generic_axis_pattern(const J &op) {
     ProPatternClass kind = group ? PRO_GROUP_PATTERN : PRO_FEAT_PATTERN;
     ProError code = ProPatternCreate(&leader, kind, root);
     ProElementFree(&root);
+    if (code != PRO_TK_NO_ERROR) {
+        ProFeattype ftype = PRO_FEAT_FIRST_FEAT;
+        if (ProFeatureTypeGet(&leader, &ftype) == PRO_TK_NO_ERROR &&
+            (ftype == PRO_FEAT_ROUND || ftype == PRO_FEAT_CHAMFER)) {
+            const char *kind_name = ftype == PRO_FEAT_ROUND ? "round" : "chamfer";
+            throw std::runtime_error(
+                std::string("AXIS_PATTERN_UNSUPPORTED_LEADER: Creo TOOLKIT ") +
+                "CreateNativeAxisPattern failed with code " + std::to_string((int)code) +
+                " because standalone " + kind_name +
+                " features cannot be used as an axis_pattern leader. Instead, apply a single " +
+                kind_name +
+                " op with edge_filter (e.g. on_face / min_dihedral_deg / expected_count) or "
+                "geometry_selector covering all symmetric edges in one feature.");
+        }
+    }
     check(code, "CreateNativeAxisPattern");
     ProPattern pattern;
     ProFeature head;

@@ -521,6 +521,17 @@ async def creo_round(
             ),
         ),
     ] = False,
+    deduplicate_same_circle: Annotated[
+        bool | None,
+        Field(
+            default=None,
+            description=(
+                "FEAT-164: when omitted or true (default), multiple edge references on the same "
+                "continuous circle are auto-deduplicated to the smallest edge id and reported in "
+                "deduplicated_same_circle_refs; set false to keep strict rejection."
+            ),
+        ),
+    ] = None,
 ) -> dict[str, Any]:
     """Create a native constant-radius fillet on edges or face pairs. Each set is {edge:reference} or {surfaces:[reference,reference]}.
 
@@ -565,6 +576,8 @@ async def creo_round(
         op["on_reference_failure"] = on_reference_failure
     if dry_run:
         op["dry_run"] = True
+    if deduplicate_same_circle is not None:
+        op["deduplicate_same_circle"] = deduplicate_same_circle
     return await _facade.invoke(
         general.submit,
         [op],
@@ -609,6 +622,17 @@ async def creo_chamfer(
     distance_1: float | None = None,
     distance_2: float | None = None,
     reference_surface: dict[str, Any] | None = None,
+    reference_mode: Annotated[
+        Literal["single_feature", "sequential"] | None,
+        Field(
+            default=None,
+            description=(
+                "FEAT-164: multi-reference execution mode aligned with round: 'single_feature' "
+                "(default) creates one chamfer feature with all sets; 'sequential' creates one "
+                "chamfer feature per reference in order, avoiding cross-set interaction conflicts."
+            ),
+        ),
+    ] = None,
     on_reference_failure: Annotated[
         Literal["fail_all", "skip_failed"] | None,
         Field(
@@ -633,6 +657,17 @@ async def creo_chamfer(
             ),
         ),
     ] = False,
+    deduplicate_same_circle: Annotated[
+        bool | None,
+        Field(
+            default=None,
+            description=(
+                "FEAT-164: when omitted or true (default), multiple edge references on the same "
+                "continuous circle are auto-deduplicated to the smallest edge id and reported in "
+                "deduplicated_same_circle_refs; set false to keep strict rejection."
+            ),
+        ),
+    ] = None,
 ) -> dict[str, Any]:
     """Create equal-distance, distance-angle or two-distance native chamfer sets.
 
@@ -666,10 +701,14 @@ async def creo_chamfer(
         "reference_surface": reference_surface,
     }
     operation.update({name: value for name, value in optional.items() if value is not None})
+    if reference_mode is not None:
+        operation["reference_mode"] = reference_mode
     if on_reference_failure is not None:
         operation["on_reference_failure"] = on_reference_failure
     if dry_run:
         operation["dry_run"] = True
+    if deduplicate_same_circle is not None:
+        operation["deduplicate_same_circle"] = deduplicate_same_circle
     return await _facade.invoke(general.submit, [operation], model_id, None, expected_revision)
 
 

@@ -73,6 +73,15 @@ inline J detect_duplicate_circle_pairs(const J &resolved_refs, const MillimeterS
     return dup_pairs;
 }
 
+inline double conservative_max_feasible_size_mm(double limit_mm) {
+    if (limit_mm <= 0.0)
+        return 0.0;
+    double est = std::floor(limit_mm * 0.95 * 100.0) / 100.0;
+    if (est <= 0.0)
+        est = limit_mm * 0.95;
+    return est;
+}
+
 inline J collect_feasibility_warnings(const J &edge_diags, double req_size) {
     J warnings = J::array();
     for (const auto &ed : edge_diags) {
@@ -101,10 +110,13 @@ inline J collect_feasibility_warnings(const J &edge_diags, double req_size) {
             }
         }
         if (min_adj > 0.0 && req_size >= min_adj) {
-            warnings.push_back({{"edge_id", eid},
-                                {"kind", "radius_exceeds_adjacent_edge"},
-                                {"requested_size_mm", req_size},
-                                {"min_adjacent_edge_mm", min_adj}});
+            warnings.push_back(
+                {{"edge_id", eid},
+                 {"kind", "radius_exceeds_adjacent_edge"},
+                 {"requested_size_mm", req_size},
+                 {"min_adjacent_edge_mm", min_adj},
+                 {"limiting_geometry_mm", min_adj},
+                 {"max_feasible_size_mm", conservative_max_feasible_size_mm(min_adj)}});
         }
         if (ed.contains("adjacent_surfaces") && ed["adjacent_surfaces"].is_array()) {
             for (const auto &sf : ed["adjacent_surfaces"]) {
@@ -112,11 +124,14 @@ inline J collect_feasibility_warnings(const J &edge_diags, double req_size) {
                     sf["approx_width_mm"].is_number()) {
                     double w = sf["approx_width_mm"].get<double>();
                     if (w > 0.0 && req_size > w * 1.05) {
-                        warnings.push_back({{"edge_id", eid},
-                                            {"surface_id", sf.value("id", -1)},
-                                            {"kind", "radius_exceeds_adjacent_surface_width"},
-                                            {"requested_size_mm", req_size},
-                                            {"approx_surface_width_mm", w}});
+                        warnings.push_back(
+                            {{"edge_id", eid},
+                             {"surface_id", sf.value("id", -1)},
+                             {"kind", "radius_exceeds_adjacent_surface_width"},
+                             {"requested_size_mm", req_size},
+                             {"approx_surface_width_mm", w},
+                             {"limiting_geometry_mm", w},
+                             {"max_feasible_size_mm", conservative_max_feasible_size_mm(w)}});
                     }
                 }
             }
@@ -126,7 +141,9 @@ inline J collect_feasibility_warnings(const J &edge_diags, double req_size) {
 }
 
 inline void classify_surface_width_oversize(const J &ed, double req_size,
-                                            std::string &failure_class, std::string &guidance) {
+                                            std::string &failure_class, std::string &guidance,
+                                            double *limiting_mm_out = nullptr,
+                                            double *max_feasible_out = nullptr) {
     if (failure_class != "kernel_rejected" || req_size <= 0.0 ||
         !ed.contains("adjacent_surfaces") || !ed["adjacent_surfaces"].is_array())
         return;
@@ -143,12 +160,17 @@ inline void classify_surface_width_oversize(const J &ed, double req_size,
     }
     if (min_width > 0.0 && req_size > min_width * 1.05) {
         failure_class = "radius_too_large";
-        char buf[320];
+        const double max_est = conservative_max_feasible_size_mm(min_width);
+        if (limiting_mm_out)
+            *limiting_mm_out = min_width;
+        if (max_feasible_out)
+            *max_feasible_out = max_est;
+        char buf[384];
         std::snprintf(buf, sizeof(buf),
                       "Requested size (%.4g mm) exceeds adjacent surface #%d effective width "
-                      "(~%.4g mm, area/edge_length); reduce size below ~%.4g mm or model the "
-                      "transition via surface blend / sketch profile.",
-                      req_size, narrow_sid, min_width, min_width);
+                      "(~%.4g mm, area/edge_length); try max_feasible_size_mm<=%.4g mm or model "
+                      "the transition via surface blend / sketch profile.",
+                      req_size, narrow_sid, min_width, max_est);
         guidance = buf;
     }
 }
@@ -175,16 +197,39 @@ inline J build_single_ref_staged_failure(J &diag, const J &resolved_refs,
     return staged;
 }
 
-inline void reject_duplicate_round_circles(const J &op, bool chamfer) {
+inline J deduplicate_same_circle_references(J &resolved_refs, bool chamfer, bool auto_dedup) {
     struct CircleRef {
+        size_t ref_index;
         int id;
         V center;
         double radius;
+        V p_start;
+        V p_end;
     };
     const MillimeterScale scale = length_scale_to_mm((ProMdl)board, inspect_length_units(board));
     const double tolerance = scale.known ? 1e-6 / scale.scale : 1e-6;
+    const double ep_tol = scale.known ? 1e-3 / scale.scale : 1e-3;
+    const double report_scale = scale.known ? scale.scale : 1.0;
+    auto pt_dist = [](const V &a, const V &b) -> double {
+        const double dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
+        return std::sqrt(dx * dx + dy * dy + dz * dz);
+    };
+    auto arcs_share_endpoint = [&](const CircleRef &a, const CircleRef &b) -> bool {
+        return pt_dist(a.p_start, b.p_start) <= ep_tol || pt_dist(a.p_start, b.p_end) <= ep_tol ||
+               pt_dist(a.p_end, b.p_start) <= ep_tol || pt_dist(a.p_end, b.p_end) <= ep_tol;
+    };
     std::vector<CircleRef> circles;
-    for (const auto &refs : op["references"]) {
+    std::vector<bool> drop(resolved_refs.size(), false);
+    // Map from kept ref_index -> list of dropped edge IDs (and circle metadata).
+    struct DedupGroup {
+        int kept_id;
+        V center;
+        double radius;
+        std::vector<int> dropped_ids;
+    };
+    std::vector<DedupGroup> groups;
+    for (size_t idx = 0; idx < resolved_refs.size(); ++idx) {
+        const auto &refs = resolved_refs[idx];
         if (!refs.is_object() || !refs.contains("edge"))
             continue;
         ProSelection s = resolve(refs.at("edge"));
@@ -211,28 +256,95 @@ inline void reject_duplicate_round_circles(const J &op, bool chamfer) {
         if (!circular)
             continue;
         const V center = {origin[0], origin[1], origin[2]};
-        for (const auto &seen : circles) {
+        const V ps = {origin[0] + radius * (std::cos(start) * v1[0] + std::sin(start) * v2[0]),
+                      origin[1] + radius * (std::cos(start) * v1[1] + std::sin(start) * v2[1]),
+                      origin[2] + radius * (std::cos(start) * v1[2] + std::sin(start) * v2[2])};
+        const V pe = {origin[0] + radius * (std::cos(end) * v1[0] + std::sin(end) * v2[0]),
+                      origin[1] + radius * (std::cos(end) * v1[1] + std::sin(end) * v2[1]),
+                      origin[2] + radius * (std::cos(end) * v1[2] + std::sin(end) * v2[2])};
+        CircleRef cur{idx, item.id, center, radius, ps, pe};
+        bool matched_continuous = false;
+        for (auto &seen : circles) {
             if (std::fabs(seen.radius - radius) > tolerance ||
                 std::fabs(seen.center[0] - center[0]) > tolerance ||
                 std::fabs(seen.center[1] - center[1]) > tolerance ||
                 std::fabs(seen.center[2] - center[2]) > tolerance)
                 continue;
-            const double report_scale = scale.known ? scale.scale : 1.0;
-            const char *unit = scale.known ? " mm" : " (model units)";
-            throw std::runtime_error(
-                std::string(chamfer ? "chamfer" : "round") + " references edges " +
-                std::to_string(seen.id) + " and " + std::to_string(item.id) +
-                " that lie on one circle (centre " + std::to_string(center[0] * report_scale) +
-                ", " + std::to_string(center[1] * report_scale) + ", " +
-                std::to_string(center[2] * report_scale) + unit + ", radius " +
-                std::to_string(radius * report_scale) + unit + "); keep the smallest id (" +
-                std::to_string(std::min(seen.id, item.id)) +
-                ") and remove the duplicate reference; if selecting via edge_filter, set "
-                "merge_same_circle=true (or curve_type='circle') to keep one arc per circle "
-                "automatically");
+            // Disconnected arcs on a trimmed/interrupted circle (e.g. circle_policy='all_arcs')
+            // do not share endpoints and must both be preserved.
+            if (!arcs_share_endpoint(seen, cur))
+                continue;
+            if (!auto_dedup) {
+                const char *unit = scale.known ? " mm" : " (model units)";
+                throw std::runtime_error(
+                    std::string(chamfer ? "chamfer" : "round") + " references edges " +
+                    std::to_string(seen.id) + " and " + std::to_string(item.id) +
+                    " that lie on one circle (centre " + std::to_string(center[0] * report_scale) +
+                    ", " + std::to_string(center[1] * report_scale) + ", " +
+                    std::to_string(center[2] * report_scale) + unit + ", radius " +
+                    std::to_string(radius * report_scale) + unit + "); keep the smallest id (" +
+                    std::to_string(std::min(seen.id, item.id)) +
+                    ") and remove the duplicate reference; if selecting via edge_filter, set "
+                    "merge_same_circle=true (or curve_type='circle') to keep one arc per circle "
+                    "automatically");
+            }
+            matched_continuous = true;
+            int kept_id = seen.id;
+            int dropped_id = item.id;
+            if (item.id < seen.id) {
+                drop[seen.ref_index] = true;
+                dropped_id = seen.id;
+                kept_id = item.id;
+                seen.ref_index = idx;
+                seen.id = item.id;
+                seen.p_start = ps;
+                seen.p_end = pe;
+            } else {
+                drop[idx] = true;
+            }
+            bool updated = false;
+            for (auto &g : groups) {
+                if (g.kept_id == kept_id || g.kept_id == dropped_id) {
+                    if (g.kept_id == dropped_id) {
+                        g.dropped_ids.push_back(dropped_id);
+                        g.kept_id = kept_id;
+                    } else {
+                        g.dropped_ids.push_back(dropped_id);
+                    }
+                    updated = true;
+                    break;
+                }
+            }
+            if (!updated)
+                groups.push_back({kept_id, center, radius, {dropped_id}});
+            break;
         }
-        circles.push_back({item.id, center, radius});
+        if (!matched_continuous)
+            circles.push_back(cur);
     }
+    J dedup_receipt = J::array();
+    if (!groups.empty()) {
+        J filtered = J::array();
+        for (size_t idx = 0; idx < resolved_refs.size(); ++idx) {
+            if (!drop[idx])
+                filtered.push_back(std::move(resolved_refs[idx]));
+        }
+        resolved_refs = std::move(filtered);
+        for (const auto &g : groups) {
+            dedup_receipt.push_back({{"kept_edge_id", g.kept_id},
+                                     {"dropped_edge_ids", g.dropped_ids},
+                                     {"center_mm",
+                                      {g.center[0] * report_scale, g.center[1] * report_scale,
+                                       g.center[2] * report_scale}},
+                                     {"radius_mm", g.radius * report_scale}});
+        }
+    }
+    return dedup_receipt;
+}
+
+inline void reject_duplicate_round_circles(const J &op, bool chamfer) {
+    J refs = op["references"];
+    (void)deduplicate_same_circle_references(refs, chamfer, false);
 }
 
 } // namespace round_preview

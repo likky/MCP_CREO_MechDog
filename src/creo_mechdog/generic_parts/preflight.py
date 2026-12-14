@@ -55,6 +55,165 @@ def _check_revolve_axis_missing(operations: list[dict], aliases: dict | None) ->
             )
 
 
+def _extract_revolve_axis_2d(
+    entities: list[dict], axis_ref: object
+) -> tuple[tuple[float, float], tuple[float, float]] | None:
+    """Return ``(origin_uv, unit_dir_uv)`` for a revolve centerline or sketch_points axis."""
+    if isinstance(axis_ref, dict) and axis_ref.get("kind") == "sketch_points":
+        pts = axis_ref.get("points")
+        if isinstance(pts, list) and len(pts) == 2:
+            try:
+                p0 = (float(pts[0][0]), float(pts[0][1]))
+                p1 = (float(pts[1][0]), float(pts[1][1]))
+            except (TypeError, ValueError, IndexError):
+                return None
+            length = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+            if length > 1e-9:
+                return p0, ((p1[0] - p0[0]) / length, (p1[1] - p0[1]) / length)
+        return None
+    if axis_ref is not None:
+        return None
+    for ent in entities:
+        if isinstance(ent, dict) and ent.get("type") == "centerline":
+            s = ent.get("start")
+            e = ent.get("end")
+            if (
+                isinstance(s, (list, tuple))
+                and isinstance(e, (list, tuple))
+                and len(s) >= 2
+                and len(e) >= 2
+            ):
+                try:
+                    p0 = (float(s[0]), float(s[1]))
+                    p1 = (float(e[0]), float(e[1]))
+                except (TypeError, ValueError):
+                    continue
+                length = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+                if length > 1e-9:
+                    return p0, ((p1[0] - p0[0]) / length, (p1[1] - p0[1]) / length)
+    return None
+
+
+def _check_revolve_axis_collinear_split(operations: list[dict], aliases: dict | None) -> None:
+    """BUG-286: reject revolve profiles whose axis-lying edge is split into collinear segments.
+
+    In Creo, two or more collinear line segments lying directly on the revolve
+    centerline and meeting at an interior vertex on the axis frequently fail
+    regeneration ('unregenerated') without diagnostic detail. Catch this before
+    queueing a native job and report the exact merged segment endpoints.
+    """
+    sketch_entities: dict[str, list[dict]] = {}
+    if isinstance(aliases, dict):
+        for name, meta in aliases.items():
+            if (
+                isinstance(name, str)
+                and isinstance(meta, dict)
+                and isinstance(meta.get("geometry"), list)
+            ):
+                sketch_entities[name.lower()] = meta["geometry"]
+    for index, op in enumerate(operations):
+        kind = op.get("op")
+        if kind == "sketch" and isinstance(op.get("label"), str):
+            sketch_entities[op["label"].lower()] = list(op.get("entities") or [])
+            continue
+        if kind == "update_sketch_geometry" and isinstance(op.get("sketch"), str):
+            sketch_entities[op["sketch"].lower()] = list(op.get("entities") or [])
+            continue
+        if kind != "revolve":
+            continue
+        sketch_ref = op.get("sketch")
+        if not isinstance(sketch_ref, str):
+            continue
+        entities = sketch_entities.get(sketch_ref.lower())
+        if not entities:
+            continue
+        axis_2d = _extract_revolve_axis_2d(entities, op.get("axis"))
+        if axis_2d is None:
+            continue
+        (ax0, ay0), (dx, dy) = axis_2d
+        # Collect non-construction straight segments lying collinearly on the revolve axis.
+        axis_segs: list[tuple[str, tuple[float, float], tuple[float, float], float, float]] = []
+        for idx_e, ent in enumerate(entities):
+            if not isinstance(ent, dict) or ent.get("construction"):
+                continue
+            etype = ent.get("type")
+            ename = str(ent.get("name") or f"entity_{idx_e}")
+            raw_pairs: list[tuple[str, tuple[float, float], tuple[float, float]]] = []
+            if etype == "line" and "start" in ent and "end" in ent:
+                try:
+                    raw_pairs.append(
+                        (
+                            ename,
+                            (float(ent["start"][0]), float(ent["start"][1])),
+                            (float(ent["end"][0]), float(ent["end"][1])),
+                        )
+                    )
+                except (TypeError, ValueError, IndexError):
+                    continue
+            elif etype == "polyline" and isinstance(ent.get("points"), list):
+                pts = ent["points"]
+                pairs = list(range(len(pts) - 1))
+                for pi in pairs:
+                    try:
+                        raw_pairs.append(
+                            (
+                                f"{ename}[{pi}]",
+                                (float(pts[pi][0]), float(pts[pi][1])),
+                                (float(pts[pi + 1][0]), float(pts[pi + 1][1])),
+                            )
+                        )
+                    except (TypeError, ValueError, IndexError):
+                        continue
+                if ent.get("closed") and len(pts) >= 3:
+                    try:
+                        raw_pairs.append(
+                            (
+                                f"{ename}[close]",
+                                (float(pts[-1][0]), float(pts[-1][1])),
+                                (float(pts[0][0]), float(pts[0][1])),
+                            )
+                        )
+                    except (TypeError, ValueError, IndexError):
+                        pass
+            for seg_name, p0, p1 in raw_pairs:
+                if math.hypot(p1[0] - p0[0], p1[1] - p0[1]) <= 1e-6:
+                    continue
+                d0 = abs((p0[0] - ax0) * dy - (p0[1] - ay0) * dx)
+                d1 = abs((p1[0] - ax0) * dy - (p1[1] - ay0) * dx)
+                if d0 <= 1e-4 and d1 <= 1e-4:
+                    t0 = (p0[0] - ax0) * dx + (p0[1] - ay0) * dy
+                    t1 = (p1[0] - ax0) * dx + (p1[1] - ay0) * dy
+                    axis_segs.append((seg_name, p0, p1, t0, t1))
+        if len(axis_segs) < 2:
+            continue
+        # Detect any connected pair of collinear segments sharing an interior node on the axis.
+        for i in range(len(axis_segs)):
+            for j in range(i + 1, len(axis_segs)):
+                name_a, a0, a1, ta0, ta1 = axis_segs[i]
+                name_b, b0, b1, tb0, tb1 = axis_segs[j]
+                shared: tuple[float, float] | None = None
+                for pa in (a0, a1):
+                    for pb in (b0, b1):
+                        if math.hypot(pa[0] - pb[0], pa[1] - pb[1]) <= 1e-3:
+                            shared = pa
+                            break
+                    if shared is not None:
+                        break
+                if shared is not None:
+                    pts_with_t = [(ta0, a0), (ta1, a1), (tb0, b0), (tb1, b1)]
+                    p_min = min(pts_with_t, key=lambda x: x[0])[1]
+                    p_max = max(pts_with_t, key=lambda x: x[0])[1]
+                    raise ValueError(
+                        f"operations[{index}]: REVOLVE_AXIS_COLLINEAR_SPLIT: revolve sketch "
+                        f"{sketch_ref!r} has collinear segments on the revolve axis "
+                        f"({name_a}, {name_b}) sharing interior vertex "
+                        f"[{shared[0]:.6g}, {shared[1]:.6g}], which causes Creo revolve "
+                        "regeneration to fail ('unregenerated'). Merge them into a single line "
+                        f"segment from [{p_min[0]:.6g}, {p_min[1]:.6g}] to "
+                        f"[{p_max[0]:.6g}, {p_max[1]:.6g}]."
+                    )
+
+
 def _sketch_plane_normal_and_offset(
     plane: object, offset: object
 ) -> tuple[tuple[float, float, float], float] | None:

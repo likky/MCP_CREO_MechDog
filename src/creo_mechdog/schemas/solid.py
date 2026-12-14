@@ -764,6 +764,19 @@ class RoundOp(StrictModel):
             ),
         ),
     ] = None
+    deduplicate_same_circle: Annotated[
+        StrictBool | None,
+        Field(
+            default=None,
+            description=(
+                "FEAT-164: when omitted or true (default), multiple edge references lying on "
+                "the same continuous/seam-split circle are automatically deduplicated to the "
+                "smallest edge id and reported in deduplicated_same_circle_refs; disconnected "
+                "arcs on an interrupted/trimmed circle are preserved. Set false to keep strict "
+                "rejection of duplicate same-circle references."
+            ),
+        ),
+    ] = None
     dry_run: StrictBool | None = Field(
         default=None,
         description=(
@@ -953,6 +966,19 @@ class ChamferOp(StrictModel):
             "PRO_CURVCOLL_ADD_TANGENT_INSTR to follow the full tangent chain.",
         ),
     ]
+    reference_mode: Annotated[
+        Literal["single_feature", "sequential"] | None,
+        Field(
+            default=None,
+            description=(
+                "FEAT-164: multi-reference execution mode aligned with round: 'single_feature' "
+                "(default) creates one chamfer feature with all sets; 'sequential' creates one "
+                "chamfer feature per reference in order, avoiding cross-set interaction conflicts "
+                "while keeping atomic rollback if any reference fails. 'batch' is accepted as an "
+                "alias of 'single_feature'."
+            ),
+        ),
+    ] = None
     on_reference_failure: Annotated[
         Literal["fail_all", "skip_failed"] | None,
         Field(
@@ -965,6 +991,19 @@ class ChamferOp(StrictModel):
             ),
         ),
     ] = None
+    deduplicate_same_circle: Annotated[
+        StrictBool | None,
+        Field(
+            default=None,
+            description=(
+                "FEAT-164: when omitted or true (default), multiple edge references lying on "
+                "the same continuous/seam-split circle are automatically deduplicated to the "
+                "smallest edge id and reported in deduplicated_same_circle_refs; disconnected "
+                "arcs on an interrupted/trimmed circle are preserved. Set false to keep strict "
+                "rejection of duplicate same-circle references."
+            ),
+        ),
+    ] = None
     dry_run: StrictBool | None = Field(
         default=None,
         description=(
@@ -974,6 +1013,13 @@ class ChamferOp(StrictModel):
             "mutating geometry, bumping revision, or invalidating edge IDs."
         ),
     )
+
+    @field_validator("reference_mode", mode="before")
+    @classmethod
+    def normalize_reference_mode(cls, value: Any) -> Any:
+        if value == "batch":
+            return "single_feature"
+        return value
 
     @field_validator("angle_deg", mode="before")
     @classmethod

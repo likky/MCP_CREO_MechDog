@@ -901,14 +901,42 @@ def analyze_profile(entities: list[dict], tolerance: float = CLOSURE_TOLERANCE_M
                     )
                 categories["open"].append(_item("open", names, **extra_open))
             if branches:
-                categories["branched"].append(
-                    _item(
-                        "branched",
-                        names,
-                        points=[nodes.representative[vertex] for vertex in branches],
-                        degrees=sorted(degrees[vertex] for vertex in branches),
+                branch_set = set(branches)
+                self_loop_names: list[str] = []
+                dup_edge_names: list[str] = []
+                seen_pairs: dict[tuple[int, int], str] = {}
+                for edge in component:
+                    u_node, v_node = edge_nodes[edge]
+                    ename = curves[edge].name
+                    if u_node == v_node and u_node in branch_set:
+                        self_loop_names.append(ename)
+                    elif u_node in branch_set or v_node in branch_set:
+                        pair = (min(u_node, v_node), max(u_node, v_node))
+                        if pair in seen_pairs:
+                            dup_edge_names.extend([seen_pairs[pair], ename])
+                        else:
+                            seen_pairs[pair] = ename
+                extra_branch: dict[str, object] = {
+                    "points": [nodes.representative[vertex] for vertex in branches],
+                    "degrees": sorted(degrees[vertex] for vertex in branches),
+                }
+                if self_loop_names:
+                    extra_branch["cause"] = "duplicate_vertex"
+                    extra_branch["duplicate_vertex_entities"] = sorted(set(self_loop_names))
+                    extra_branch["hint"] = (
+                        "Repeated/coincident vertex created a zero-length segment "
+                        f"({', '.join(sorted(set(self_loop_names)))}); remove the duplicate vertex."
                     )
-                )
+                elif dup_edge_names:
+                    extra_branch["cause"] = "duplicate_edge"
+                    extra_branch["duplicate_edge_entities"] = sorted(set(dup_edge_names))
+                    extra_branch["hint"] = (
+                        "Multiple entities share the exact same endpoints "
+                        f"({', '.join(sorted(set(dup_edge_names)))}); remove the duplicate segment."
+                    )
+                else:
+                    extra_branch["cause"] = "t_junction"
+                categories["branched"].append(_item("branched", names, **extra_branch))
         contours.append(contour)
 
     circle_curves = [index for index, curve in enumerate(curves) if curve.kind == "circle"]
@@ -1173,6 +1201,8 @@ def validate_solid_profile(
             detail += (
                 f" (gap {first['gap_mm']:.3g} mm, exact join scale {EXACT_TOLERANCE_MM:.0e} mm)"
             )
+        if name == "branched" and first.get("cause") in ("duplicate_vertex", "duplicate_edge"):
+            detail += f" [cause={first['cause']}: {first.get('hint', '')}]"
         details.append(f"[{name}] {detail} ({names}){where}" if names else f"[{name}] {detail}")
     # BUG-246 (MCP-7 / MCP-8): when an open contour is present, report the actual
     # unmatched endpoints and check whether an arc omitted dir and swept >180 deg.

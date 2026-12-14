@@ -24,7 +24,16 @@
 | `on_reference_failure="skip_failed"` | 能单独再生的边保留；回执 `degraded=true`、`skipped_reference_count`、`failed_references`，**0.70.0 起**统一带 `per_edge: [{index, edge_id, status, feature_id?, reason?, error?}]`（`compact` 可见）。与 `single_feature` 合用时会退化为**逐边特征**，特征数会暴涨 |
 | `surface_type="full_round"` | 只接受一组边对或三面组；**0.70.0 起**失败时回显 `edge_distance_min_mm`、`shared_surface_ids` 与三面指引（0.69.0 诊断很少） |
 
-- 整圆边：Creo 会拆成两段半圆弧，**每个圆只传一段**。
+- 整圆边：Creo 会拆成两段半圆弧。**0.72.0 起用 `geometry_selector + full_circle:true` 一次锁一个整圆**；不写 `full_circle` 会报下面这条错，且**收紧 `tolerance_mm` 完全无效**（两段弧本来就同圆心同半径）：
+  ```
+  geometry_selector edge circular matched 2 arcs of one circle (ids 73, 99);
+  the rim is reported as several arcs with the same centre and radius, so a
+  smaller tolerance_mm cannot separate them - set full_circle:true to pick one
+  deterministic arc of the circle, add point_mm on the span you want, or select
+  one arc with {kind:'edge',id:N}
+  ```
+  注意措辞：`full_circle:true` 是"**挑一段确定的弧**"，不是"选中整个圆"——对圆角/倒角够用（同圆两段几何等价），但**别指望它去数边**。
+- **`{kind:"circular_edge", ...}` 这个 kind 不存在**，`creo_round` 的 `by_tool` 示例却写它，按示例提交直接 `Unsupported model reference kind: circular_edge; use {"kind":"geometry_selector",...}`。统一用 `{"kind":"geometry_selector","target":"edge","center_mm":[…],"radius_mm":R,"tolerance_mm":0.05,"full_circle":true}`。
 - `skip_failed` 成功 ≠ 全部落成：**必须看 `degraded` 和 `skipped_reference_count`**，不要从 inspection 里手数棱边。
 
 ## edge_filter 注意
@@ -42,3 +51,49 @@
 | **按相邻面分两组，各 `single_feature`（9 + 9 边）** | **一次成功**（−6.034 / −6.408 mm³） |
 
 前 4 次失败约 8–9 分钟，诊断里早就有 `degenerate_full_round: edge_distance_mm=1.0 = 2×0.5`。**先预演、看到 2×R 就分组。**
+
+### 0.70.0 复核（2026-12-13，同一零件）
+
+同一分组在 0.70.0 一次成功：`f01_round_top` 9/9 边 → −6.4084 mm³、27 个新建面；`f01_round_bot` 9/9 边 → −6.0344 mm³、29 个新建面；合计 −12.4428（规格书解析 −12.30 / 实测 −12.296），成品 ΔV +0.259%、重心 0.065 mm。job `29e8bc590bcc4166a5d43adf67244ab0`。
+
+注意 **0.70.0 的 compact profile 没有 `creo_get_job`**，`dry_run` 的 `degenerate_full_round` / `edge_diagnostics` 读不到（`response_detail="full"` 也会被静默降级）。此时只能靠：
+
+1. `dry_run=true` 提交后看回执的 `execution_status` / `effect_status`（能过就是选边合法，但**不证明不退化**）；
+2. 直接按"按相邻面 9+9"分组提交，用 `per_edge[].status` + `material_delta_mm3` 验收。
+
+### 选边：先剔相切链，再分组
+
+"周边全部棱边"不等于"某个面上的全部边"。平板的两大面（y = ±0.5）各挂 10 条边，其中 1 条是侧视轮廓折弯处的**相切边**（相邻两面 G1 相切，那里根本没有棱）。对相切边做 R 圆角是**加料**而不是去料。
+
+判据：看 `adjacent_surfaces` 的两个面在该边处是否共切（G1）。本例 20 条里剔掉 2 条，得 9 + 9；未剔除时会得到 10 + 10 并使体积增量转正。
+
+### 0.72.0：一条 edge_filter 直接锁死「某一大面的一圈边」（2026-12-13 实测）
+
+比逐条枚举更可靠：按**面的几何 id** 选它挂的全部边，再剔相切边、并声明预期条数。
+
+```json
+{"op": "round", "label": "p02_round_bot", "radius": 0.5,
+ "references": [{"edge": {"kind": "edge_filter",
+                          "on_face": {"kind": "surface", "id": 81},
+                          "exclude_tangent_edges": true,
+                          "expected_count": 9,
+                          "expected_count_mode": "exact"}}],
+ "reference_mode": "single_feature"}
+```
+
+- `dry_run` 回 `matched_count: 9` + `matched_edge_ids` + `precheck.tangent_edge_ids: []` + `precheck.non_tangent_total_length_mm`；
+- 正式提交 9/9 全 `succeeded`，`reference_application.applied_set_count=9`；本例 −6.0344（y=−0.5 面）/ −6.4084（y=+0.5 面）；
+- **`on_face` 只接受 `{kind:'surface', id:N}`**（拓扑序号）。落盘后整个面表重编号，**第二个面必须重新 `creo_inspect_model(section="surfaces", surface_filter={"type":"plane","normal":[0,1,0]})` 再抓 id**，不能沿用旧 id；
+- 一条过滤就能筛出「逻辑锐边」的替代写法：`min_dihedral_deg: 5`（相切处夹角 0°，直接排除），与 `exclude_tangent_edges` 等价。
+
+**0.72.0 的 `dry_run` 不再回 `degenerate_full_round`**：同一件、同 R0.5、板厚 1.0 的典型退化，`precheck.half_thickness_warning` 仍报 `false`，只有 `estimated_material_delta_mm3` 和 `non_tangent_edge_count`。退化判断改为**客户端自己算** `2R ≥ 局部宽度 − ε`，别指望预演提示。
+
+## 对称圆角组、被打断圆边、倒角对齐与上限建议（0.75.0+ / FEAT-164）
+
+- **`axis_pattern` 不能以独立圆角/倒角为种子**：Creo TOOLKIT 对 `PRO_FEAT_ROUND`/`PRO_FEAT_CHAMFER` 作轴阵列 leader 恒报 `-25`（已明确返回 `AXIS_PATTERN_UNSUPPORTED_LEADER`）。对称圆角组不要先做一条再阵列，直接用一个 `round` + `edge_filter`（配合 `on_face` / `min_dihedral_deg` / `expected_count`）一次选中全部对称边。
+- **被打断的圆边不要裸传 `full_circle:true`**：当圆缘被相邻凸台/锥段切成多段弧（如 331.93° + 28.07°），默认 `circle_policy:"strict"` 会拒收；改为显式传 `circle_policy:"all_arcs"`（展开同圆全部断开弧段，≥0.75.0）或 `circle_policy:"largest_arc"`（仅取最长弧）。
+- **同一连续圆的重复弧引用**：FEAT-164 起 `round`/`chamfer` 默认自动去重同圆连续弧（保留最小边 ID 并在回执报 `deduplicated_same_circle_refs`），而对被打断圆边的断开弧段则全部保留；如需严格拒绝可显式传 `deduplicate_same_circle:false`。
+- **`radius_too_large` 与 `dry_run` 可行上限**：FEAT-164 起当半径超相邻边长或相邻面有效宽度时，失败诊断与 `dry_run.radius_feasibility_warnings` 直接返回 `limiting_geometry_mm` 与保守可用上限 `max_feasible_size_mm`，无需手工试错二分。
+- **`chamfer` 对齐 `reference_mode`**：FEAT-164 起 `chamfer` 与 `round` 同样支持 `reference_mode:"single_feature"|"sequential"`（及 `"batch"` 别名）。
+
+

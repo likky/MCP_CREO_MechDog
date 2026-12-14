@@ -75,3 +75,13 @@
 - **被相切面打断的圆边圆角** → `geometry_selector(full_circle=true)` 可用 `circle_policy="largest_arc"`（取最长单弧）或 0.75.0 新增 `circle_policy="all_arcs"`（展开同圆全部弧段） → 0.75.0 起 → 通用
 - **`assertions.volume_tolerance` 与 `wait_seconds` 语义** → `volume_tolerance`（别名 `volume_tolerance_mm3`）是**绝对值 mm³**（默认 0.01，不是百分比）；`creo_execute_plan(wait_seconds=...)` 内联等待上限 25 s，长任务返回 `running` 后改用 `creo_get_job(detail="poll", wait_seconds=60)` → 0.75.0 起 → 通用
 - **`creo_inspect_model(section="features", label=...)` 大小写 & `edges.endpoints_mm`** → 0.75.0 起 `label` 过滤不区分大小写（小写 `ex_notch` 可匹配 `EX_NOTCH`），且所有边记录统一带 `endpoints_mm` → 0.75.0 起 → 通用
+
+## 2026-12-14 · 四旋翼无人机第二轮（11 件 + 24 实例一次装配，0.74.0 运行 / 0.75.0+ 对齐）
+
+- **多实体并合优先 `mode="add"` 自动并合，不要绕 `new_body=true + boolean_bodies(method="union")`** → 两根正交相交纺锤回转体 `boolean_bodies(union)` 报 `-1`，改第二次回转直接 `mode="add"` 一次成功（job `c993e208…`）；仅在需要 `intersect`/`subtract` 或局部裁剪体时再用 `new_body=true + boolean_bodies` → 0.74.0 起 → 通用
+- **三截面相切纺锤的回调无关等价建模**：三点圆弧轮廓绕轴回转 360°（弧心落在回转轴上）与三截面相切放样几乎同形，P01 机身包络 679.448×132.08×679.448、体积偏差仅 +0.9% → 通用 → 草稿
+- **`axis_pattern` 不能以圆角/倒角为种子（`-25`）** → 对称圆角组改用单次 `round` + `edge_filter(expected_count)` 一次选齐全部对称边 → 0.74.0，job `8b4d21c1…` → **已并入 round.md**（BUG-286 起返回 `AXIS_PATTERN_UNSUPPORTED_LEADER`）
+- **回转轮廓轴线上不要拆成两段共线线段** → `(0,17.272)→(0,7.62)→(0,0)` 报 `unregenerated`，合并为 `(0,17.272)→(0,0)` 一次成功 → 0.74.0，job `8e5796f1…` → **已并入 sketch.md**（BUG-286 起前置 `REVOLVE_AXIS_COLLINEAR_SPLIT` 拦截）
+- **源码改动后未重启服务会导致 `source_changed_since_startup=true` 且放样门禁判 `unknown`** → 先看 `creo_server_info` 版本与漂移告警，必要时重启服务再调 `creo_callback_status`（0.75.0 起已在 `compact` 工具集内）→ 0.75.0 起 → 通用
+- **24 实例复杂装配 `rotation_matrix` 行约定再次实证**：按规格书三根局部基向量逐行填入 `rotation_matrix`（不转置），24 实例一次提交通过（job `36932823…`），整机 Y 包络 297.250 mm / 最高点 577.771 mm 精确命中 → 0.74.0 起 → 通用
+

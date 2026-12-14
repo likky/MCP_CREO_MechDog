@@ -120,7 +120,10 @@ def modeling_families() -> dict:
                 "withdrawn; keep one copy set in one plan and use a separate model when a "
                 "fixed-original copy is needed; body branch can require Flexible Modeling "
                 "license; copy-original, multiple bodies, custom csys, complex quilts and "
-                "datum/curve combinations require local validation"
+                "datum/curve combinations require local validation; axis_pattern cannot use "
+                "standalone round or chamfer features as leader (Creo TOOLKIT returns -25, "
+                "AXIS_PATTERN_UNSUPPORTED_LEADER) - apply one round/chamfer op with edge_filter "
+                "(e.g. on_face/min_dihedral_deg/expected_count) to cover all symmetric edges"
             ),
         },
         "drawing": {

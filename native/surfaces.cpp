@@ -475,7 +475,22 @@ void generic_boolean(const J &op) {
     if (method == "subtract")
         integer(root, PRO_E_KEEP_TOOLS,
                 op.value("keep_tools", false) ? PRO_KEEP_TOOL_YES : PRO_KEEP_TOOL_NO);
-    ProFeature f = create(root);
+    ProFeature f = {};
+    try {
+        f = create(root);
+    } catch (const std::exception &ex) {
+        ProElementFree(&root);
+        std::string advice;
+        if (method == "union") {
+            advice = " When merging solids from extrude/revolve, prefer creating subsequent "
+                     "features directly with mode='add' (auto-merge) instead of new_body=true + "
+                     "boolean_bodies(method='union').";
+        }
+        throw std::runtime_error(
+            std::string("BOOLEAN_BODIES_FAILED (method='") + method +
+            "', target_ids=" + J(target_ids).dump() + ", tool_ids=" + J(tool_ids).dump() +
+            ", bodies_before=" + std::to_string(bodies_before) + "): " + ex.what() + advice);
+    }
     ProElementFree(&root);
     const int bodies_after = active_solid_body_count();
     double volume_after = 0.0;

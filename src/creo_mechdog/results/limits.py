@@ -198,11 +198,15 @@ OUTCOME_OPERATION_KEYS = (
     "feature_level_mirror",
     "bspline_fit",
     "bspline_fairness",
-    # FEAT-162 / FEAT-163: preserve extrude_direction, disconnected-add warning, and cut_interval_mm.
+    # FEAT-162 / FEAT-163 / FEAT-164: preserve extrude_direction, disconnected-add warning,
+    # cut_interval_mm, same-circle dedup receipt, and round max_feasible_size_mm.
     "extrude_direction",
     "direction_may_be_flipped",
     "material_side_warning",
     "cut_interval_mm",
+    "deduplicated_same_circle_refs",
+    "max_feasible_size_mm",
+    "limiting_geometry_mm",
 )
 
 
