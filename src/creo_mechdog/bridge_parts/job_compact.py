@@ -60,6 +60,9 @@ def compact_job(runtime: BridgeRuntime, manifest: dict, sections: list[str] | No
         "failure_read_budget_exceeded",
         "commit_read_budget_exceeded",
         "failure_phase",
+        "retry_recommended",
+        "retry_after_seconds",
+        "retry_reason",
         "failed_operation_index",
         "failed_stage",
         "native_result_path",
@@ -246,6 +249,9 @@ SUMMARY_RESULT_KEYS = (
     "rollback_message",
     "native_outcome",
     "model_unchanged",
+    "loft_seed_feature",
+    "zero_material_delta_count",
+    "zero_material_delta_labels",
 )
 
 
@@ -275,6 +281,9 @@ def summary_job(manifest: dict) -> dict:
         "message",
         "reason",
         "failure_phase",
+        "retry_recommended",
+        "retry_after_seconds",
+        "retry_reason",
         "failed_operation_index",
         "failed_stage",
         "native_result_path",

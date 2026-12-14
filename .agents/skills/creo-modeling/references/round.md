@@ -96,4 +96,18 @@
 - **`radius_too_large` 与 `dry_run` 可行上限**：FEAT-164 起当半径超相邻边长或相邻面有效宽度时，失败诊断与 `dry_run.radius_feasibility_warnings` 直接返回 `limiting_geometry_mm` 与保守可用上限 `max_feasible_size_mm`，无需手工试错二分。
 - **`chamfer` 对齐 `reference_mode`**：FEAT-164 起 `chamfer` 与 `round` 同样支持 `reference_mode:"single_feature"|"sequential"`（及 `"batch"` 别名）。
 
+## 放样体/大弧边的批量筛选（0.78.0+ / BUG-289 & FEAT-167）
+
+- **无需手查 edge id 即可批量选放样体下缘边**：`edge_filter` 支持组合使用几何坐标范围（`x_range_mm`/`y_range_mm`/`z_range_mm`）、`length_range_mm`、`on_face`（支持 `{kind:"plane", normal, offset}`）与 **`adjacent_surface_types`**（支持 `"plane"`、`"non_planar"`、`"cylinder"`、`"cone"`、`"torus"`、`"ruled"`、`"revolved"`、`"spline"`/`"freeform"`）：
+  ```json
+  {"edge": {"kind": "edge_filter",
+            "z_range_mm": [-6601, -6599],
+            "adjacent_surface_types": ["plane", "non_planar"],
+            "exclude_tangent_edges": true,
+            "expected_count_mode": "at_least",
+            "expected_count": 2}}
+  ```
+- **0.78.0 修复**：`x/y/z_range_mm` 不再误用圆弧圆心（大半径艏弧圆心可远在 16 m 外），改为校验弧起/中/终点；自由曲线（样条）边也已纳入 `x/y/z_range_mm` 与 `length_range_mm` 过滤。
+
+
 

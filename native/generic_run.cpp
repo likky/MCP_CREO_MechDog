@@ -597,8 +597,8 @@ int run_generic_with_session(const std::wstring &job, ProProcessHandle *shared_p
             } else {
                 state = inspection();
                 if (request.contains("loft_seed"))
-                    report["loft_seed_feature"]["before_save_geometry"] =
-                        verify_seed_solid(request.at("loft_seed"), state);
+                    report["loft_seed_feature"]["before_save_geometry"] = verify_seed_solid(
+                        request.at("loft_seed"), state, &report["loft_seed_feature"]);
                 report["inspection"] = state;
                 report["aliases"] = aliases;
                 generic_substage("verify_model_assertions");
@@ -619,8 +619,8 @@ int run_generic_with_session(const std::wstring &job, ProProcessHandle *shared_p
                     generic_substage("verify_model_reload_inspect");
                     state = inspection();
                     if (request.contains("loft_seed"))
-                        report["loft_seed_feature"]["reloaded_geometry"] =
-                            verify_seed_solid(request.at("loft_seed"), state);
+                        report["loft_seed_feature"]["reloaded_geometry"] = verify_seed_solid(
+                            request.at("loft_seed"), state, &report["loft_seed_feature"]);
                     // FEAT-052: extend the recolor block with the persisted
                     // appearance readback before the strict comparison, so the
                     // evidence exists even when the comparison throws.

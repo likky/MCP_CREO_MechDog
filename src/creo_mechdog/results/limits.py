@@ -129,6 +129,8 @@ OUTCOME_OPERATION_KEYS = (
     "member_count",
     "rib_diagnostics",
     "material_effect",
+    "warnings",
+    "zero_material_delta_note",
     "endpoint_weld",
     # BUG-241: the arc normalization / co-circular moves are small scalars next
     # to the geometry blocks the trim cuts, and they are the only evidence of

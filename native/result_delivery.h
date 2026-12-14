@@ -11,16 +11,29 @@
 
 static bool publish_native_json(const std::wstring &file, const nlohmann::json &value) {
     const std::wstring temporary = file + L".tmp";
-    std::ofstream output(temporary, std::ios::binary | std::ios::trunc);
-    // BUG-142: Toolkit error text can carry non-UTF-8 bytes. The default handler
-    // throws, which left a 0-byte native_result.json.tmp and no receipt at all;
-    // replacing the offending bytes keeps the execution/rollback facts readable.
-    output << value.dump(2, ' ', false, nlohmann::json::error_handler_t::replace);
-    output.flush();
-    bool written = output.good();
-    output.close();
-    return written && MoveFileExW(temporary.c_str(), file.c_str(),
-                                  MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+    const std::string serialized =
+        value.dump(2, ' ', false, nlohmann::json::error_handler_t::replace);
+    // BUG-289 (N4): Windows AV/indexer/poller can briefly hold a transient sharing lock
+    // on native_owner.json or its .tmp sibling during MoveFileExW. Retry up to 5 times
+    // with short exponential backoff before reporting a persistence failure.
+    const DWORD backoffs_ms[5] = {20, 40, 80, 160, 320};
+    for (int attempt = 0; attempt < 6; ++attempt) {
+        std::ofstream output(temporary, std::ios::binary | std::ios::trunc);
+        // BUG-142: Toolkit error text can carry non-UTF-8 bytes. The default handler
+        // throws, which left a 0-byte native_result.json.tmp and no receipt at all;
+        // replacing the offending bytes keeps the execution/rollback facts readable.
+        output << serialized;
+        output.flush();
+        bool written = output.good();
+        output.close();
+        if (written && MoveFileExW(temporary.c_str(), file.c_str(),
+                                   MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+            return true;
+        }
+        if (attempt < 5)
+            Sleep(backoffs_ms[attempt]);
+    }
+    return false;
 }
 
 template <typename Disconnect>

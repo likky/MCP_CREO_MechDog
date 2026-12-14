@@ -175,6 +175,78 @@ def annotate_quilt_result_ids(result: dict[str, Any]) -> None:
 
 
 MATERIAL_EFFECT_TOLERANCE_MM3 = 1e-9
+ZERO_MATERIAL_ADD_WARNING_THRESHOLD_MM3 = 1e-6
+_ADD_MATERIAL_OPS = frozenset({"extrude", "revolve", "sweep", "rib", "thicken"})
+
+
+def annotate_zero_material_add_warnings(
+    result: dict[str, Any], inputs: list[dict[str, Any]] | None = None
+) -> None:
+    """BUG-289 (N5): flag succeeded/committed add-material ops whose delta is ~0 mm3."""
+    operations = result.get("operations")
+    if not isinstance(operations, list):
+        return
+    zero_labels: list[str] = []
+    for idx, record in enumerate(operations):
+        if not isinstance(record, dict):
+            continue
+        op_name = record.get("op")
+        if not isinstance(op_name, str) or op_name not in _ADD_MATERIAL_OPS:
+            continue
+        if (
+            record.get("execution_status") != "succeeded"
+            or record.get("effect_status") != "committed"
+        ):
+            continue
+        req = (
+            inputs[idx]
+            if isinstance(inputs, list) and idx < len(inputs) and isinstance(inputs[idx], dict)
+            else {}
+        )
+        mode = record.get("mode") or req.get("mode") or "add"
+        if mode != "add":
+            continue
+        delta = record.get("material_delta_mm3")
+        if isinstance(delta, bool) or not isinstance(delta, (int, float)):
+            continue
+        if (
+            not math.isfinite(float(delta))
+            or abs(float(delta)) >= ZERO_MATERIAL_ADD_WARNING_THRESHOLD_MM3
+        ):
+            continue
+        label = str(record.get("label") or req.get("label") or f"op_{idx}")
+        zero_labels.append(label)
+        note = (
+            f"Add operation '{label}' succeeded with ~0 mm3 volume change "
+            f"(material_delta_mm3={float(delta):.6g}); the new solid may lie completely inside "
+            "an existing body or the sketch plane/depth may be mispositioned."
+        )
+        record["zero_material_delta_note"] = note
+        warn_entry = {
+            "code": "zero_material_delta",
+            "label": label,
+            "op": record.get("op"),
+            "material_delta_mm3": float(delta),
+            "message": note,
+        }
+        op_warnings = record.get("warnings")
+        if not isinstance(op_warnings, list):
+            op_warnings = []
+            record["warnings"] = op_warnings
+        if not any(
+            (isinstance(w, dict) and w.get("code") == "zero_material_delta")
+            or w == "zero_material_delta"
+            for w in op_warnings
+        ):
+            op_warnings.append(warn_entry)
+        res_warnings = result.get("warnings")
+        if not isinstance(res_warnings, list):
+            res_warnings = []
+            result["warnings"] = res_warnings
+        res_warnings.append(warn_entry)
+    if zero_labels:
+        result["zero_material_delta_count"] = len(zero_labels)
+        result["zero_material_delta_labels"] = zero_labels
 
 
 def material_effect_from_delta(delta: Any) -> str | None:
@@ -288,6 +360,7 @@ def annotate_native_result(
 
     attach_failed_operation_geometry_deviation(result)
     annotate_material_effect(result)
+    annotate_zero_material_add_warnings(result, inputs)
     if inputs is not None:
         annotate_profiles(result, inputs)
         annotate_cut_volume_check(result, inputs)

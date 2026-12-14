@@ -230,6 +230,28 @@ J bind_loft_seed(const J &binding, const J &original_profiles) {
     int section_count = (int)original_profiles.size();
     if (section_count != (int)binding.at("sections").size())
         throw std::runtime_error("Blend section mapping size changed");
+    // BUG-289 (N1): capture the seed solid baseline before rebinding so verify_seed_solid
+    // can distinguish unregenerated residual seed geometry from partial/misplaced solids.
+    J seed_baseline = nullptr;
+    {
+        const MillimeterScale scale = length_scale_to_mm(board, inspect_length_units(board));
+        Pro3dPnt outline[2] = {};
+        ProMassProperty mp = {};
+        const bool have_outline =
+            scale.known && ProSolidOutlineGet((ProSolid)board, outline) == PRO_TK_NO_ERROR;
+        const bool have_mp = scale.known && ProSolidMassPropertyGet((ProSolid)board, nullptr,
+                                                                    &mp) == PRO_TK_NO_ERROR;
+        if (have_outline || have_mp) {
+            seed_baseline = J::object();
+            if (have_outline) {
+                seed_baseline["z_mm"] =
+                    J::array({outline[0][2] * scale.scale, outline[1][2] * scale.scale});
+            }
+            if (have_mp && std::isfinite(mp.volume) && mp.volume > 0.0) {
+                seed_baseline["volume_mm3"] = mp.volume * scale.scale * scale.scale * scale.scale;
+            }
+        }
+    }
     std::map<int, int> replacements;
     for (int i = 0; i < section_count; i++)
         replacements.emplace(original_profiles[i].get<int>(), feature_id(binding["sections"][i]));
@@ -342,9 +364,12 @@ J bind_loft_seed(const J &binding, const J &original_profiles) {
     aliases[binding["label"].get<std::string>()] = meta;
     // The seed binding is a plan-level construction step, not one of the
     // requested operations; it must not add an extra operations[] entry (T02).
-    return {{"op", "loft_seed"},
-            {"label", binding["label"]},
-            {"feature_id", blend.id},
-            {"construction", "native_multisection_blend_seed_rebinding"},
-            {"seed_sha256", binding["snapshot_sha256"]}};
+    J receipt = {{"op", "loft_seed"},
+                 {"label", binding["label"]},
+                 {"feature_id", blend.id},
+                 {"construction", "native_multisection_blend_seed_rebinding"},
+                 {"seed_sha256", binding["snapshot_sha256"]}};
+    if (!seed_baseline.is_null())
+        receipt["seed_baseline"] = seed_baseline;
+    return receipt;
 }

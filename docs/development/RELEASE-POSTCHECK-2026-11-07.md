@@ -2,6 +2,17 @@
 
 本文件补记 DEV-075 指出的缺口：`RELEASING.md` 第 7 步要求「发布后用 `gh release view` 或 `tools/check_release_assets.py --tag <tag>` 核对远端恰有四个附件、两个 sidecar 与对应远端 ZIP 摘要一致，核对结果写入发布记录」，但此前只在各版 `RELEASE-*.md` 里记结论，没有可复核的发布后留存。原有小节记录**发布之后**对远端实际对象的重新下载与重算结果；2026-11-08新增小节另标历史索引、外部元数据和未核验事实；发布前的本地打包、CI 与验收结论仍以各版版本说明和发布记录为准。
 
+## v0.78.0（2026-12-14，打包时点）
+
+交付 3 张工作卡（公开工具 130 / 默认 compact 20，内置种子 12 枚）：种子放样残留几何诊断（`blend_rebuild_status`/`seed_residual_geometry`/`suggested_fix`）、`creo_callback_status` 通道忙时保留 `last_verified_*` 快照、JPEG `fit="tight"|"bbox"` 8 角点投影自适应贴边与 `viewport_model_bbox_mm`、`publish_native_json` Windows 写盘退避重试与 `connect` 阶段 `retry_recommended`、加料 0 体积 `zero_material_delta` 告警与顶层汇总、`edge_filter` 修复大弧/自由曲线坐标范围漏选并新增 `adjacent_surface_types`、`tools/package.py` 白名单补齐 `.agents/skills` 与 `templates/recipes` 随包交付，以及 `creo-modeling` Skill `sweep.md` 同步。[版本说明](../release-notes/RELEASE_NOTES_0.78.0.md) · [发布记录](../validation/RELEASE-0.78.0.md)
+
+- `MCP_CREO_MechDog-0.78.0-source.zip`
+- `MCP_CREO_MechDog-0.78.0-source.zip.sha256`
+- `MCP_CREO_MechDog-0.78.0-seed-library.zip`
+- `MCP_CREO_MechDog-0.78.0-seed-library.zip.sha256`
+
+种子包 SHA256 为 `e78a3326823f5b1b80468776fb92bab71db9ed0d75db2f3aa9e10d7aca4f0712`，12 枚种子共 30 个文件，两次独立构包一致。源码包与种子包的摘要分别位于同名 sidecar。发布后执行，当前未验证。[GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.78.0)
+
 ## v0.77.0（2026-12-14，打包时点）
 
 交付 4 张工作卡（公开工具 130 / 默认 compact 20，内置种子 12 枚）：`ProSolidOutlineCompute` 矩阵行列转置致 XZ/YZ 平面 `material_interval_along_normal` 与 `into_material` 错位修复、闭合 `b_spline` 切除再生失败时保留离散提示、JPEG `fit="tight"|"bbox"` 非原点模型居中补偿、`creo_capabilities` 12 枚种子元数据；装配 `placement="default"` 拒绝非零位姿、`creo_inspect_model(detail="full", section=...)` 顶置分页 `data` 并附组件 `label`/`source_model_id`、源码漂移时保留实时探针结论、`creo_capabilities(category="surface")` 置顶无回调替代路线；`creo_execute_plan`/`creo_new_loft_part` 内联终态支持 `response_detail="summary"|"poll"`、`creo_new_loft_part` 补齐 `replace_if_exists`/`plan_file`/`wait_seconds`、`compact` 白名单加入 `creo_erase_session_models`（19→20 工具）及 `creo-modeling` Skill 同步。[版本说明](../release-notes/RELEASE_NOTES_0.77.0.md) · [发布记录](../validation/RELEASE-0.77.0.md)

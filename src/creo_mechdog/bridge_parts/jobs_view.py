@@ -371,6 +371,20 @@ def _read_job(
             manifest["failed_stage"] = f_stage
         if not manifest.get("failure_phase") and f_stage is not None:
             manifest["failure_phase"] = f_stage
+        # BUG-289 (N4): transient infrastructure failure during connect/ownership
+        # persistence before any modeling op ran is safe to resubmit as-is.
+        if (
+            manifest.get("status") == "failed"
+            and manifest.get("failure_phase") == "connect"
+            and f_idx is None
+            and res.get("model_unchanged") is not False
+        ):
+            manifest["retry_recommended"] = True
+            manifest["retry_after_seconds"] = 2
+            manifest["retry_reason"] = (
+                "Transient failure during Toolkit connect or ownership evidence persistence "
+                "before any model mutation; safe to resubmit the same plan."
+            )
         native_result_file = directory / "native_result.json"
         if native_result_file.exists():
             manifest["native_result_path"] = str(native_result_file)

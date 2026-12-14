@@ -80,6 +80,13 @@ def source_files(root: Path | None = None):
         for p in (root / ".github").rglob("*")
         if p.is_file() and p.suffix in {".md", ".yml", ".yaml"}
     )
+    # BUG-290 (PKG-0770-001): ship agent modeling/dev skills and templates/recipes
+    # Markdown fixtures so clean-tree unit tests pass directly from the official
+    # source ZIP and callers receive the skill updates announced in release notes.
+    for extra_dir in (".agents/skills", "templates/recipes"):
+        extra_root = root / extra_dir
+        if extra_root.is_dir():
+            files.extend(p for p in extra_root.rglob("*") if p.is_file() and p.suffix == ".md")
     files.extend(seed_library_files(root))
     # BUG-123: element tree templates ship with their manifest, which is also the
     # allowlist and the digest record checked by validate_release_inputs().

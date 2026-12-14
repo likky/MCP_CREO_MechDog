@@ -363,8 +363,7 @@ static void execute_operation_body(const J &op) {
                 const int height = options.value("height_px", 600);
                 const std::string fit = options.value("fit", "default");
                 const double req_zoom = options.value("zoom", 1.0);
-                const double effective_zoom =
-                    (fit == "tight" || fit == "bbox") ? (req_zoom * 1.8) : req_zoom;
+                const bool tight_fit = (fit == "tight" || fit == "bbox");
                 bool has_target = false;
                 double target_mm[3] = {0.0, 0.0, 0.0};
                 if (options.contains("target_mm") && options["target_mm"].is_array() &&
@@ -402,8 +401,8 @@ static void execute_operation_body(const J &op) {
                                                  : preview_isometric_view;
                 PreviewStepOutcome preview = capture_preview(
                     board, generic_job + L"\\output\\" + model_name + wide(extension), true,
-                    width / 100.0, height / 100.0, PRORASTERTYPE_JPEG, matrix, effective_zoom,
-                    has_target, has_target ? target_mm : nullptr);
+                    width / 100.0, height / 100.0, PRORASTERTYPE_JPEG, matrix, req_zoom, has_target,
+                    has_target ? target_mm : nullptr, tight_fit);
                 J preview_json = preview_outcome_json(preview);
                 preview_json["requested_view"] = use_custom ? "custom_matrix" : view;
                 preview_json["requested_fit"] = fit;

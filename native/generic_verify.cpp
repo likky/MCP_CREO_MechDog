@@ -38,11 +38,22 @@ static J measured_bbox_mm(const J &state) {
             {"max", J::array({high[0], high[1], high[2]})}};
 }
 
-J verify_seed_solid(const J &binding, const J &state) {
+J verify_seed_solid(const J &binding, const J &state, J *seed_feature_out) {
     const J bounds = measured_bbox_mm(state);
     const J volume = state.value("volume_mm3", J(nullptr));
-    if (!bounds.value("available", false) || !volume.is_number() || volume.get<double>() <= 0)
+    if (!bounds.value("available", false) || !volume.is_number() || volume.get<double>() <= 0) {
+        if (seed_feature_out && seed_feature_out->is_object()) {
+            (*seed_feature_out)["blend_rebuild_status"] = "failed";
+            (*seed_feature_out)["seed_residual_geometry"] = false;
+            (*seed_feature_out)["suggested_fix"] =
+                "Verify each section sketch is closed and non-self-intersecting; for thin "
+                "U-shaped/hairpin closed bands wrapping a sharp tip, split into separate "
+                "single-side closed bands or use sweep / thin extrude.";
+            (*seed_feature_out)["affected_alternatives"] =
+                J::array({"split_single_side_closed_band_loft", "sweep", "thin_extrude"});
+        }
         throw std::runtime_error("Rebound seed Blend has no measurable solid");
+    }
     double min_z = std::numeric_limits<double>::infinity(), max_z = -min_z;
     for (const auto &label : binding.at("sections")) {
         const J &alias = aliases.at(label.get<std::string>());
@@ -54,14 +65,86 @@ J verify_seed_solid(const J &binding, const J &state) {
     const double measured_min_z = bounds["min"][2].get<double>();
     const double measured_max_z = bounds["max"][2].get<double>();
     if (measured_min_z > min_z + tolerance || measured_max_z < max_z - tolerance) {
-        char buf[256];
-        std::snprintf(buf, sizeof(buf),
-                      "Rebound seed Blend solid does not reach the requested end planes "
-                      "(measured Z=[%.6g, %.6g] mm vs requested section Z=[%.6g, %.6g] mm)",
-                      measured_min_z, measured_max_z, min_z, max_z);
+        // BUG-289 (N1): detect whether the measured solid is still the unregenerated
+        // original seed geometry (e.g. U-shaped thin hairpin closed band where
+        // ProFeatureReferenceEdit + ProSolidRegenerate returned 0 without rebuilding).
+        bool residual = false;
+        double base_min_z = 0.0, base_max_z = 30.0;
+        bool has_baseline_z = false;
+        if (seed_feature_out && seed_feature_out->is_object() &&
+            seed_feature_out->contains("seed_baseline") &&
+            (*seed_feature_out)["seed_baseline"].is_object()) {
+            const J &sb = (*seed_feature_out)["seed_baseline"];
+            if (sb.contains("z_mm") && sb["z_mm"].is_array() && sb["z_mm"].size() == 2 &&
+                sb["z_mm"][0].is_number() && sb["z_mm"][1].is_number()) {
+                base_min_z = sb["z_mm"][0].get<double>();
+                base_max_z = sb["z_mm"][1].get<double>();
+                has_baseline_z = true;
+            }
+            const bool z_matches_seed = has_baseline_z &&
+                                        std::fabs(measured_min_z - base_min_z) <= 0.05 &&
+                                        std::fabs(measured_max_z - base_max_z) <= 0.05;
+            bool has_baseline_vol = false;
+            bool vol_matches_seed = false;
+            if (sb.contains("volume_mm3") && sb["volume_mm3"].is_number()) {
+                const double bvol = sb["volume_mm3"].get<double>();
+                const double mvol = volume.get<double>();
+                has_baseline_vol = bvol > 0.0;
+                vol_matches_seed =
+                    has_baseline_vol && std::fabs(mvol - bvol) <= std::max(1.0, bvol * 1e-2);
+            }
+            // ProSolidOutlineGet before rebind includes the newly created section sketches,
+            // whereas ProSolidMassPropertyGet reflects only the solid body volume. Matching
+            // the seed solid volume alone is therefore sufficient proof of residual seed solid.
+            residual = vol_matches_seed || (z_matches_seed && !has_baseline_vol);
+        }
+        if (!residual) {
+            // Fallback: standard built-in seeds span [0, 30] mm.
+            residual = std::fabs(measured_min_z) <= 0.05 &&
+                       std::fabs(measured_max_z - 30.0) <= 0.05 &&
+                       (std::fabs(min_z) > 0.1 || std::fabs(max_z - 30.0) > 0.1);
+        }
+        const std::string rebuild_status = residual ? "unregenerated" : "failed";
+        const std::string suggested_fix =
+            "Thin U-shaped or hairpin closed-band sections wrapping around a sharp tip often "
+            "leave the seed Blend unregenerated. Split the band into two separate single-side "
+            "closed-band loft parts (e.g. port and starboard, 4 entities per side), or use sweep "
+            "/ thin extrude.";
+        if (seed_feature_out && seed_feature_out->is_object()) {
+            (*seed_feature_out)["blend_rebuild_status"] = rebuild_status;
+            (*seed_feature_out)["seed_residual_geometry"] = residual;
+            (*seed_feature_out)["measured_z_mm"] = J::array({measured_min_z, measured_max_z});
+            (*seed_feature_out)["requested_z_mm"] = J::array({min_z, max_z});
+            (*seed_feature_out)["suggested_fix"] = suggested_fix;
+            (*seed_feature_out)["affected_alternatives"] =
+                J::array({"split_single_side_closed_band_loft", "sweep", "thin_extrude"});
+        }
+        char buf[640];
+        if (residual) {
+            std::snprintf(
+                buf, sizeof(buf),
+                "Rebound seed Blend feature did not regenerate new sections "
+                "(residual seed geometry detected: measured Z=[%.6g, %.6g] mm matches seed "
+                "baseline Z=[%.6g, %.6g] mm vs requested section Z=[%.6g, %.6g] mm). %s",
+                measured_min_z, measured_max_z, base_min_z, base_max_z, min_z, max_z,
+                suggested_fix.c_str());
+        } else {
+            std::snprintf(buf, sizeof(buf),
+                          "Rebound seed Blend solid does not reach the requested end planes "
+                          "(measured Z=[%.6g, %.6g] mm vs requested section Z=[%.6g, %.6g] mm). %s",
+                          measured_min_z, measured_max_z, min_z, max_z, suggested_fix.c_str());
+        }
         throw std::runtime_error(buf);
     }
-    return {{"volume_mm3", volume}, {"bbox_mm", bounds}, {"section_z_mm", {min_z, max_z}}};
+    if (seed_feature_out && seed_feature_out->is_object()) {
+        (*seed_feature_out)["blend_rebuild_status"] = "regenerated";
+        (*seed_feature_out)["seed_residual_geometry"] = false;
+    }
+    return {{"volume_mm3", volume},
+            {"bbox_mm", bounds},
+            {"section_z_mm", {min_z, max_z}},
+            {"blend_rebuild_status", "regenerated"},
+            {"seed_residual_geometry", false}};
 }
 // FEAT-067: the total area of a part, summed over every face the kernel reports.
 // Unlike quilt_area_native this walks the whole solid, so "the area of the model"

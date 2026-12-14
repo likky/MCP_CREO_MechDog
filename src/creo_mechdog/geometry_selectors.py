@@ -101,6 +101,7 @@ _EDGE_FILTER_KEYS = frozenset(
         "z_range_mm",
         "on_face",
         "adjacent_surface_ids",
+        "adjacent_surface_types",
         "feature",
         "expected_count",
         "expected_count_mode",
@@ -469,6 +470,40 @@ def validate_edge_filter(value: Any, path: str = "edge_filter") -> dict[str, Any
                 f"{path}.adjacent_surface_ids must be a list of 1..64 nonnegative surface IDs"
             )
         normalized["adjacent_surface_ids"] = list(sids)
+        has_criterion = True
+
+    if "adjacent_surface_types" in value:
+        stypes = value["adjacent_surface_types"]
+        allowed_stypes = {
+            "any",
+            "plane",
+            "planar",
+            "non_planar",
+            "nonplanar",
+            "cylinder",
+            "cylindrical",
+            "cone",
+            "conical",
+            "torus",
+            "toroidal",
+            "ruled",
+            "revolved",
+            "spline",
+            "b_spline",
+            "freeform",
+        }
+        if (
+            not isinstance(stypes, (list, tuple))
+            or not 1 <= len(stypes) <= 8
+            or any(
+                not isinstance(t, str) or t.strip().lower() not in allowed_stypes for t in stypes
+            )
+        ):
+            raise ValueError(
+                f"{path}.adjacent_surface_types must be a list of 1..8 surface type names "
+                f"from {sorted(allowed_stypes)}"
+            )
+        normalized["adjacent_surface_types"] = [t.strip().lower() for t in stypes]
         has_criterion = True
 
     if "feature" in value and value["feature"] is not None:

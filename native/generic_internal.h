@@ -233,7 +233,7 @@ V vec(const J &j);
 void verify_add_volume(J &result, bool had_solid, bool has_solid);
 void verify_assertions(const J &state, const J &a);
 void verify_saved(const J &before, const J &after, bool feature_state_commit);
-J verify_seed_solid(const J &binding, const J &state);
+J verify_seed_solid(const J &binding, const J &state, J *seed_feature_out = nullptr);
 J write_stl(ProMdl model, const std::wstring &destination, const StlExportOptions &options);
 J xyz(const double *a);
 

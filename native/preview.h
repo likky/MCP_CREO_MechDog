@@ -68,6 +68,9 @@ struct PreviewStepOutcome {
     int refit_code = 0;
     int pan_zoom_code = 0;
     double effective_zoom = 1.0;
+    bool has_viewport_model_bbox = false;
+    double viewport_model_bbox_min[3] = {0.0, 0.0, 0.0};
+    double viewport_model_bbox_max[3] = {0.0, 0.0, 0.0};
     int refresh_code = 0;
     int repaint_code = 0;
     int raster_code = 0;
@@ -413,46 +416,101 @@ static bool bind_model_window(ProMdl model, PreviewStepOutcome &outcome) {
 static bool repaint_bound_window(int window, PreviewStepOutcome &outcome, double zoom = 1.0,
                                  ProMdl model = nullptr, bool has_target = false,
                                  const double target_mm[3] = nullptr,
-                                 const double (*view_matrix)[4] = nullptr) {
+                                 const double (*view_matrix)[4] = nullptr, bool tight_fit = false) {
     int code = ProWindowRefit(window);
     outcome.refit_code = code;
     preview_record(outcome, "refit", code);
     if (code != PRO_TK_NO_ERROR)
         return false;
 
-    // FEAT-160 (A9) / FEAT-162 (P2-2) / BUG-287: optional zoom/tight-fit boost and optional
-    // target_mm pan on top of ProWindowRefit following PTC SDK UgGraphZoomAtPoint.c:
-    //   1. ProViewMatrixGet(model, nullptr, vm) + ProPntTrfEval(t_point, vm, scrpnt)
-    //   2. ProWindowCurrentMatrixGet(pz) -> scale = eff_zoom * pz[0][0]
-    //   3. zoom_matrix[3][j] = (window_outline[1][j] - window_outline[0][j]) / 2.0 - scrpnt[j] *
-    //   scale
+    // FEAT-160 (A9) / FEAT-162 (P2-2) / BUG-287 / BUG-289 (N3):
+    // Adaptive tight/bbox fit + optional zoom and target_mm pan on top of ProWindowRefit:
+    // Instead of a hardcoded 1.8x zoom multiplier (which clipped 7/8 of high-aspect-ratio
+    // models such as 85.6 m x 13.8 m hulls), project all 8 corners of the solid 3D bbox
+    // through cur_vm and solve for the exact scale that fills ~90% of Creo's virtual
+    // window [0, 1000] x [0, 843.75], then apply any explicit user zoom on top.
     // Best-effort: never fails export.
     (void)view_matrix;
     outcome.effective_zoom = zoom;
     const bool apply_zoom = std::isfinite(zoom) && zoom > 0.0 && std::fabs(zoom - 1.0) > 1e-4;
-    if ((apply_zoom || has_target) && model != nullptr) {
+    if ((apply_zoom || has_target || tight_fit) && model != nullptr) {
         ProMatrix cur_vm = {};
         ProMatrix cur_pz = {};
         Pro3dPnt outline[2] = {};
-        if (ProViewMatrixGet(model, nullptr, cur_vm) == PRO_TK_NO_ERROR &&
-            ProWindowCurrentMatrixGet(cur_pz) == PRO_TK_NO_ERROR &&
-            (has_target || ProSolidOutlineGet((ProSolid)model, outline) == PRO_TK_NO_ERROR)) {
-            Pro3dPnt t_point = {};
-            if (has_target && target_mm != nullptr) {
-                t_point[0] = target_mm[0];
-                t_point[1] = target_mm[1];
-                t_point[2] = target_mm[2];
-            } else {
-                t_point[0] = 0.5 * (outline[0][0] + outline[1][0]);
-                t_point[1] = 0.5 * (outline[0][1] + outline[1][1]);
-                t_point[2] = 0.5 * (outline[0][2] + outline[1][2]);
+        const bool have_outline = ProSolidOutlineGet((ProSolid)model, outline) == PRO_TK_NO_ERROR;
+        if (have_outline) {
+            outcome.has_viewport_model_bbox = true;
+            for (int a = 0; a < 3; ++a) {
+                outcome.viewport_model_bbox_min[a] = outline[0][a];
+                outcome.viewport_model_bbox_max[a] = outline[1][a];
             }
+        }
+        if (ProViewMatrixGet(model, nullptr, cur_vm) == PRO_TK_NO_ERROR &&
+            ProWindowCurrentMatrixGet(cur_pz) == PRO_TK_NO_ERROR && (has_target || have_outline)) {
+            const double virtual_center[3] = {500.0, 421.875, 0.0};
+            double base_scale = cur_pz[0][0];
             Pro3dPnt scrpnt = {};
-            if (ProPntTrfEval(t_point, cur_vm, scrpnt) == PRO_TK_NO_ERROR) {
+            bool have_scrpnt = false;
+
+            if (tight_fit && have_outline) {
+                double min_sx = 1e300, max_sx = -1e300;
+                double min_sy = 1e300, max_sy = -1e300;
+                bool any_corner = false;
+                for (int ix = 0; ix < 2; ++ix) {
+                    for (int iy = 0; iy < 2; ++iy) {
+                        for (int iz = 0; iz < 2; ++iz) {
+                            Pro3dPnt corner = {outline[ix][0], outline[iy][1], outline[iz][2]};
+                            Pro3dPnt sp = {};
+                            if (ProPntTrfEval(corner, cur_vm, sp) == PRO_TK_NO_ERROR &&
+                                std::isfinite(sp[0]) && std::isfinite(sp[1])) {
+                                min_sx = std::min(min_sx, sp[0]);
+                                max_sx = std::max(max_sx, sp[0]);
+                                min_sy = std::min(min_sy, sp[1]);
+                                max_sy = std::max(max_sy, sp[1]);
+                                any_corner = true;
+                            }
+                        }
+                    }
+                }
+                if (any_corner) {
+                    const double span_x = std::max(max_sx - min_sx, 1e-9);
+                    const double span_y = std::max(max_sy - min_sy, 1e-9);
+                    const double avail_x = 1000.0 * 0.90;
+                    const double avail_y = 843.75 * 0.90;
+                    const double fit_scale = std::min(avail_x / span_x, avail_y / span_y);
+                    if (std::isfinite(fit_scale) && fit_scale > 0.0 && cur_pz[0][0] > 0.0) {
+                        const double ratio =
+                            std::max(0.5, std::min(10.0, fit_scale / cur_pz[0][0]));
+                        base_scale = cur_pz[0][0] * ratio;
+                        outcome.effective_zoom = ratio * (apply_zoom ? zoom : 1.0);
+                    }
+                    if (!has_target) {
+                        scrpnt[0] = 0.5 * (min_sx + max_sx);
+                        scrpnt[1] = 0.5 * (min_sy + max_sy);
+                        scrpnt[2] = 0.0;
+                        have_scrpnt = true;
+                    }
+                }
+            }
+
+            if (!have_scrpnt) {
+                Pro3dPnt t_point = {};
+                if (has_target && target_mm != nullptr) {
+                    t_point[0] = target_mm[0];
+                    t_point[1] = target_mm[1];
+                    t_point[2] = target_mm[2];
+                } else {
+                    t_point[0] = 0.5 * (outline[0][0] + outline[1][0]);
+                    t_point[1] = 0.5 * (outline[0][1] + outline[1][1]);
+                    t_point[2] = 0.5 * (outline[0][2] + outline[1][2]);
+                }
+                have_scrpnt = (ProPntTrfEval(t_point, cur_vm, scrpnt) == PRO_TK_NO_ERROR);
+            }
+
+            if (have_scrpnt) {
                 const double eff_zoom = apply_zoom ? zoom : 1.0;
-                const double scale = eff_zoom * cur_pz[0][0];
+                const double scale = eff_zoom * base_scale;
                 if (std::isfinite(scale) && scale > 0.0) {
-                    const double virtual_center[3] = {500.0, 421.875, 0.0};
                     ProMatrix zoom_matrix = {};
                     for (int j = 0; j < 3; ++j) {
                         zoom_matrix[j][j] = scale;
@@ -500,7 +558,7 @@ static void capture_preview_steps(ProMdl model, const std::wstring &file, bool a
                                   double width_inches, double height_inches, ProRasterType type,
                                   PreviewStepOutcome &outcome, ProMatrix view_matrix,
                                   double zoom = 1.0, bool has_target = false,
-                                  const double target_mm[3] = nullptr) {
+                                  const double target_mm[3] = nullptr, bool tight_fit = false) {
     outcome.path = file;
     if (preview_has_no_geometry(model, outcome.empty_geometry_basis)) {
         outcome.skipped_no_geometry = true;
@@ -531,7 +589,7 @@ static void capture_preview_steps(ProMdl model, const std::wstring &file, bool a
     }
 
     if (!repaint_bound_window(outcome.window, outcome, zoom, model, has_target, target_mm,
-                              apply_view_matrix ? view_matrix : nullptr))
+                              apply_view_matrix ? view_matrix : nullptr, tight_fit))
         return;
 
     if (file.size() >= PRO_PATH_SIZE) {
@@ -558,10 +616,11 @@ static PreviewStepOutcome capture_preview(ProMdl model, const std::wstring &file
                                           double height_inches, ProRasterType type,
                                           ProMatrix view_matrix = preview_isometric_view,
                                           double zoom = 1.0, bool has_target = false,
-                                          const double target_mm[3] = nullptr) {
+                                          const double target_mm[3] = nullptr,
+                                          bool tight_fit = false) {
     PreviewStepOutcome outcome;
     capture_preview_steps(model, file, apply_view_matrix, width_inches, height_inches, type,
-                          outcome, view_matrix, zoom, has_target, target_mm);
+                          outcome, view_matrix, zoom, has_target, target_mm, tight_fit);
     return outcome;
 }
 
@@ -622,33 +681,44 @@ static nlohmann::json preview_outcome_json(const PreviewStepOutcome &outcome) {
              {"hidden", option.hidden},
              {"restored", option.restored}});
     }
-    return {{"status", outcome.skipped_no_geometry ? "skipped_no_geometry"
-                       : preview_written(outcome)  ? "written"
-                                                   : "failed"},
-            {"path", outcome.path.empty() ? nlohmann::json(nullptr)
-                                          : nlohmann::json(preview_utf8(outcome.path))},
-            {"empty_geometry_basis", outcome.empty_geometry_basis},
-            {"bytes", outcome.file_bytes},
-            {"file_check", file_check},
-            {"window", outcome.window},
-            {"window_matches_model", outcome.window_matches_model},
-            {"current_window_matches", outcome.current_window_matches},
-            {"view_matrix_matches", outcome.view_matrix_matches},
-            {"codes", codes},
-            {"failed_step", outcome.failed_step.empty() ? nlohmann::json(nullptr)
-                                                        : nlohmann::json(outcome.failed_step)},
-            {"failed_code", outcome.skipped_no_geometry ? nlohmann::json(nullptr)
-                                                        : nlohmann::json(outcome.failed_code)},
-            {"datum_display",
-             {{"model_type", outcome.datum_model_type},
-              {"type_query_code", outcome.datum_type_query_code},
-              {"applicable", outcome.datum_applicable},
-              {"attempted", outcome.datum_attempted},
-              {"hide_status", outcome.datum_hide_status},
-              {"restore_status", outcome.datum_restore_status},
-              {"options", datum_options},
-              // Session display options only: ProConfigoptSet changes the
-              // session value and the guard restores it; the user's config.pro
-              // is never written by a capture.
-              {"config_file_written", false}}}};
+    nlohmann::json result = {
+        {"status", outcome.skipped_no_geometry ? "skipped_no_geometry"
+                   : preview_written(outcome)  ? "written"
+                                               : "failed"},
+        {"path", outcome.path.empty() ? nlohmann::json(nullptr)
+                                      : nlohmann::json(preview_utf8(outcome.path))},
+        {"empty_geometry_basis", outcome.empty_geometry_basis},
+        {"bytes", outcome.file_bytes},
+        {"file_check", file_check},
+        {"window", outcome.window},
+        {"window_matches_model", outcome.window_matches_model},
+        {"current_window_matches", outcome.current_window_matches},
+        {"view_matrix_matches", outcome.view_matrix_matches},
+        {"codes", codes},
+        {"failed_step", outcome.failed_step.empty() ? nlohmann::json(nullptr)
+                                                    : nlohmann::json(outcome.failed_step)},
+        {"failed_code", outcome.skipped_no_geometry ? nlohmann::json(nullptr)
+                                                    : nlohmann::json(outcome.failed_code)},
+        {"datum_display",
+         {{"model_type", outcome.datum_model_type},
+          {"type_query_code", outcome.datum_type_query_code},
+          {"applicable", outcome.datum_applicable},
+          {"attempted", outcome.datum_attempted},
+          {"hide_status", outcome.datum_hide_status},
+          {"restore_status", outcome.datum_restore_status},
+          {"options", datum_options},
+          // Session display options only: ProConfigoptSet changes the
+          // session value and the guard restores it; the user's config.pro
+          // is never written by a capture.
+          {"config_file_written", false}}}};
+    if (outcome.has_viewport_model_bbox) {
+        result["viewport_model_bbox_mm"] = {
+            {"min", nlohmann::json::array({outcome.viewport_model_bbox_min[0],
+                                           outcome.viewport_model_bbox_min[1],
+                                           outcome.viewport_model_bbox_min[2]})},
+            {"max", nlohmann::json::array({outcome.viewport_model_bbox_max[0],
+                                           outcome.viewport_model_bbox_max[1],
+                                           outcome.viewport_model_bbox_max[2]})}};
+    }
+    return result;
 }

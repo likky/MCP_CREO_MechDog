@@ -10,12 +10,48 @@ import hashlib
 import json
 import os
 import subprocess
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from creo_mechdog.bridge_runtime import BridgeRuntime
 
 CALLBACK_PROBE_BUDGET_SECONDS = 9
+
+
+def _attach_last_verified_snapshot(
+    runtime: BridgeRuntime, payload: dict[str, Any]
+) -> dict[str, Any]:
+    """BUG-289 (N2): attach the last verified callback readiness snapshot on unknown results."""
+    try:
+        health = runtime.module.channel_health()
+    except Exception:
+        return payload
+    cached = health.get("callback_runtime") if isinstance(health, dict) else None
+    if not isinstance(cached, dict):
+        return payload
+    last_readiness = cached.get("readiness")
+    if last_readiness not in ("ready", "not_loaded", "version_mismatch"):
+        return payload
+    checked_at = cached.get("checked_at")
+    age_seconds: float | None = None
+    if isinstance(checked_at, str) and checked_at:
+        try:
+            ts = datetime.fromisoformat(checked_at.replace("Z", "+00:00"))
+            if ts.tzinfo is None:
+                ts = ts.replace(tzinfo=timezone.utc)
+            age_seconds = round(max(0.0, (datetime.now(timezone.utc) - ts).total_seconds()), 1)
+        except ValueError:
+            age_seconds = None
+    out = dict(payload)
+    out["last_verified_readiness"] = last_readiness
+    if checked_at:
+        out["last_verified_at"] = checked_at
+    if age_seconds is not None:
+        out["last_verified_age_seconds"] = age_seconds
+    if cached.get("reason") is not None:
+        out["last_verified_reason"] = cached.get("reason")
+    return out
 
 
 def _callback_context(
@@ -254,38 +290,54 @@ def callback_status(
                         "toolkit_code": desktop.get("toolkit_code"),
                     }
     except runtime.module.ToolkitBusy as exc:
-        return runtime.module.unknown_readiness(
-            artifacts, "channel_busy", session=exc.payload, probe_budget_seconds=budget
+        return _attach_last_verified_snapshot(
+            runtime,
+            runtime.module.unknown_readiness(
+                artifacts, "channel_busy", session=exc.payload, probe_budget_seconds=budget
+            ),
         )
     except subprocess.TimeoutExpired:
         # A read-only probe running out of time says nothing about the modeling
         # channel; it must not be recorded as a channel failure.
-        return runtime.module.unknown_readiness(
-            artifacts,
-            "probe_timeout",
-            probe_budget_seconds=budget,
-            observation={**observation, "finished_at": runtime.module.now(), "timed_out": True},
-            modeling_admission_affected=False,
+        return _attach_last_verified_snapshot(
+            runtime,
+            runtime.module.unknown_readiness(
+                artifacts,
+                "probe_timeout",
+                probe_budget_seconds=budget,
+                observation={
+                    **observation,
+                    "finished_at": runtime.module.now(),
+                    "timed_out": True,
+                },
+                modeling_admission_affected=False,
+            ),
         )
     except (OSError, RuntimeError) as exc:
-        return runtime.module.unknown_readiness(
-            artifacts,
-            "probe_failed",
-            probe_error=str(exc),
-            probe_budget_seconds=budget,
-            observation={**observation, "finished_at": runtime.module.now()},
-            modeling_admission_affected=False,
+        return _attach_last_verified_snapshot(
+            runtime,
+            runtime.module.unknown_readiness(
+                artifacts,
+                "probe_failed",
+                probe_error=str(exc),
+                probe_budget_seconds=budget,
+                observation={**observation, "finished_at": runtime.module.now()},
+                modeling_admission_affected=False,
+            ),
         )
     observation["finished_at"] = runtime.module.now()
     native = session.pop("direct_blend_callback", None)
     if not session.get("connected"):
-        return runtime.module.unknown_readiness(
-            artifacts,
-            session.get("connection_state", "connection_failed"),
-            session=session,
-            probe_budget_seconds=budget,
-            observation=observation,
-            modeling_admission_affected=False,
+        return _attach_last_verified_snapshot(
+            runtime,
+            runtime.module.unknown_readiness(
+                artifacts,
+                session.get("connection_state", "connection_failed"),
+                session=session,
+                probe_budget_seconds=budget,
+                observation=observation,
+                modeling_admission_affected=False,
+            ),
         )
     if not isinstance(native, dict) or native.get("readiness") not in (
         "ready",

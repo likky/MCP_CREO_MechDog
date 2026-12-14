@@ -1561,6 +1561,10 @@ std::vector<int> expand_edge_filter_ids(const J &filter, const J &state, double 
     const bool has_z = filter.contains("z_range_mm") && filter.at("z_range_mm").is_array();
     const bool has_adj =
         filter.contains("adjacent_surface_ids") && filter.at("adjacent_surface_ids").is_array();
+    // FEAT-167 (N8): optional adjacent surface type filter (see edge_filter_plane.h).
+    const auto wanted_adj_types = parse_wanted_adjacent_surface_types(filter);
+    const auto surface_type_by_id =
+        wanted_adj_types.empty() ? std::map<int, int>{} : build_surface_type_map(state);
 
     // BUG-263: expected_count_mode decides how expected_count compares to the matched
     // set — exact (default, refuse a mismatch), at_least (refuse only when fewer), or
@@ -1696,6 +1700,8 @@ std::vector<int> expand_edge_filter_ids(const J &filter, const J &state, double 
             if (!adj_ok)
                 continue;
         }
+        if (!edge_matches_adjacent_surface_types(edge, wanted_adj_types, surface_type_by_id))
+            continue;
         const bool is_arc = edge.contains("arc") && edge.at("arc").is_object();
         const bool has_start_end = edge.contains("start") && edge.contains("end") &&
                                    edge.at("start").is_array() && edge.at("end").is_array();
@@ -1730,24 +1736,17 @@ std::vector<int> expand_edge_filter_ids(const J &filter, const J &state, double 
             }
         }
         if (has_len_range) {
-            const double len = selector_edge_length(edge, mm_scale);
+            double len = selector_edge_length(edge, mm_scale);
+            if (len < 0.0 && edge.contains("length_mm") && edge.at("length_mm").is_number())
+                len = edge.at("length_mm").get<double>();
             const double lmin = filter["length_range_mm"][0].get<double>() - tol_mm;
             const double lmax = filter["length_range_mm"][1].get<double>() + tol_mm;
             if (len < 0.0 || len < lmin || len > lmax)
                 continue;
         }
-        if (has_x || has_y || has_z) {
-            bool box_ok = false;
-            if (has_start_end) {
-                const V p0 = scale(vec(edge["start"]), mm_scale);
-                const V p1 = scale(vec(edge["end"]), mm_scale);
-                box_ok = point_in_ranges(p0, tol_mm) && point_in_ranges(p1, tol_mm);
-            } else if (is_arc) {
-                const V c = scale(vec(edge["arc"]["origin"]), mm_scale);
-                box_ok = point_in_ranges(c, tol_mm);
-            }
-            if (!box_ok)
-                continue;
+        if ((has_x || has_y || has_z) &&
+            !edge_in_xyz_ranges(edge, has_start_end, is_arc, mm_scale, tol_mm, point_in_ranges)) {
+            continue;
         }
         const int eid = edge.value("id", -1);
         if (eid >= 0) {

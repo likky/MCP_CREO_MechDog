@@ -101,4 +101,10 @@
 - **放样大截面与同名覆盖**：FEAT-166 起 `creo_new_loft_part` 支持 `plan_file`、`replace_if_exists=true`、`wait_seconds`，且 `compact` 白名单新增 `creo_erase_session_models`（20 工具），不再需要反复换名 → FEAT-166 起 → **已并入 SKILL.md / job_results.md**
 - **同草图相切闭环（H 标记 3 矩形）被 `[tangent]` 拒绝**：合并为 12 点单一外轮廓一次通过（job `b62de56d…`）；解析平面不带 `"kind": "analytic"`；`thin` 开放折线拉伸与 `sweep` 圆杆在 0.76.0 实测可用 → 通用 → **已并入 sketch.md / planes.md**
 
+## 2026-12-14 · 简易护卫舰第三轮（10 零件 + 总装，0.77.0 → 0.78.0 修复同步）
+
+- **U 形薄环带截面不能走 `creo_new_loft_part`**：两舷 + 艏尖绕成一个闭合薄带环（20 mm 厚、19 m 长、尖点掉头）时，回执 `Rebound seed Blend solid does not reach the requested end planes (measured Z=[0,30])`，实测就是种子残留几何（surfaces=6/edges=12），把截面整体下移到 −1800/0 同样复现；**拆成单舷闭合薄带环（4 实体：外弧、艏尖封、内弧、艉端封）立即成功**，两舷各 1.1785 m³ → 0.78.0（BUG-289）起失败回执显式返回 `blend_rebuild_status="unregenerated"` + `seed_residual_geometry=true` + `suggested_fix` → 证据 job `78143e31…`/`761b174c…`（失败）对 `03337a98…`/`1f537643…`/`5b1ef9ad…`（成功） → **已并入 sweep.md**
+- **`sweep` 的 section frame 规则要记住**：`origin`=轨迹起点，`u_axis`=全局 +X 在该点截面平面上的投影（与路径切向平行时回退 +Y），`v = n × u`；艏弧起点切向为 +X，故 u=+Y、v=+Z，矩形 `min[-20,0]/max[0,1800]` 才是"向船内 20 mm、竖直 1800"的墙；连续折线可当单条 trajectory 扫出 U 形圆杆 → 通用 → 证据 job `e6f104df…`/`afa5d2cc…` → **已并入 sweep.md**
+- **加料 extrude 整体落在已有实体内部时是静默空操作**：0.77.0 回执 `material_effect="unchanged"`、`succeeded`+`committed`、`material_delta_mm3=0`，不告警 → 0.78.0（BUG-289）起自动挂载 `warnings: [{code:"zero_material_delta",...}]` 并汇总 `zero_material_delta_count`/`zero_material_delta_labels` → 0.77.0 job `276535b5…`（`dc_conn_x`）→ **已并入 SKILL.md**
+
 
