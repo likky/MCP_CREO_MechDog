@@ -13,6 +13,19 @@
 
 种子包 SHA256 为 `0df98ef1c34c31ae5bb22e9c89f1fa6cd1c6f187ec2bc8589ecbd05a3bc231be`，12 枚种子共 30 个文件，两次独立构包一致。源码包与种子包的摘要分别位于同名 sidecar。发布后执行，当前未验证。[GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.77.0)
 
+### v0.77.0 发布后核对
+
+2026-12-14（UTC `2026-12-14T10:44:35Z` / 北京时间 `2026-12-14T18:44:35+08:00`）核对 GitHub Release（Release `481479186`，发布于 `2026-12-14T10:43:51Z`，非草稿、非 Pre-release，远端附注标签 `92fd8fa6a0e8facbbcf65dc061823aac091a62f4` 解引用为目标提交 `aea267f4e26b5d0aa06c7c2df828305dd2a9041a`）：四附件与 Release 正文均已通过 `tools/check_release_assets.py --tag v0.77.0` 从远端逐个下载复核并退出码 0，输出 `v0.77.0: four assets downloaded and verified; both sidecars match; release body self-proof verified`。
+
+| 附件 | 字节数 | 下载实算及 API SHA256 |
+| --- | ---: | --- |
+| `MCP_CREO_MechDog-0.77.0-source.zip` | 7,311,383 | `dbc4ef57c6d867920f87f929750c396e9bb16c8289fa3a3b25c332c05e7020b6` |
+| `MCP_CREO_MechDog-0.77.0-source.zip.sha256` | 101 | `4db0a8c9f98d32668296296bcba7e32eeff1c54b56107803d7a46c3a09680177` |
+| `MCP_CREO_MechDog-0.77.0-seed-library.zip` | 672,494 | `0df98ef1c34c31ae5bb22e9c89f1fa6cd1c6f187ec2bc8589ecbd05a3bc231be` |
+| `MCP_CREO_MechDog-0.77.0-seed-library.zip.sha256` | 107 | `50cd70932d1cb2fb23a947c71578c51fae3718848c7f1f673fcdbfabf8071721` |
+
+发布提交 `aea267f4` 的源码内容上运行 `tools/test_unit.py`（run_id `0ed9b0926cec4829a59c4111b4727b94`，测试时 HEAD 为 `9c7aa5a8`、工作树含待提交发布文档，受测源码指纹 `c33c3184ad5759b050aefc552e5523828ce1220122d10dbbe26781e9b880922a` 与发布提交一致）共登记 5479 项，其中 14 项跳过，失败与错误均为 0。
+
 ## v0.76.0（2026-12-14，打包时点）
 
 交付 2 张工作卡（公开工具 130 / 默认 compact 19，内置种子 12 枚）：`ChamferOp`/原生 `chamfer` 对齐 `reference_mode`（`single_feature`/`sequential`，兼容 `batch` 别名）、圆角/倒角同圆连续重复弧自动去重 `deduplicated_same_circle_refs`、`radius_too_large`/`dry_run` 保守上限 `max_feasible_size_mm`、`creo_capabilities(category="solid")` 暴露 `loft`/`sweep`，以及轴阵列圆角/倒角种子 `AXIS_PATTERN_UNSUPPORTED_LEADER` 指引、`boolean_bodies(union)` 并合建议、源码漂移重启提示、草图 `duplicate_vertex`/`duplicate_edge` 区分、回转轴共线拆分段 `REVOLVE_AXIS_COLLINEAR_SPLIT` 前置拦截与 `creo-modeling` Skill 同步。[版本说明](../release-notes/RELEASE_NOTES_0.76.0.md) · [发布记录](../validation/RELEASE-0.76.0.md)
