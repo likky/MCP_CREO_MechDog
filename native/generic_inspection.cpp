@@ -495,6 +495,37 @@ static ProError inspect_edge(ProEdge edge, ProError status, ProAppData) {
             }
         }
     }
+    // FEAT-163 (B-8): unified endpoints_mm [[x0,y0,z0],[x1,y1,z1]] across straight,
+    // circular-arc and spline/intersection edges (existing start/end/curve_start/arc
+    // fields remain unchanged for backward compatibility).
+    if (inspect_mm_scale_known) {
+        auto scale_pt = [&](const J &pt) -> J {
+            return J::array({pt[0].get<double>() * inspect_mm_scale,
+                             pt[1].get<double>() * inspect_mm_scale,
+                             pt[2].get<double>() * inspect_mm_scale});
+        };
+        if (item.contains("start") && item.contains("end")) {
+            item["endpoints_mm"] = J::array({scale_pt(item["start"]), scale_pt(item["end"])});
+        } else if (item.contains("curve_start") && item.contains("curve_end")) {
+            item["endpoints_mm"] =
+                J::array({scale_pt(item["curve_start"]), scale_pt(item["curve_end"])});
+        } else {
+            ProVector ep0 = {}, ep1 = {};
+            if (ProEdgeXyzdataEval(edge, 0.0, ep0, nullptr, nullptr, nullptr) == PRO_TK_NO_ERROR &&
+                ProEdgeXyzdataEval(edge, 1.0, ep1, nullptr, nullptr, nullptr) == PRO_TK_NO_ERROR &&
+                std::all_of(std::begin(ep0), std::end(ep0),
+                            [](double v) { return std::isfinite(v); }) &&
+                std::all_of(std::begin(ep1), std::end(ep1),
+                            [](double v) { return std::isfinite(v); })) {
+                item["endpoints_mm"] = J::array({
+                    J::array({ep0[0] * inspect_mm_scale, ep0[1] * inspect_mm_scale,
+                              ep0[2] * inspect_mm_scale}),
+                    J::array({ep1[0] * inspect_mm_scale, ep1[1] * inspect_mm_scale,
+                              ep1[2] * inspect_mm_scale}),
+                });
+            }
+        }
+    }
     ProEdge ea = nullptr, eb = nullptr;
     ProSurface sa = nullptr, sb = nullptr;
     if (ProEdgeNeighborsGet(edge, &ea, &eb, &sa, &sb) == PRO_TK_NO_ERROR) {

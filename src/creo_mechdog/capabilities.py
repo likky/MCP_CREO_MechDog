@@ -341,7 +341,10 @@ def require_kernel_completion(operations: list[dict], identity: object) -> None:
             f"{release_name} (release_numeric={host_rel}): this Creo release refuses "
             "ProFeatureElemtreeExtract (-18) and leaves the blend incomplete with zero geometry "
             "(SURFACE_LOFT_ACCEPT_INCOMPLETE) even with accept_unverified_completion=true. "
-            f"No native job was queued. {next_step}"
+            f"No native job was queued. {next_step} Callback-free solid alternatives on Creo 10: "
+            "creo_new_loft_part (seed-based new part + assembly), extrude with draft_angle, or "
+            "revolve(new_body=true) + extrude(new_body=true) + boolean_bodies(method='intersect') "
+            "using {kind:'body', label:'...'}."
         )
     # On other hosts an explicit geometry-only request may bypass an earlier extract refusal.
     if all(op.get("accept_unverified_completion") for op in tree_operations):

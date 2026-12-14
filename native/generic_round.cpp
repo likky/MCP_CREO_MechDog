@@ -699,8 +699,29 @@ J generic_round(const J &op, bool chamfer) {
                 continue;
             }
             J item = refs;
-            if (item.contains("edge"))
-                item["edge"] = resolve_to_concrete(item.at("edge"), "edge");
+            if (item.contains("edge")) {
+                const J &edge_spec = item.at("edge");
+                const bool expand_all_arcs = edge_spec.is_object() &&
+                                             edge_spec.value("kind", "") == "geometry_selector" &&
+                                             edge_spec.value("circle_policy", "") == "all_arcs";
+                J concrete_edge = resolve_to_concrete(edge_spec, "edge");
+                if (expand_all_arcs && has_staged_operation_result &&
+                    staged_operation_result.is_object() &&
+                    staged_operation_result.contains("geometry_selector_resolution") &&
+                    staged_operation_result.at("geometry_selector_resolution").is_object()) {
+                    const J &diag = staged_operation_result.at("geometry_selector_resolution");
+                    if (diag.contains("matched_ids") && diag.at("matched_ids").is_array() &&
+                        diag.at("matched_ids").size() > 1) {
+                        for (const auto &mid : diag.at("matched_ids")) {
+                            if (mid.is_number_integer())
+                                resolved_refs.push_back(
+                                    J{{"edge", J{{"kind", "edge"}, {"id", mid.get<int>()}}}});
+                        }
+                        continue;
+                    }
+                }
+                item["edge"] = std::move(concrete_edge);
+            }
             if (item.contains("edges") && item.at("edges").is_array()) {
                 J resolved_edges = J::array();
                 for (const auto &er : item.at("edges"))

@@ -140,16 +140,28 @@ inline std::string build_section_create_failure(const J &op, bool revolve, ProEr
         } else if (section.contains("max_cluster_spread_mm") &&
                    section["max_cluster_spread_mm"].is_number() &&
                    section["max_cluster_spread_mm"].get<double>() > 0.0) {
+            const double spread_val = section["max_cluster_spread_mm"].get<double>();
             char spread_text[64];
-            snprintf(spread_text, sizeof(spread_text), "%.9g",
-                     section["max_cluster_spread_mm"].get<double>());
-            m += std::string(" The section has no open ends, but its endpoint clusters spread up "
-                             "to ") +
-                 spread_text +
-                 " mm at the diagnostic clustering tolerance: endpoints joined only by that "
-                 "tolerance are not necessarily welded by the kernel, so a closed-looking count "
-                 "can still be rejected. Snap the near-tolerance endpoints (see the sketch "
-                 "profile's weldability block) and retry.";
+            snprintf(spread_text, sizeof(spread_text), "%.9g", spread_val);
+            if (spread_val >= 1e-5) {
+                m += std::string(" The section has no open ends, but its endpoint clusters spread "
+                                 "up to ") +
+                     spread_text +
+                     " mm at the diagnostic clustering tolerance: endpoints joined only by that "
+                     "tolerance are not necessarily welded by the kernel, so a closed-looking "
+                     "count can still be rejected. Snap the near-tolerance endpoints (see the "
+                     "sketch profile's weldability block) and retry.";
+            } else {
+                // BUG-285 (A1): sub-1e-5 mm spread (e.g. 6e-7 mm) is floating-point dust, not an
+                // unwelded gap; blaming snap_endpoints misleads callers away from three_points.
+                m += std::string(" The section has no open ends (endpoint cluster spread is "
+                                 "negligible: ") +
+                     spread_text +
+                     " mm < 1e-5 mm), so this is NOT an unwelded-endpoint gap. Creo's kernel "
+                     "likely rejected the section due to arc parameterization (e.g. center/radius "
+                     "+ fit_endpoints), near-tangency, or coplanar degeneracy. Prefer rewriting "
+                     "arcs as three_points=[start, on_arc, end] and retry.";
+            }
         } else
             m += " These counts do not identify the cause; the cause is not determined.";
     } else

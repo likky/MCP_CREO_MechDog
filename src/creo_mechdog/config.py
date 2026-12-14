@@ -16,18 +16,21 @@ TOOL_PROFILE_ENV_VAR = "CREO_MCP_TOOL_PROFILE"
 #: All 125+ atomic operations remain available inside ``creo_execute_plan`` /
 #: ``creo_execute_ir`` and queryable via ``creo_capabilities(category=...)``.
 COMPACT_TOOL_WHITELIST: tuple[str, ...] = (
-    # Session, status & job polling
+    # Session, status, callback & job polling
     "creo_startup_status",
     "creo_session_status",
+    "creo_callback_status",
     "creo_server_info",
     "creo_get_job",
     # Batch modeling primary entry points
     "creo_execute_plan",
     "creo_execute_ir",
-    # Model creation & direct parameter edits
+    # Model creation, callback-free seed loft & direct parameter edits
     "creo_new_part",
     "creo_new_sheetmetal",
     "creo_new_assembly",
+    "creo_new_loft_part",
+    "creo_list_seeds",
     "creo_set_dimensions",
     "creo_set_sketch_dimensions",
     # Inspection, mass properties, export, recipes & capability discovery

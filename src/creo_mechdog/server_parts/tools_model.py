@@ -99,6 +99,13 @@ async def creo_execute_plan(
     """Execute an ordered general feature plan. Omit model_id to create a new model of
     model_type ("part" by default).
 
+    wait_seconds controls bounded inline waiting on submit (default 12 s, capped at 25 s; pass
+    wait_seconds=0 to return the queued job_id immediately). For longer jobs that return
+    status='running', poll with creo_get_job(job_id, detail='poll', wait_seconds=60).
+
+    assertions.volume_tolerance (alias volume_tolerance_mm3) is an ABSOLUTE tolerance in mm^3
+    (default 0.01 mm^3, not a relative fraction).
+
     timeout_seconds optionally raises this job's executor budget above the
     server default (generic_timeout_seconds, normally 600) for large models;
     accepted range 60-7200, omitted = server default and unchanged behaviour. The

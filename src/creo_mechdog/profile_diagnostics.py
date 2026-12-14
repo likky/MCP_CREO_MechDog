@@ -516,6 +516,49 @@ def _in_arc(curve: Curve, point: Point) -> bool:
     return offset >= _TWO_PI + curve.sweep - 1e-9 or offset <= 1e-9
 
 
+def _arc_angular_intervals(curve: Curve) -> list[tuple[float, float]]:
+    """Return normalized [lo, hi] angular intervals in [0, 2*pi] covered by an arc."""
+    start = curve.start_angle % _TWO_PI
+    if curve.sweep >= 0:
+        end = start + curve.sweep
+        if end <= _TWO_PI + 1e-12:
+            return [(start, min(end, _TWO_PI))]
+        return [(start, _TWO_PI), (0.0, end - _TWO_PI)]
+    # Clockwise arc: sweeps downward from start to start + sweep
+    lo = start + curve.sweep
+    if lo >= -1e-12:
+        return [(max(lo, 0.0), start)]
+    return [(0.0, start), (lo + _TWO_PI, _TWO_PI)]
+
+
+def _cocircular_arc_overlap(first: Curve, second: Curve) -> list[tuple[str, Point]]:
+    """BUG-285 (B-4): check angular interval overlap for two cocircular arcs.
+
+    Never pass the circle center into _in_arc(), which evaluates atan2(0, 0)=0
+    and falsely flags disjoint concentric arcs (e.g. 0-60 deg and 90-150 deg)
+    as intersecting at the center.
+    """
+    eps = 1e-9
+    for a0, a1 in _arc_angular_intervals(first):
+        for b0, b1 in _arc_angular_intervals(second):
+            lo = max(a0, b0)
+            hi = min(a1, b1)
+            if hi - lo > eps:
+                mid = 0.5 * (lo + hi)
+                pt = (
+                    first.center[0] + first.radius * math.cos(mid),
+                    first.center[1] + first.radius * math.sin(mid),
+                )
+                return [("overlap", pt)]
+            if abs(hi - lo) <= eps:
+                pt = (
+                    first.center[0] + first.radius * math.cos(lo),
+                    first.center[1] + first.radius * math.sin(lo),
+                )
+                return [("touch", pt)]
+    return []
+
+
 def _intersections(first: Curve, second: Curve) -> list[tuple[str, Point]]:
     if first.kind == "circle" and second.kind == "circle":
         return _circle_circle(first.center, first.radius, second.center, second.radius)
@@ -532,6 +575,24 @@ def _intersections(first: Curve, second: Curve) -> list[tuple[str, Point]]:
         return _intersections(second, first)
     if first.kind in ("circle", "arc") and second.kind in ("circle", "arc"):
         points = _circle_circle(first.center, first.radius, second.center, second.radius)
+        if len(points) == 1 and points[0][0] == "overlap":
+            if first.kind == "arc" and second.kind == "arc":
+                return _cocircular_arc_overlap(first, second)
+            if first.kind == "arc":
+                mid_angle = first.start_angle + 0.5 * first.sweep
+                pt = (
+                    first.center[0] + first.radius * math.cos(mid_angle),
+                    first.center[1] + first.radius * math.sin(mid_angle),
+                )
+                return [("overlap", pt)]
+            if second.kind == "arc":
+                mid_angle = second.start_angle + 0.5 * second.sweep
+                pt = (
+                    second.center[0] + second.radius * math.cos(mid_angle),
+                    second.center[1] + second.radius * math.sin(mid_angle),
+                )
+                return [("overlap", pt)]
+            return points
         if first.kind == "arc":
             points = [item for item in points if _in_arc(first, item[1])]
         if second.kind == "arc":

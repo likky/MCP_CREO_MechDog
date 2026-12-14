@@ -854,7 +854,7 @@ static GeometrySelectorOutcome match_geometry_edge_selector(const J &selector, c
     // neighbouring feature. No policy still means "refuse".
     if (full_circle_opt_in && (matches.size() == 1 || same_circle) && !circle_is_full) {
         const std::string circle_policy = selector.value("circle_policy", std::string("strict"));
-        if (circle_policy == "largest_arc") {
+        if (circle_policy == "largest_arc" || circle_policy == "all_arcs") {
             int best_id = -1;
             double best_sweep = -1.0;
             double best_length = 0.0;
@@ -880,7 +880,8 @@ static GeometrySelectorOutcome match_geometry_edge_selector(const J &selector, c
                                       {"candidate_count", candidates},
                                       {"matched_geometry_id", best_id},
                                       {"matched_ids", J(matches)},
-                                      {"circle_policy", "largest_arc"},
+                                      {"circle_policy", circle_policy},
+                                      {"same_circle", true},
                                       {"selected_sweep_deg", best_sweep},
                                       {"selected_length_mm", best_length},
                                       {"total_sweep_deg", total_sweep_deg},

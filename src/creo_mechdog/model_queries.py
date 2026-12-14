@@ -1721,10 +1721,12 @@ def inspect_page(
             (name, record) for name in names for record in (section_records(model, name) or [])
         ]
         if label is not None:
+            label_lower = label.lower()
             records = [
                 (name, record)
                 for name, record in records
-                if record.get("label") == label or record.get("name") == label
+                if (isinstance(record.get("label"), str) and record["label"].lower() == label_lower)
+                or (isinstance(record.get("name"), str) and record["name"].lower() == label_lower)
             ]
             response["label_filter"] = {"label": label, "matched_total": len(records)}
         if include_extent and section == "features":

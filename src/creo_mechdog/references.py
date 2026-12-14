@@ -902,10 +902,12 @@ def reference_capabilities() -> dict[str, Any]:
                         "circle_policy": "largest_arc",
                     },
                     "semantics": (
-                        "geometry_selector always resolves to ONE deterministic edge (with "
-                        "full_circle=true, it picks one arc of a full/interrupted circle rather "
-                        "than expanding to multiple edges). For batch selection of all arcs on a "
-                        "circle or face, use kind='edge_filter' with curve_type='arc'/radii_mm."
+                        "geometry_selector with full_circle=true supports circle_policy='strict' "
+                        "(default: reject interrupted circles), 'largest_arc' (pick the longest "
+                        "remaining arc), or 'all_arcs' (in round/chamfer, expand to ALL arc "
+                        "segments on that circle). Point/endpoint selectors also accept "
+                        "ambiguity='nearest' and on_face={kind:'surface', id:...} for vertex "
+                        "disambiguation. For broader batch selection, use kind='edge_filter'."
                     ),
                     "receipt": "selected_sweep_deg, total_sweep_deg, total_length_mm, partial_circle='interrupted'",
                 },

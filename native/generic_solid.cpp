@@ -1801,6 +1801,40 @@ J extrude_or_revolve(const J &op, bool revolve) {
             throw std::runtime_error(cut_no_material_failure(revolve, context));
         }
         details["material_removed_mm3"] = removed;
+        // FEAT-163 (B1): publish the swept cut interval along the sketch normal on
+        // successful blind/symmetric extrude cuts so layered parts with identical dV
+        // on both sides can be verified directly from the receipt.
+        if (!revolve && op["sketch"].is_string()) {
+            const J *sk_entry = alias_entry(op["sketch"].get<std::string>());
+            const J &edepth = details["extrude_depth"];
+            if (sk_entry && sk_entry->is_object() && sk_entry->contains("origin") &&
+                sk_entry->contains("normal") && edepth.is_object() &&
+                edepth.value("effective_depth_mm", J(nullptr)).is_number()) {
+                const double eff_d = edepth["effective_depth_mm"].get<double>();
+                const std::string eff_t = edepth.value("effective_depth_type", std::string(""));
+                if (eff_d > 0.0 && eff_t != "through_all") {
+                    const bool is_sym = (eff_t == "symmetric");
+                    const double s_off = is_sym ? -eff_d / 2.0 : 0.0;
+                    const double e_off = is_sym ? eff_d / 2.0 : eff_d;
+                    const V sk_o = vec((*sk_entry)["origin"]);
+                    const V sk_n = vec((*sk_entry)["normal"]);
+                    const V ax = scale(sk_n, (double)sign);
+                    details["cut_interval_mm"] = {
+                        {"available", true},
+                        {"direction", applied_direction},
+                        {"direction_sign", sign},
+                        {"normal", (*sk_entry)["normal"]},
+                        {"axis", ax},
+                        {"start_offset_mm", s_off},
+                        {"end_offset_mm", e_off},
+                        {"start_point_mm", add(sk_o, scale(ax, s_off))},
+                        {"end_point_mm", add(sk_o, scale(ax, e_off))},
+                        {"effective_depth_mm", eff_d},
+                        {"effective_depth_type", eff_t},
+                    };
+                }
+            }
+        }
         if (!revolve && !is_thin) {
             const std::string req_cut_side = op.value("cut_side", std::string("inside"));
             details["cut_side"] = req_cut_side;

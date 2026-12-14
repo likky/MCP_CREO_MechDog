@@ -163,7 +163,8 @@ DESCRIPTION = (
     "(resolving a shared seam endpoint between two arcs of the same circle to the smallest id), "
     "or center_mm+radius_mm (+axis, +point_mm on the arc span, or full_circle:true to pick one "
     "deterministic arc of a split full circle for round/chamfer propagation; when the circle is "
-    "trimmed/interrupted, add circle_policy:'largest_arc' to take the longest remaining arc and "
+    "trimmed/interrupted, add circle_policy:'largest_arc' (longest remaining arc) or "
+    "circle_policy:'all_arcs' (all arc segments on that circle) and "
     "receive selected_sweep_deg plus total_sweep_deg instead of a refusal) for a circular edge; "
     "surfaces take points_mm on the "
     "surface and/or center_mm/radius_mm/axis with axis_tolerance_deg for the direction. "
@@ -817,9 +818,10 @@ def validate_geometry_selector(value: Any, path: str = "selector") -> dict[str, 
                         f"{path}.circle_policy requires full_circle=true on a circular edge selector"
                     )
                 policy = value["circle_policy"]
-                if policy not in ("strict", "largest_arc"):
+                if policy not in ("strict", "largest_arc", "all_arcs"):
                     raise ValueError(
-                        f"{path}.circle_policy must be 'strict' or 'largest_arc'; got {policy!r}"
+                        f"{path}.circle_policy must be 'strict', 'largest_arc', or 'all_arcs'; "
+                        f"got {policy!r}"
                     )
                 normalized["circle_policy"] = policy
             return normalized

@@ -340,10 +340,11 @@ OPERATION_KEYS = (
     # FEAT-155: per-feature measured extent and created body label.
     "feature_extent_mm",
     "body_label",
-    # FEAT-162: extrude into_material receipt for add/cut and disconnected-add warning.
+    # FEAT-162 / FEAT-163: extrude into_material receipt, disconnected-add warning, and cut_interval_mm.
     "extrude_direction",
     "direction_may_be_flipped",
     "material_side_warning",
+    "cut_interval_mm",
 )
 
 #: Selectable per-operation blocks; identity, status, message and failure

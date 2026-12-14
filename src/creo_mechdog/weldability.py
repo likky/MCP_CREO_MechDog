@@ -136,18 +136,21 @@ def weldability_from_report(
         return entry
     if gap <= tolerance:
         entry["weldable"] = True
+        entry["kernel_snap_risk"] = False
         entry["note"] = (
             f"max endpoint gap {gap:.6g} mm is within the {tolerance:g} mm weld tolerance "
             "(endpoint welding only; the feature can still fail for other reasons)"
         )
         return entry
     entry["weldable"] = False
+    entry["kernel_snap_risk"] = True
     count = "unknown" if total is None else str(total)
     entry["note"] = (
         f"max endpoint gap {gap:.6g} mm exceeds the measured safe bound of {tolerance:g} mm; "
-        f"{count} endpoint pair(s) are joined only by the closure tolerance. This is a risk "
-        "flag, not a prediction: Creo 12.4 extruded an 8.215e-7 mm gap successfully on "
-        "2026-11-02, so the kernel may still weld it. Snap the endpoints if you need the "
-        "stronger guarantee"
+        f"{count} endpoint pair(s) are joined only by the closure tolerance (1e-4 mm precheck "
+        "is looser than Creo's native kernel weld tolerance, so gaps in 1e-5..1e-4 mm can be "
+        "rejected at feature creation). This is a risk flag, not a prediction: the kernel may "
+        "still weld it, or snap endpoints (endpoint_policy='weld' / snap_endpoints=true) or "
+        "rewrite arcs as three_points if you need a stronger guarantee"
     )
     return entry

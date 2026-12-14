@@ -11,7 +11,7 @@
 - 规格书 7 处弧的顺/逆标反 → 一律用三点劣弧 → 0.69.0 → **已并入 sketch.md**
 - 写了 5 个一次性解析脚本读 `native_result.json` → 先用 `sections` 过滤 → 0.69.0 → **已并入 job_results.md**
 - 浅坑两侧各切一刀，多一次提交 → 同 plan 用 `mirror_plane` 展开 → 依据工具说明，P02 未实测 → 0.69.0 → **已并入 cut.md**（首次实测后补证据）
-- **规格书估算值混进验收值**：裁宽后体积 798.6 实为 781.861（规格书自洽表不闭合），通槽 76.3 实为 58.606（规格书按平均料厚 1.52 估算，实际板厚 1.0）→ 锚点表分“实测 / 估算”两栏，估算值只作量级参考 → 0.69.0，P02 job `46f91aa9…` → 通用 → 草稿
+- **规格书估算值混进验收值**：裁宽后体积 798.6 实为 781.861（规格书自洽表不闭合），通槽 76.3 实为 58.606（规格书按平均料厚 1.52 估算，实际板厚 1.0）→ 锚点表分“实测 / 估算”两栏，估算值只作量级参考 → 0.69.0，P02 job `46f91aa9…` → 通用 → **已并入 cut.md**
 - **装配位姿矩阵**：规格书给 6 位小数，直接提交会被 1e-7 正交检查拒绝 → 客户端 Gram-Schmidt 正交化后 `as_given`，或用 `rotation_input:"orthonormalize"`；矩阵**行** = 局部 X/Y/Z 轴在父坐标中的像，平移单位 mm → 0.69.0，P06 job `47332bbd…` → 0.69.0 起 → 草稿
 - **逻辑棱边计数对不上**（规格书 50 vs 模型 188）：口径问题，验收退回体积/面积/质心三项 → 0.69.0 → 通用 → 草稿
 
@@ -21,3 +21,57 @@
 - **样条面积差 2.9 mm² 且 58 段折线过约束** → 精度敏感样条直接 Sagitta 自适应折线，单草图控 ≤ 25–30 实体 → 0.69.0，P04 → 0.69.0 起 → **已并入 sketch.md**
 - **满板厚圆角孪生边同批与 `full_round` 失败** → `dry_run` 报 `2×R` 就直接按相邻面拆两次调用，不硬交整组、不盲试 `full_round` → 0.69.0，P02 → 0.69.0 起 → **已并入 round.md**
 - **装配 `creo_regenerate` 未重载新零件世代** → 0.69.0–0.70.0 更新零件 `.prt` 后装配用新装重建，不要指望普通 `creo_regenerate` 刷新缓存（BUG-280 起提供 `reload_components=true`） → 0.69.0，P06 job `df6cc920…` → 0.69.0–0.70.0 → 草稿
+
+## 2026-12-13 · 指甲刀 v2.8 第三轮（0.70.0，5 零件 + 总装全通）
+
+- **0.70.0 的 compact profile 只有 14/130 个工具，没有 `creo_get_job`** → 算子级诊断（`degenerate_full_round`、`edge_diagnostics`、`cut_volume_check`）一律读不到；`response_detail="full"` 也被静默降级成 compact → 只能用 `volume_before/after` + `per_edge` 反推 → 0.70.0，P02 job `29e8bc59…`、`7a89f666…` → **0.72.0 已恢复**（compact 16/130 含 `creo_get_job`，`detail="full"` 正常；本条目仅作历史对照）
+- **薄板 R=半板厚圆角：按相邻面 9+9 两组 `single_feature` 在 0.70.0 仍一次成功** → −6.4084 / −6.0344，`created_surface_count` 27/29，合计 −12.4428（TXT 解析 −12.30）→ 0.70.0，job `29e8bc59…` → **已并入 round.md**
+- **草图"周边边"要先剔除相切链再分组**：20 条周边边里有 2 条是 S1 轮廓折弯处的相切边（`adjacent_surfaces` 分处两个 G1 相切面），对它们做圆角是**加料**而非去料 → 按 `adjacent_surfaces` + 二面角筛，得 9+9 → 0.70.0 → **已并入 round.md**
+- **`counts.surfaces` 在圆角落盘后不刷新**（edges 50→56、包围盒已变、`round_chamfer_inventory` 已认 2 个特征，surfaces 仍 20；同回执 `step_verifications[0].surface_count=29`）→ 面数验收一律以 `step_verifications` 或 `creo_inspect_model(section="surfaces")` 为准，不信 `counts.surfaces` → 0.70.0 → **已并入 job_results.md**（已登记 A4）
+- **`step_verifications` 永远少最后一条算子**（2 算子→1 条、5 算子→4 条、8 算子→7 条）→ 最后一步的生效证据用终态 `inspection` 补 → 0.70.0 → **已并入 job_results.md**（已登记 A5）
+- **装配验收拆成"位姿层"与"零件层"两步**：用实测零件质心 × 回读 `transform` 重组装配质心，残差 0.00001 mm 即证明位姿零误差；再用 TXT 零件数值 + 同一位姿重组，与 TXT 独立实测差 0.0003 mm 即反证位姿表与读法正确 → 剩余偏差才能干净地归到零件几何 → 0.70.0，P06 job `132493bef…` → 通用 → 留存本文件（装配主题按 SKILL.md 归口 lessons）
+- **`assemble_component` 必须让第一个组件带真实 placement**：`packaged` 的首件在 Creo 里不成立 → 把 `fixed` 的那件排到 ops[0]（本例下夹），其余用 `packaged` 冻结在给定位姿 → 0.70.0 → 留存本文件（0.72.0 的 P06 五件全 `fixed`，位姿回读逐位一致，可作首选写法）
+- **插值样条的面积误差只体现在型值点之间**：`geometry_deviation` 报 0、`closed_contour_count=1` 全绿，但 Creo 求解面积 88.955 vs 输入 91.878（差 2.92 mm²），成品 −2.82% → 只要零件里有 ≥2 段样条，必须**额外**用 `solved_section_area_mm2` 与解析值对比，不能只看 `geometry_deviation` → 0.70.0，P04 → 通用 → **已并入 sketch.md**（已登记 A7）
+
+## 2026-12-13 · 指甲刀 v2.8 第四轮（0.72.0，5 零件 + 总装全通，P02 一次落地）
+
+- **`edge_filter` 三件套是"整圈棱边"唯一可行的写法**：`{"edge":{"kind":"edge_filter","on_face":{"kind":"surface","id":N},"exclude_tangent_edges":true,"expected_count":9,"expected_count_mode":"exact"}}` → dry_run 精确匹配 9 条（8 条轮廓边 + 1 条端面边），`tangent_edge_ids:[]`，正式提交 9/9 全 succeeded，−6.0344 / −6.4084 → 0.72.0，P02 job `844f8a5f…`/`e0904200…`/`bda3a541…` → **已并入 round.md**
+- **`on_face` 只吃 `{kind:'surface',id:N}`**（拓扑序号，不是几何锚点）：圆角落盘后 29 个面全部重编号，第二个面必须重新 inspect 抓 id。`{kind:'plane',normal,offset}` 能否用于 `on_face` 文档未写、未验证 → 0.72.0 → **已并入 round.md**（并登记为能力缺口 P1-2）
+- **0.72.0 的 `dry_run` 不再回 `degenerate_full_round`**：同一件、同 R0.5、板厚 1.0，`precheck` 只给 `half_thickness_warning:false` + `estimated_material_delta_mm3`，与"2R=板厚"的事实相反 → 退化判断只能客户端自己算 `2R ≥ 局部宽度`，不能指望预演 → 0.72.0，job `844f8a5f…` → **已并入 round.md**
+- **`circular_edge` 被 schema 拒收** → 一律用 `{kind:'geometry_selector',target:'edge',center_mm,radius_mm,tolerance_mm,full_circle:true}`；整圆不写 `full_circle` 会报 "matched 2 arcs of one circle" 且收紧 `tolerance_mm` 无效；`full_circle:true` 实为"挑一段确定的弧"，不是"选中整圆" → 0.72.0 → **已并入 round.md**
+- **`endpoint_policy:"weld"` 强制要求 `max_endpoint_move_mm`**，否则整条 plan 被拒 → 尺寸链正确输入的模型直接删掉 `endpoint_policy` 走默认 `report`，靠三点弧共用端点天然闭合（实测 max gap 1e-14，P02 五张草图零未闭合）→ 0.72.0 → **已并入 sketch.md**
+- **镜像侧的弧行起终点顺序会与遍历方向相反（改正早前误判）**：真正的错位不在 P02.S1（S1 十条逐段首尾相接、四条弧端点均在圆上，是对的一次；早前"S1 标注错位一格"的诊断有误，10.62 的面积来自我校验脚本按行序硬拼造成的自交，不是规格书缺陷），而在 **P02.S2 第 9/10 行**与 **P02.S3 第 6 行**——写成"从右往左"，与前后段首尾对不上（S3 断口 6.23 mm，正好是 T6/T7 的 u 间距）→ 修法：按 `row[i].p_end == row[i+1].p_start` 校链，或按最近邻重连；**★ 弧自检的等距判据抓不到**（对称弧正反写都等距）→ 0.72.0，P02 → **已并入 sketch.md**
+- **规格书对账表的过程锚点不可信，用棱柱求交精确式复核**：`V = ∫ w(z)·t(z) dz`（两个正交棱柱的交），纯 TXT 段表积分得 781.852、Creo 同刻 781.881（差 0.004%），而规格书写 798.6（其 −1657.4 应为 −1674.1）→ 过程锚点只当量级参考，成品锚点才作判据 → 0.72.0，P02 → 通用 → **已并入 sketch.md**
+- **弯折区不能用"轮廓面积 × 平均料厚"估切除量**：钩部通槽跨 z=−48.2…−58.9，−55 之后板已卷成 J 钩，规格书估 76.3、实际 58.61（−23%）→ 有弯折的区间一律以实测 `material_delta_mm3` 为准 → 0.72.0，job `595c8ad3…` → **已并入 cut.md**
+- **`extrude.mirror_plane` 首次实测**：P02 浅坑 + `"mirror_plane":"XZ"` → 自动展开成"镜像草图（原点 (0,−0.5,0)、法向 (0,−1,0)、v 轴取反）+ 第二刀"，双面各切 0.1 实测 −38.85×2；几何完全正确，但特征树多一个切除、少一个镜向特征 → 0.72.0，job `031615b0…` → **已并入 cut.md**
+- **解析平面的局部轴约定：`{origin,normal,u_axis}` 时 v = n × u**。所以"上视 (u,v)→(u,0,−v)"在 normal=(0,1,0)、u=(1,0,0) 下 v 正好 = (0,0,−1)，**用恒等映射（kind="xy"）直接提交段表即可**，不需要那层 mirror 变换；反过来若 plane= 主平面 "XZ"（v=+Z），就必须先做 `v'=−v` → 0.72.0，P02 浅坑/通槽/斜口 → **已并入 planes.md**
+- **装配 5 件全 `fixed` + 绝对位姿足够，且精度可到 10 µm**：客户端 Gram-Schmidt（修正量 ≤8.95e-7）后包络 18.7124×55.3126×74.9026 对规格书 18.708×55.311×74.912，三轴差 +0.004/+0.002/−0.009 mm；装配体积 = 五件体积之和 11 位有效数字闭合 → 0.72.0，job `caf5064d…` → 装配矩阵经验按 SKILL.md 归口本文件，暂不单列 references
+- **P02 圆角排在切口之前（按规格书动作顺序）的代价**：动作 7 的棱边斜口原本在锐边上切 2.08 mm³，落到已 R0.5 圈圆的棱边上只切 1.61 mm³（只削圆角）。若按"先切口再圆角"能保住 2.08 但会让切口边缘也进圆角候选。两种顺序都可行，**必须在报告里声明选了哪种、差多少** → 0.72.0，job `93449b12…` → **已并入 cut.md**
+
+
+## 2026-12-13 · 指甲刀 v2.8 第五轮（0.73.0，5 零件 + 总装全通，全流程只走 MCP）
+
+- **0.73.0 的 compact 把 `dry_run` 的 `precheck` 整块换成空对象 `{}`，不是缺数据**：同一 job 用 `creo_get_job(detail="full", section="operations_result")` 读回来是全的（`non_tangent_edge_count`、`non_tangent_total_length_mm`、`half_thickness_warning`、`min_adjacent_wall_width_mm=1.0`、`estimated_material_delta_mm3`、`suggested_expected_material_delta_mm3`、`thin_wall_edge_ids`、`edge_filter_matches[].matched_count`、逐边 `edge_diagnostics`）→ 预演后**必须再发一次 full 取数**，别把空对象当成"预检无诊断" → 0.73.0，job `0c320917…` → **已并入 round.md**（并登记问题 P1-1）
+- **一个 round op 的逐边诊断就顶满 32 KiB**：2 个 op 的 dry_run job，full 视图 `returned_count=1 / total=2 / complete=false` + `next_cursor`，两个 op 要翻两页 → 预演只选**一组边**做，不要一次预演多组 → 0.73.0 → **已并入 round.md**
+- **`degenerate_full_round` 在 0.73.0 已消失**，改由 `half_thickness_warning:true` + `half_thickness_note` + `min_adjacent_wall_width_mm` 表达（语义更强：直接说"R ≥ 相邻侧壁宽的一半，两侧分开做"）→ 凭旧字段名读会拿到 undefined → **已并入 round.md**
+- **`{}` 与 `no_effect` 组合会骗人**：`precheck:{}` + `effect_status:"no_effect"` 既可能是"0 命中"，也可能是"9 命中且预演不改几何"；两者在 compact 回执里**完全同形** → 只能靠 full 的 `matched_count`，或直接给 `expected_count_mode:"exact"` 让命中数不符时失败 → 0.73.0 → **已并入 round.md**
+- **`on_face:{kind:"plane",normal,offset}` 被受理但不证明命中**：schema 收了、op `succeeded`，但 compact 无 `matched_count`，等于无法验收；只有 `{kind:"surface",id:N}` 能配合 `expected_count` 自证 → 圆角选面只用拓扑 id → 0.73.0 → **已并入 round.md**
+- **圆角后"同一面"的边界会变**：P02 顶层 9 边圆角成功后，面 190 的边界多出 `811/835/816` 等圆角新生边（`type:12` 曲线），`area_mm2` 从整面掉到 7.35 → **第二组圆角绝不能沿用同一个 `on_face`**，否则是在给圆角再倒圆角 → 0.73.0，job `19e6f420…` → **已并入 round.md**（并登记问题 P2-1）
+- **`counts.surfaces` 在 0.73.0 圆角后仍不刷新**（50 边→56 边、包围盒已变、`round_chamfer_inventory` 已 2 个特征，`counts.surfaces` 还是 20）→ 与 0.70.0 同症；面数一律取 `step_verifications[].surface_count` 或重新 inspect → 0.73.0 → 已有 A4，此轮再确认
+- **R0.5 全圆角两组的实测与 0.70.0/0.72.0 逐位一致**（−6.4084 / −6.0344，`created_surface_count` 27/29）→ 该分组是跨版本稳定的，可直接复用，不必再试整组 → 0.73.0，job `19e6f420…` → **已并入 round.md**
+- **`b_spline` + `through_points` 不是"过点插值"**：3 点段报 `degree 3 needs at least 4 through_points`，降阶后 `geometry_tolerance_mm` 判 `max deviation 14.913 mm` 直接拒绝 → 想严格过型值点只能客户端加密后走 `spline`（CR 步长 1.2 mm，P04 V +0.392%/A +0.093%）→ 0.73.0 → **已并入 sketch.md**（并登记问题 P2-2）
+- **`SKETCH_AREA_MISMATCH` 告警的建议值不一定可行**：它建议 "prefer b_spline with through_points or denser interpolation points"，前者不可行（见上条）、后者意味着几何已不是原样条 → 收到该告警时先判断"能不能改型值点"，不能就只能接受偏差并在交付里声明 → 0.73.0，P04 → **已并入 sketch.md**
+- **附录 D 的 6 位小数位姿矩阵正交残差 7.2e-7~9.4e-7，全部超 1e-7 准入**：客户端 `x=normalize(X); y=normalize(Y−(Y·x)x); z=x×y` 后残差 ≤2.2e-16，`transform` 回读逐位等于输入，装配体积 11 位闭合、包络三轴差 ≤0.002 mm → 这是**唯一可复现**的装配位姿做法 → 0.73.0，job `d97ee2f1…` → 与 0.72.0 一致，此轮再确认
+- **位姿读法要先用 TXT 的零件体积/质心在客户端预演一遍再提交**：预测 CoG (−49.5102,−35.6128,122.8409) 对 TXT (−49.5101,−35.6130,122.8409) 残差 <0.001 mm，才证明"行=局部轴、平移=原点"的读法没错；装配实测 CoG 残差 0.080 mm 里，位姿贡献 <0.001，其余全是零件自身质心偏差 → 0.73.0 → 通用 → 留存本文件
+- **`creo_inspect_model(section="edges")` 没有按面过滤，也没有字段投影**：50 条边分 2 页（46+4），每页固定带约 4 KB 样板；要"某面上的全部边"只能用 `near` + `max_distance_mm` 猜（7 mm 球 23 条里只有 12 条真属于该面）→ 圆角前先按 `adjacent_surfaces` 手工筛，或在 `creo_round` 里用 `on_face` 让服务端筛 → 0.73.0 → 登记问题 P1-4
+
+## 2026-12-14 · 护卫舰 / 无人机 / 5花机构三轮汇总（0.74.0–0.75.0 新能力与避坑）
+
+- **误以为 `compact` 模式不能做批量圆角预演 / 抽壳 / 同名重建 / 干涉检查** → `creo_execute_plan` 内直接支持 `round(dry_run=true)` + `edge_filter(on_face)` 批量倒圆、`shell` 抽壳、`replace_if_exists=true` 同名覆写；`check_interference` 已在 0.68.0（BUG-276）修复为精确内核检查（不再回退 AABB）；0.75.0 起 `compact` 白名单已补齐 `creo_callback_status` / `creo_new_loft_part` / `creo_list_seeds`（19 工具） → 0.75.0 起 → 通用
+- **放样前先看 `creo_capabilities` 的 `usable_now`** → 回调未就绪时不要硬试 `loft` / `surface_loft(element_tree)`；同零件变截面优先 `revolve(new_body=true)` ∩ `extrude(new_body=true)` + `boolean_bodies(method="intersect", targets=[{kind:"body",label:...}], tools=[{kind:"body",label:...}])`（支持 body label，无需整数 ID） → 0.74.0 起 → 通用
+- **`revolve` 用 `axis:{kind:"sketch_points"}` 触发偏移拒收，或轴线边拆成两段 180° 共线边导致再生失败** → 一律在草图里画 `centerline` 并省略 `axis`，且沿轴线段合并成单条直线 → 0.74.0，无人机 job `140c02df…`/`ff51ba7f…` → 通用
+- **`arc_reseat="fit_endpoints"` 仍被内核拒绝且报 6e-7 mm 簇展宽** → 不要继续叠加 `snap_endpoints`，直接把弧改写成 `three_points=[start, on_arc, end]` → 0.70.0–0.75.0，5花机构 job `482fc659…` → 0.75.0 起报错已直接引导 `three_points`
+- **双侧等体积叠层盲切（blind cut）判层** → 0.75.0 起成功盲切回执直接携带 `cut_interval_mm`（沿法线起止偏距与起止点），可直接确认切到哪一层；不确定方向时可对 `cut` 或 `add` 均传 `into_material=true` → 0.74.0–0.75.0 起 → 通用
+- **被相切面打断的圆边圆角** → `geometry_selector(full_circle=true)` 可用 `circle_policy="largest_arc"`（取最长单弧）或 0.75.0 新增 `circle_policy="all_arcs"`（展开同圆全部弧段） → 0.75.0 起 → 通用
+- **`assertions.volume_tolerance` 与 `wait_seconds` 语义** → `volume_tolerance`（别名 `volume_tolerance_mm3`）是**绝对值 mm³**（默认 0.01，不是百分比）；`creo_execute_plan(wait_seconds=...)` 内联等待上限 25 s，长任务返回 `running` 后改用 `creo_get_job(detail="poll", wait_seconds=60)` → 0.75.0 起 → 通用
+- **`creo_inspect_model(section="features", label=...)` 大小写 & `edges.endpoints_mm`** → 0.75.0 起 `label` 过滤不区分大小写（小写 `ex_notch` 可匹配 `EX_NOTCH`），且所有边记录统一带 `endpoints_mm` → 0.75.0 起 → 通用

@@ -53,7 +53,25 @@ class AssertionBbox(StrictModel):
 class Assertions(StrictModel):
     require_solid: bool = False
     volume_mm3: float | None = Field(default=None, ge=0)
-    volume_tolerance: float = Field(default=0.01, gt=0)
+    volume_tolerance: float = Field(
+        default=0.01,
+        gt=0,
+        description="Absolute volume tolerance in mm^3 (NOT a relative fraction; default 0.01 mm^3).",
+    )
+    volume_tolerance_mm3: float | None = Field(
+        default=None,
+        gt=0,
+        description="Alias for volume_tolerance (absolute tolerance in mm^3).",
+    )
+
+    @model_validator(mode="after")
+    def _sync_volume_tolerance_alias(self):
+        if self.volume_tolerance_mm3 is not None:
+            if "volume_tolerance" in self.model_fields_set:
+                raise ValueError("Pass either volume_tolerance or volume_tolerance_mm3, not both")
+            self.volume_tolerance = self.volume_tolerance_mm3
+        return self
+
     # DEV-077/R01: plan-level fidelity gates over the measured sketch
     # ``geometry_deviation`` blocks. All three are checked after the last
     # operation and before the save, and a failure rolls the job back.
