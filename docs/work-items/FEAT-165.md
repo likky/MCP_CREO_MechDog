@@ -1,6 +1,6 @@
 # FEAT-165：`creo_execute_plan` / `creo_new_loft_part` 内联终态支持 `response_detail="summary"|"poll"` 与 `creo-modeling` Skill 实战同步
 
-分类：**已有修复但待验收** · 优先级：P2 · 目标版本：未排期
+分类：**已有修复但待验收** · 优先级：P2 · 目标版本：0.77.0
 
 ## 目标与范围
 

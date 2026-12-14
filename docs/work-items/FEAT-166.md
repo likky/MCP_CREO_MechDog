@@ -1,6 +1,6 @@
 # FEAT-166：`creo_new_loft_part` 对齐 `replace_if_exists`/`plan_file`/`wait_seconds`、`compact` 暴露会话擦除工具及 `creo-modeling` Skill 同步
 
-分类：**已有修复但待验收** · 优先级：P2 · 目标版本：未排期
+分类：**已有修复但待验收** · 优先级：P2 · 目标版本：0.77.0
 
 ## 目标与范围
 
