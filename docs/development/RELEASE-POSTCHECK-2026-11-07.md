@@ -13,6 +13,19 @@
 
 种子包 SHA256 为 `e78a3326823f5b1b80468776fb92bab71db9ed0d75db2f3aa9e10d7aca4f0712`，12 枚种子共 30 个文件，两次独立构包一致。源码包与种子包的摘要分别位于同名 sidecar。发布后执行，当前未验证。[GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.78.0)
 
+### v0.78.0 发布后核对
+
+2026-12-14（UTC `2026-12-14T14:27:03Z` / 北京时间 `2026-12-14T22:27:03+08:00`）核对 GitHub Release（Release `481771541`，发布于 `2026-12-14T14:26:33Z`，非草稿、非 Pre-release，远端附注标签 `c8c06700df966e1e2b3fb1b6d57adfad911b8af6` 解引用为目标提交 `08eb4d86ff45c124e7e9d9716caf69093136323c`）：四附件与 Release 正文均已通过 `tools/check_release_assets.py --tag v0.78.0` 从远端逐个下载复核并退出码 0，输出 `v0.78.0: four assets downloaded and verified; both sidecars match; release body self-proof verified`。
+
+| 附件 | 字节数 | 下载实算及 API SHA256 |
+| --- | ---: | --- |
+| `MCP_CREO_MechDog-0.78.0-source.zip` | 7,382,412 | `805390d512283106f8f1448a9c59d1f919072275da66fcba9f0a7bb20d5beae1` |
+| `MCP_CREO_MechDog-0.78.0-source.zip.sha256` | 101 | `274b84bd44aa573bbb53fb5f32f85e5e7522fc87dd2726ff35f49930de259f17` |
+| `MCP_CREO_MechDog-0.78.0-seed-library.zip` | 672,494 | `e78a3326823f5b1b80468776fb92bab71db9ed0d75db2f3aa9e10d7aca4f0712` |
+| `MCP_CREO_MechDog-0.78.0-seed-library.zip.sha256` | 107 | `3299fce1d18c1ea314c0f3e49a2b0e48de6833cc61761e9655137c021ef0e3d0` |
+
+发布提交 `08eb4d86` 上运行 `tools/test_unit.py`（run_id `496e7ae100594ef7bc6dd889bb603d56`，受测源码指纹 `a6ca5b7a4d271f8a0fcaa688b8143bd6692b6dc556259d9b7e6193354483340e`）共登记 5487 项，其中 14 项跳过，失败与错误均为 0；干净 `MCP_CREO_MechDog-0.78.0-source.zip` 解压后在 `CREO_MCP_TOOL_PROFILE=full` 下运行原 0.77.0 失败 2 用例与 `test_bug289_feat167` / `test_bug290_package_allowlist` 10/10 通过。
+
 ## v0.77.0（2026-12-14，打包时点）
 
 交付 4 张工作卡（公开工具 130 / 默认 compact 20，内置种子 12 枚）：`ProSolidOutlineCompute` 矩阵行列转置致 XZ/YZ 平面 `material_interval_along_normal` 与 `into_material` 错位修复、闭合 `b_spline` 切除再生失败时保留离散提示、JPEG `fit="tight"|"bbox"` 非原点模型居中补偿、`creo_capabilities` 12 枚种子元数据；装配 `placement="default"` 拒绝非零位姿、`creo_inspect_model(detail="full", section=...)` 顶置分页 `data` 并附组件 `label`/`source_model_id`、源码漂移时保留实时探针结论、`creo_capabilities(category="surface")` 置顶无回调替代路线；`creo_execute_plan`/`creo_new_loft_part` 内联终态支持 `response_detail="summary"|"poll"`、`creo_new_loft_part` 补齐 `replace_if_exists`/`plan_file`/`wait_seconds`、`compact` 白名单加入 `creo_erase_session_models`（19→20 工具）及 `creo-modeling` Skill 同步。[版本说明](../release-notes/RELEASE_NOTES_0.77.0.md) · [发布记录](../validation/RELEASE-0.77.0.md)

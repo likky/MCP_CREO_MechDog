@@ -4,7 +4,7 @@
   "previous_version": "0.77.0",
   "previous_release_tag": "v0.77.0",
   "previous_release_commit": "aea267f4e26b5d0aa06c7c2df828305dd2a9041a",
-  "remote_verification": "pending",
+  "remote_verification": "verified",
   "delivery_ids": [
     "BUG-289",
     "BUG-290",
