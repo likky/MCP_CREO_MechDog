@@ -54,17 +54,22 @@ J verify_seed_solid(const J &binding, const J &state, J *seed_feature_out) {
         }
         throw std::runtime_error("Rebound seed Blend has no measurable solid");
     }
-    double min_z = std::numeric_limits<double>::infinity(), max_z = -min_z;
+    const std::string section_plane = binding.value("section_plane", std::string("XY"));
+    const int axis_idx = section_plane == "YZ" ? 0 : section_plane == "XZ" ? 1 : 2;
+    const char *axis_label = axis_idx == 0 ? "X" : axis_idx == 1 ? "Y" : "Z";
+    double min_coord = std::numeric_limits<double>::infinity(), max_coord = -min_coord;
     for (const auto &label : binding.at("sections")) {
         const J &alias = aliases.at(label.get<std::string>());
-        const double z = alias.at("origin").at(2).get<double>();
-        min_z = std::min(min_z, z);
-        max_z = std::max(max_z, z);
+        const double coord = alias.at("origin").at(axis_idx).get<double>();
+        min_coord = std::min(min_coord, coord);
+        max_coord = std::max(max_coord, coord);
     }
-    const double tolerance = std::max(0.01, (max_z - min_z) * 1e-6);
+    const double tolerance = std::max(0.01, (max_coord - min_coord) * 1e-6);
+    const double measured_min = bounds["min"][axis_idx].get<double>();
+    const double measured_max = bounds["max"][axis_idx].get<double>();
     const double measured_min_z = bounds["min"][2].get<double>();
     const double measured_max_z = bounds["max"][2].get<double>();
-    if (measured_min_z > min_z + tolerance || measured_max_z < max_z - tolerance) {
+    if (measured_min > min_coord + tolerance || measured_max < max_coord - tolerance) {
         // BUG-289 (N1): detect whether the measured solid is still the unregenerated
         // original seed geometry (e.g. U-shaped thin hairpin closed band where
         // ProFeatureReferenceEdit + ProSolidRegenerate returned 0 without rebuilding).
@@ -99,10 +104,10 @@ J verify_seed_solid(const J &binding, const J &state, J *seed_feature_out) {
             residual = vol_matches_seed || (z_matches_seed && !has_baseline_vol);
         }
         if (!residual) {
-            // Fallback: standard built-in seeds span [0, 30] mm.
-            residual = std::fabs(measured_min_z) <= 0.05 &&
-                       std::fabs(measured_max_z - 30.0) <= 0.05 &&
-                       (std::fabs(min_z) > 0.1 || std::fabs(max_z - 30.0) > 0.1);
+            // Fallback: standard built-in seeds span Z=[0, 30] mm.
+            residual =
+                std::fabs(measured_min_z) <= 0.05 && std::fabs(measured_max_z - 30.0) <= 0.05 &&
+                (axis_idx != 2 || std::fabs(min_coord) > 0.1 || std::fabs(max_coord - 30.0) > 0.1);
         }
         const std::string rebuild_status = residual ? "unregenerated" : "failed";
         const std::string suggested_fix =
@@ -113,8 +118,14 @@ J verify_seed_solid(const J &binding, const J &state, J *seed_feature_out) {
         if (seed_feature_out && seed_feature_out->is_object()) {
             (*seed_feature_out)["blend_rebuild_status"] = rebuild_status;
             (*seed_feature_out)["seed_residual_geometry"] = residual;
-            (*seed_feature_out)["measured_z_mm"] = J::array({measured_min_z, measured_max_z});
-            (*seed_feature_out)["requested_z_mm"] = J::array({min_z, max_z});
+            (*seed_feature_out)["section_plane"] = section_plane;
+            (*seed_feature_out)["section_axis"] = axis_label;
+            (*seed_feature_out)["measured_span_mm"] = J::array({measured_min, measured_max});
+            (*seed_feature_out)["requested_span_mm"] = J::array({min_coord, max_coord});
+            if (axis_idx == 2) {
+                (*seed_feature_out)["measured_z_mm"] = J::array({measured_min, measured_max});
+                (*seed_feature_out)["requested_z_mm"] = J::array({min_coord, max_coord});
+            }
             (*seed_feature_out)["suggested_fix"] = suggested_fix;
             (*seed_feature_out)["affected_alternatives"] =
                 J::array({"split_single_side_closed_band_loft", "sweep", "thin_extrude"});
@@ -125,26 +136,35 @@ J verify_seed_solid(const J &binding, const J &state, J *seed_feature_out) {
                 buf, sizeof(buf),
                 "Rebound seed Blend feature did not regenerate new sections "
                 "(residual seed geometry detected: measured Z=[%.6g, %.6g] mm matches seed "
-                "baseline Z=[%.6g, %.6g] mm vs requested section Z=[%.6g, %.6g] mm). %s",
-                measured_min_z, measured_max_z, base_min_z, base_max_z, min_z, max_z,
-                suggested_fix.c_str());
+                "baseline Z=[%.6g, %.6g] mm vs requested section %s=[%.6g, %.6g] mm). %s",
+                measured_min_z, measured_max_z, base_min_z, base_max_z, axis_label, min_coord,
+                max_coord, suggested_fix.c_str());
         } else {
-            std::snprintf(buf, sizeof(buf),
-                          "Rebound seed Blend solid does not reach the requested end planes "
-                          "(measured Z=[%.6g, %.6g] mm vs requested section Z=[%.6g, %.6g] mm). %s",
-                          measured_min_z, measured_max_z, min_z, max_z, suggested_fix.c_str());
+            std::snprintf(
+                buf, sizeof(buf),
+                "Rebound seed Blend solid does not reach the requested end planes "
+                "(measured %s=[%.6g, %.6g] mm vs requested section %s=[%.6g, %.6g] mm). %s",
+                axis_label, measured_min, measured_max, axis_label, min_coord, max_coord,
+                suggested_fix.c_str());
         }
         throw std::runtime_error(buf);
     }
     if (seed_feature_out && seed_feature_out->is_object()) {
         (*seed_feature_out)["blend_rebuild_status"] = "regenerated";
         (*seed_feature_out)["seed_residual_geometry"] = false;
+        (*seed_feature_out)["section_plane"] = section_plane;
+        (*seed_feature_out)["section_axis"] = axis_label;
     }
-    return {{"volume_mm3", volume},
-            {"bbox_mm", bounds},
-            {"section_z_mm", {min_z, max_z}},
-            {"blend_rebuild_status", "regenerated"},
-            {"seed_residual_geometry", false}};
+    J out = {{"volume_mm3", volume},
+             {"bbox_mm", bounds},
+             {"section_plane", section_plane},
+             {"section_axis", axis_label},
+             {"section_span_mm", {min_coord, max_coord}},
+             {"blend_rebuild_status", "regenerated"},
+             {"seed_residual_geometry", false}};
+    if (axis_idx == 2)
+        out["section_z_mm"] = {min_coord, max_coord};
+    return out;
 }
 // FEAT-067: the total area of a part, summed over every face the kernel reports.
 // Unlike quilt_area_native this walks the whole solid, so "the area of the model"

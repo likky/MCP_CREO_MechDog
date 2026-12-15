@@ -8,13 +8,13 @@
 
 诊断交付不等于根因修复；部分交付不关整卡；缺其他版本证据不自动判未修。观察项等自然新现场，不制造故障。已完成且无保留范围的行移入 [完成档案](BACKLOG_COMPLETED.md#已完成事项)。原进展/证据保留日期，不再回填第二份待办。小修复沿用卡与证据，复杂跨模块任务才另建完整计划。
 
-当前唯一 ID **456**（BUG **236**、FEAT **164**、DEV **56**）；2026-11-07整理时移入完成档案23项（含DEV-073、DEV-075），该句为历史时点，归档项不计入当前行数。DEV-077起运行 `python tools/check_backlog_counts.py` 自检声明行、表行与分类表三方计数，不一致exit 1；该脚本只校验计数，不替代逐ID人工核对。
+当前唯一 ID **458**（BUG **237**、FEAT **165**、DEV **56**）；2026-11-07整理时移入完成档案23项（含DEV-073、DEV-075），该句为历史时点，归档项不计入当前行数。DEV-077起运行 `python tools/check_backlog_counts.py` 自检声明行、表行与分类表三方计数，不一致exit 1；该脚本只校验计数，不替代逐ID人工核对。
 
 | 当前分类 | 唯一 ID 数 |
 | --- | --- |
 | 仍需修复 | 3 |
 | 待复现/待核实 | 32 |
-| 已有修复但待验收 | 249 |
+| 已有修复但待验收 | 251 |
 | 观察中 | 5 |
 | 其它 agent 处理范围 | 20 |
 | 开发中 | 0 |
@@ -75,6 +75,8 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 
 | ID / 工作卡 | 优先级 | 当前状态 | 目标版本 | 简短剩余工作 / 依赖 |
 | --- | --- | --- | --- | --- |
+| [BUG-291](work-items/BUG-291.md) | P1 | 已有修复但待验收 | 0.79.0 | `creo_new_loft_part` 准入前置拦截 `SKETCH_SELF_INTERSECTION`/`SKETCH_CONTOUR_INTERSECTION` 并返回交叉实体与拆单舷 `suggested_fix`（复现原失败 U 形薄环带 `78143e31…` 已准入即拒）；单测 4/4 与离线验收通过。剩：发版、Creo 9/12.4 与 WorkBuddy 黑盒。 |
+| [FEAT-168](work-items/FEAT-168.md) | P1 | 已有修复但待验收 | 0.79.0 | `creo_new_loft_part` 与 `verify_seed_solid` 支持同族平行主平面 `XY`（沿 Z）/`YZ`（沿 X）/`XZ`（沿 Y）严格递增放样，并同步工具说明与 `creo-modeling` Skill；单测 4/4 与 Creo 10 实机 3 场景（`YZ` 2/3 截面、`XZ` 2 截面，全部重载 true）通过。剩：发版、Creo 9/12.4 与 WorkBuddy 黑盒。 |
 | [BUG-290](work-items/BUG-290.md) | P1 | 已有修复但待验收 | 0.78.0 | `tools/package.py::source_files()` 补齐 `.agents/skills/**/*.md` 与 `templates/recipes/*.md` 白名单并新增 `test_bug290_package_allowlist.py` 与干净 `source.zip` 解压冒烟单测，修复官方源码包缺文件致 2 项自带单测失败（PKG-0770-001）。待发版与远端复核。 |
 | [BUG-289](work-items/BUG-289.md) | P1 | 已有修复但待验收 | 0.78.0 | 种子放样残留几何诊断（`blend_rebuild_status`/`seed_residual_geometry`/`suggested_fix`）、`creo_callback_status` 忙时回传 `last_verified_*` 快照、JPEG `fit="tight"|"bbox"` 8 角点自适应贴边与 `viewport_model_bbox_mm`、`publish_native_json` Windows 写盘重试与 `connect` 阶段 `retry_recommended`、加料 0 体积 `zero_material_delta` 告警与汇总、`edge_filter` 修复大弧/自由曲线范围漏选；单测 6/6 与 Creo 10 实机通过。剩：Creo 9/12.4 与 WorkBuddy 黑盒。 |
 | [FEAT-167](work-items/FEAT-167.md) | P2 | 已有修复但待验收 | 0.78.0 | `edge_filter` 新增 `adjacent_surface_types` 支持无 edge id 批量筛选放样体下缘等面交线，并同步补齐 `creo-modeling` Skill（新增 `references/sweep.md`，更新 `round.md`/`SKILL.md`/`lessons.md`）；单测 6/6 与 Creo 10 实机通过。剩：Creo 9/12.4 与 WorkBuddy 黑盒。 |

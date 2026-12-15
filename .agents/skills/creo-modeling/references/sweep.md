@@ -24,7 +24,10 @@
 
 ## 薄壁放样（`creo_new_loft_part`）：U 形薄环带必须拆单舷
 
-- **症状**：把双舷 + 艏尖绕成一个闭合 U 形薄带环（如 20 mm 厚、19 m 长、7 实体在艏尖处尖角掉头）交给 `creo_new_loft_part`，Creo 的 `ProFeatureReferenceEdit` + `ProSolidRegenerate` 可能静默不重建新截面，残留原始种子棱台几何（实测 Z=[0, 30] mm）。
+- **症状**：把双舷 + 艏尖绕成一个闭合 U 形薄带环（如 20 mm 厚、19 m 长、7 实体在艏尖处尖角掉头）交给 `creo_new_loft_part`，若内弧在艏尖处交叉自交，Creo 的 `ProFeatureReferenceEdit` + `ProSolidRegenerate` 可能静默不重建新截面，残留原始种子棱台几何（实测 Z=[0, 30] mm）。
   - **0.78.0（BUG-289）起**：失败回执会显式给出 `blend_rebuild_status="unregenerated"`、`seed_residual_geometry=true` 与 `suggested_fix` / `affected_alternatives`。
+  - **BUG-291 起**：截面存在 `SKETCH_SELF_INTERSECTION` / `SKETCH_CONTOUR_INTERSECTION` 时，在提交到 Creo 前的准入阶段即直接拒绝并点名交叉实体与拆单舷 `suggested_fix`，不再空耗 60 s。
 - **正确做法**：把双舷薄环带按对称面**拆成左右单舷两个独立的闭合薄带环零件**（每舷 4 实体：外弧、艏尖封口、内弧、艉端封口，不再绕尖点掉头），各自 `creo_new_loft_part(interpolation="straight", replace_if_exists=true)` 一次成型，再在总装里组装（实测 job `78143e31…`/`761b174c…` 双舷失败 → `03337a98…`/`1f537643…`/`5b1ef9ad…` 单舷一次通过）。
-- **非 XY 截面放样**：`creo_new_loft_part` 仅接受 XY 水平截面（Z 严格递增）。若规格书给出沿 X/Y 分布的竖直截面（如球鼻艏 7 个 X 截面），在局部 XY 坐标系按 Z 递增建好独立零件，再在总装中用 `placement="fixed"` + `rotation_matrix` 旋转对齐（无需强行转成水平近似，除非需要保留在单零件内）。
+- **非 XY 截面放样（`YZ` / `XZ` 平行平面族）**：
+  - **FEAT-168 起**：`creo_new_loft_part` 原生支持同族平行主平面 **`XY`（沿 Z 递增）、`YZ`（沿 X 递增）、`XZ`（沿 Y 递增）**。规格书给出的沿 X 分布的竖直截面（如球鼻艏 7 个 X 截面）可直接用 `plane:"YZ"` + 严格递增 `offset` 一次建成，无需改写成水平近似或在装配里绕道旋转。
+  - **旧版本（≤0.78.0）绕行**：仅接受 XY 水平截面时，在局部 XY 坐标系按 Z 递增建好独立零件，再在总装中用 `placement="fixed"` + `rotation_matrix` 旋转对齐。

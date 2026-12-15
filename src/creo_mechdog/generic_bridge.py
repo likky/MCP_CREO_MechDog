@@ -745,10 +745,18 @@ def new_loft_part(
         s["op"] not in ("sketch", "airfoil_sketch") for s in sections
     ):
         raise ValueError("Between 2 and 20 sketch operations are required")
-    if any(s["plane"] != "XY" for s in sections) or any(
-        a["offset"] >= b["offset"] for a, b in zip(sections, sections[1:])
+    valid_planes = {"XY", "YZ", "XZ"}
+    section_planes = {s.get("plane") for s in sections if isinstance(s.get("plane"), str)}
+    if (
+        any(not isinstance(s.get("plane"), str) or s["plane"] not in valid_planes for s in sections)
+        or len(section_planes) != 1
+        or any(a["offset"] >= b["offset"] for a, b in zip(sections, sections[1:]))
     ):
-        raise ValueError("This workflow requires XY sketches with strictly increasing Z offsets")
+        raise ValueError(
+            "This workflow requires parallel sketches on the same principal plane "
+            "('XY', 'YZ', or 'XZ') with strictly increasing offsets"
+        )
+    section_plane = next(iter(section_planes))
     from creo_mechdog import airfoil, endpoint_welding
     from creo_mechdog.profile_checks import closed_profile
     from creo_mechdog.profile_diagnostics import (
@@ -761,6 +769,19 @@ def new_loft_part(
     # on raw un-snapped entities before submit() called prepare_operations).
     checked_sections = endpoint_welding.prepare_operations(copy.deepcopy(sections))
     for section in checked_sections:
+        for warning in section.get("sketch_warnings") or []:
+            code = warning.get("code")
+            if code in ("SKETCH_SELF_INTERSECTION", "SKETCH_CONTOUR_INTERSECTION"):
+                ent_list = warning.get("entities") or []
+                ent_text = f" ({', '.join(str(e) for e in ent_list)})" if ent_list else ""
+                raise ValueError(
+                    f"Section {section['label']}: {code}{ent_text} — solid Blend sections "
+                    "must be simple non-self-intersecting closed loops (a self-intersecting "
+                    "section leaves the seed Blend unregenerated). suggested_fix: fix "
+                    "crossing segments/arc directions, or for thin U-shaped/hairpin closed "
+                    "bands wrapping a sharp tip, split into two separate single-side "
+                    "closed-band loft parts (e.g. port and starboard)."
+                )
         entities = (
             airfoil.entities(section["profile"])
             if section["op"] == "airfoil_sketch"
@@ -818,6 +839,7 @@ def new_loft_part(
         "feature_id": seed_feature_id,
         "source_file": str(source.resolve()),
         "interpolation": binding["interpolation"],
+        "section_plane": section_plane,
     }
     from creo_mechdog import seed_preflight
 

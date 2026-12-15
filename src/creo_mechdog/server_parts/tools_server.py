@@ -202,7 +202,7 @@ def _category_capabilities_response(
             ),
             "routes": [
                 {
-                    "use_case": "Multi-section solid loft (2-8 XY sections, straight or smooth)",
+                    "use_case": "Multi-section solid loft (2-8 parallel XY, YZ, or XZ sections, straight or smooth)",
                     "tool": "creo_new_loft_part",
                     "scope": "new_part_only (creates a new part; combine multiple loft parts in an assembly with placement='fixed')",
                 },

@@ -49,10 +49,13 @@ async def creo_new_loft_part(
     wait_seconds: float | None = None,
     replace_if_exists: bool = False,
 ) -> dict[str, Any]:
-    """Create a NEW metric part with a native solid Blend by rebinding a verified seed (2-20 XY sections).
+    """Create a NEW metric part with a native solid Blend by rebinding a verified seed (2-20 parallel XY/YZ/XZ sections).
 
     Scope is new_part_only (cannot append to an existing part; when the resident callback is
     unavailable, build each lofted body as a separate part and assemble with placement='fixed').
+    All sections must share one principal plane family ('XY' along Z, 'YZ' along X, or 'XZ' along Y)
+    with strictly increasing offsets and simple non-self-intersecting closed loops (self-intersecting
+    sections are rejected at admission time before launching Creo).
     Omit seed_file and seed_feature_id to auto-select a bundled seed matching section count and
     interpolation ('straight'|'smooth'). Call creo_list_seeds or creo_get_recipe(topic='solid_blend_and_seeds')
     for verified combinations and limits. Pass plan_file (an absolute local JSON array of 2-20

@@ -1,6 +1,6 @@
 # 圆角 / 倒角（round、chamfer）
 
-基线 0.69.0。字段名以 `creo_round` schema 为准。
+基线 0.78.0。字段名以 `creo_round` schema 为准。
 
 ## 标准流程（一次成型）
 
@@ -86,7 +86,7 @@
 - **`on_face` 只接受 `{kind:'surface', id:N}`**（拓扑序号）。落盘后整个面表重编号，**第二个面必须重新 `creo_inspect_model(section="surfaces", surface_filter={"type":"plane","normal":[0,1,0]})` 再抓 id**，不能沿用旧 id；
 - 一条过滤就能筛出「逻辑锐边」的替代写法：`min_dihedral_deg: 5`（相切处夹角 0°，直接排除），与 `exclude_tangent_edges` 等价。
 
-**0.72.0 的 `dry_run` 不再回 `degenerate_full_round`**：同一件、同 R0.5、板厚 1.0 的典型退化，`precheck.half_thickness_warning` 仍报 `false`，只有 `estimated_material_delta_mm3` 和 `non_tangent_edge_count`。退化判断改为**客户端自己算** `2R ≥ 局部宽度 − ε`，别指望预演提示。
+**0.72.0 的 `dry_run` 曾不再回 `degenerate_full_round`**（0.73.0+ 已在 `detail="full"` 的 `precheck` 中以 `half_thickness_warning:true` + `min_adjacent_wall_width_mm` 恢复，注意 `compact` 会折叠 `precheck`，预演后需读 `detail="full", section="operations_result"`；稳妥起见客户端仍应同步自算 `2R ≥ 局部宽度 − ε`）。
 
 ## 对称圆角组、被打断圆边、倒角对齐与上限建议（0.75.0+ / FEAT-164）
 
