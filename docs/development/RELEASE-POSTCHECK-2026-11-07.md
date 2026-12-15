@@ -13,6 +13,19 @@
 
 种子包 SHA256 为 `17ef7f66e890168a827bdf2a46751299756d3b00aec7650e23125e6355cc3f7f`，12 枚种子共 30 个文件，两次独立构包一致。源码包与种子包的摘要分别位于同名 sidecar。发布后执行，当前未验证。[GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.79.0)
 
+### v0.79.0 发布后核对
+
+2026-12-15（UTC `2026-12-15T04:04:48Z` / 北京时间 `2026-12-15T12:04:48+08:00`）核对 GitHub Release（Release `482660325`，发布于 `2026-12-15T04:04:31Z`，非草稿、非 Pre-release，远端附注标签 `686142335cd80b834ce136b406aadbfe1d5b932d` 解引用为目标提交 `06f935ba0ac8cd0fa349198f04845b2a537b80d0`）：四附件与 Release 正文均已通过 `tools/check_release_assets.py --tag v0.79.0` 从远端逐个下载复核并退出码 0，输出 `v0.79.0: four assets downloaded and verified; both sidecars match; release body self-proof verified`。
+
+| 附件 | 字节数 | 下载实算及 API SHA256 |
+| --- | ---: | --- |
+| `MCP_CREO_MechDog-0.79.0-source.zip` | 7,400,045 | `b87342aa7e4f472ed9dee35bc5756e7271f471724767958228142983b6b39dca` |
+| `MCP_CREO_MechDog-0.79.0-source.zip.sha256` | 101 | `30c8e1df2dc3940a5eecf9582a39c7f134fc2ec72b18834908bc1ff6c3fc3bf6` |
+| `MCP_CREO_MechDog-0.79.0-seed-library.zip` | 672,494 | `17ef7f66e890168a827bdf2a46751299756d3b00aec7650e23125e6355cc3f7f` |
+| `MCP_CREO_MechDog-0.79.0-seed-library.zip.sha256` | 107 | `08dea86fdbc903f8c265329375fb4aa96de41278024fccde9dabf70c63387e7b` |
+
+发布提交 `06f935ba` 上运行 `tools/test_unit.py`（run_id `8efef9996ec74b099506703a073a0aad`，受测源码指纹 `834be3b6cf12c2d132e8b4b8ab4557855815de9fbf79d1bf912bbcfcddb1f284`）共登记 5492 项，其中 14 项跳过，失败与错误均为 0。独立解压 `MCP_CREO_MechDog-0.79.0-source.zip` 并在解压目录新建 venv、安装 `requirements-dev.txt` 后运行 `tools/test_unit.py`：登记 5484 项、24 项跳过、失败 0、错误 2，两项错误均为 `tests/unit/test_worker_daemon.py` 依赖本机未随包分发的 `config.json`（按设计不入包），与源码缺陷无关。
+
 ## v0.78.0（2026-12-14，打包时点）
 
 交付 3 张工作卡（公开工具 130 / 默认 compact 20，内置种子 12 枚）：种子放样残留几何诊断（`blend_rebuild_status`/`seed_residual_geometry`/`suggested_fix`）、`creo_callback_status` 通道忙时保留 `last_verified_*` 快照、JPEG `fit="tight"|"bbox"` 8 角点投影自适应贴边与 `viewport_model_bbox_mm`、`publish_native_json` Windows 写盘退避重试与 `connect` 阶段 `retry_recommended`、加料 0 体积 `zero_material_delta` 告警与顶层汇总、`edge_filter` 修复大弧/自由曲线坐标范围漏选并新增 `adjacent_surface_types`、`tools/package.py` 白名单补齐 `.agents/skills` 与 `templates/recipes` 随包交付，以及 `creo-modeling` Skill `sweep.md` 同步。[版本说明](../release-notes/RELEASE_NOTES_0.78.0.md) · [发布记录](../validation/RELEASE-0.78.0.md)
