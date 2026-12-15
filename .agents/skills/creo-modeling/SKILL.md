@@ -20,7 +20,7 @@ description: 调用 MCP_CREO_MechDog 工具在 Creo 中建模、改模、装配�
 4. **合并提交与 `plan_file`**：每次提交都有固定的保存→重载→检查开销（约 40–90 s）。同一零件的低风险特征尽量放进一个 `creo_execute_plan`；对称特征在同一 plan 里用镜像展开（见 [cut](references/cut.md)）。大模型/多阶段计划或大截面放样优先写本地 JSON 数组文件，通过 `plan_file` 提交（`creo_execute_plan` 与 `creo_new_loft_part` 均支持 `plan_file`、`replace_if_exists`、`wait_seconds`），避免内联大载荷。
 5. **高风险操作先预演**：圆角/倒角先 `dry_run=true`，看完诊断再提交；已报 `degenerate_full_round`（2×R 满板厚）直接按相邻面拆两次调用，绝不硬交整组（见 [round](references/round.md)）。
 6. **轮询与读结果**：用 `detail="poll"` 加 `wait_seconds` 轮询；要看单个 op 的细节用 `sections` 过滤（见 [job_results](references/job_results.md)），不要为读结果写一次性解析脚本。
-7. **逐工序验收**：每个 op 的 `material_delta_mm3` 对锚点表打勾，留意顶层 `zero_material_delta_count` / `warnings`（加料 op 落入已有实体内部会触发 `zero_material_delta` 告警）；最后核对体积、面积、质心与 `saved_file_reloaded_and_verified=true`。JPEG 预览用 `fit="tight"` 已按 8 角点投影自适应贴边留边距（不再裁切大长宽比模型）。
+7. **逐工序验收**：每个 op 的 `material_delta_mm3` 对锚点表打勾，留意顶层 `zero_material_delta_count` / `warnings`（加料 op 落入已有实体内部会触发 `zero_material_delta` 告警）；最后核对体积、面积、质心与 `saved_file_reloaded_and_verified=true`。JPEG 预览用 `fit="tight"` 已按 8 角点投影自适应贴边留边距，宽/竖屏大长宽比自动过采样居中裁切（回执顶层带 `effective_zoom`、`aspect_crop_applied` 与 `viewport_model_bbox_mm` 便于自查）。
 8. **收尾回写**：按下文规则追加经验条目。
 
 ## 红线

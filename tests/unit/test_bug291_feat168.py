@@ -117,6 +117,14 @@ class TestBug291Feat168(unittest.TestCase):
         )
         self.assertIn("YZ", skill_md)
         self.assertIn("XZ", skill_md)
+        self.assertIn("effective_zoom", skill_md)
+        self.assertIn("aspect_crop_applied", skill_md)
+
+    def test_preview_header_exposes_top_level_effective_zoom_and_aspect_crop(self) -> None:
+        preview_h = (REPO_ROOT / "native" / "preview.h").read_text(encoding="utf-8")
+        self.assertIn("preview_center_crop_jpeg", preview_h)
+        self.assertIn('"effective_zoom"', preview_h)
+        self.assertIn('"aspect_crop_applied"', preview_h)
 
 
 if __name__ == "__main__":

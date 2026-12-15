@@ -21,6 +21,9 @@
 #include <ProView.h>
 #include <ProWindows.h>
 #include <Windows.h>
+#include <wincodec.h>
+#pragma comment(lib, "windowscodecs.lib")
+#pragma comment(lib, "ole32.lib")
 #include <cmath>
 #include <cstring>
 #include <filesystem>
@@ -68,6 +71,10 @@ struct PreviewStepOutcome {
     int refit_code = 0;
     int pan_zoom_code = 0;
     double effective_zoom = 1.0;
+    bool has_tight_used_span = false;
+    double tight_used_virtual_w = 0.0;
+    double tight_used_virtual_h = 0.0;
+    bool aspect_crop_applied = false;
     bool has_viewport_model_bbox = false;
     double viewport_model_bbox_min[3] = {0.0, 0.0, 0.0};
     double viewport_model_bbox_max[3] = {0.0, 0.0, 0.0};
@@ -411,12 +418,13 @@ static bool bind_model_window(ProMdl model, PreviewStepOutcome &outcome) {
     return true;
 }
 
-// FEAT-052 / FEAT-160 / FEAT-162: the refit/refresh/repaint tail shared by the
+// FEAT-052 / FEAT-160 / FEAT-162 / BUG-292: the refit/refresh/repaint tail shared by the
 // raster capture and the display-only repaint after appearance changes.
 static bool repaint_bound_window(int window, PreviewStepOutcome &outcome, double zoom = 1.0,
                                  ProMdl model = nullptr, bool has_target = false,
                                  const double target_mm[3] = nullptr,
-                                 const double (*view_matrix)[4] = nullptr, bool tight_fit = false) {
+                                 const double (*view_matrix)[4] = nullptr, bool tight_fit = false,
+                                 double raster_width = 10.0, double raster_height = 8.4375) {
     int code = ProWindowRefit(window);
     outcome.refit_code = code;
     preview_record(outcome, "refit", code);
@@ -475,6 +483,13 @@ static bool repaint_bound_window(int window, PreviewStepOutcome &outcome, double
                 if (any_corner) {
                     const double span_x = std::max(max_sx - min_sx, 1e-9);
                     const double span_y = std::max(max_sy - min_sy, 1e-9);
+                    // Creo's ProRasterFileWrite always clips to the graphics window's
+                    // [0, 1000] x [0, 843.75] virtual viewport (aspect ~1.185:1). Fit all 8
+                    // projected bbox corners to ~90% of that viewport so nothing is ever
+                    // clipped; wide/tall pixel aspect ratios are then handled cleanly in
+                    // capture_preview_steps via native-aspect overscan + WIC center-crop.
+                    (void)raster_width;
+                    (void)raster_height;
                     const double avail_x = 1000.0 * 0.90;
                     const double avail_y = 843.75 * 0.90;
                     const double fit_scale = std::min(avail_x / span_x, avail_y / span_y);
@@ -482,7 +497,12 @@ static bool repaint_bound_window(int window, PreviewStepOutcome &outcome, double
                         const double ratio =
                             std::max(0.5, std::min(10.0, fit_scale / cur_pz[0][0]));
                         base_scale = cur_pz[0][0] * ratio;
-                        outcome.effective_zoom = ratio * (apply_zoom ? zoom : 1.0);
+                        const double eff_zoom = apply_zoom ? zoom : 1.0;
+                        outcome.effective_zoom = ratio * eff_zoom;
+                        const double final_scale = eff_zoom * base_scale;
+                        outcome.tight_used_virtual_w = span_x * final_scale;
+                        outcome.tight_used_virtual_h = span_y * final_scale;
+                        outcome.has_tight_used_span = true;
                     }
                     if (!has_target) {
                         scrpnt[0] = 0.5 * (min_sx + max_sx);
@@ -551,6 +571,89 @@ static nlohmann::json preview_window_codes_json(const PreviewStepOutcome &outcom
             {"failed_code", outcome.failed_code}};
 }
 
+// BUG-292 (N3): Center-crop an overscanned JPEG to the exact requested pixel
+// dimensions using Windows Imaging Component (WIC), eliminating ProRasterFileWrite
+// pillarbox/letterbox margins on wide/tall tight-fit renders with zero extra deps.
+static bool preview_center_crop_jpeg(const std::wstring &src_path, const std::wstring &dst_path,
+                                     UINT target_w, UINT target_h) {
+    if (target_w == 0 || target_h == 0)
+        return false;
+    HRESULT co_hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    const bool did_init = SUCCEEDED(co_hr);
+    if (FAILED(co_hr) && co_hr != RPC_E_CHANGED_MODE)
+        return false;
+    bool ok = false;
+    IWICImagingFactory *factory = nullptr;
+    IWICBitmapDecoder *decoder = nullptr;
+    IWICBitmapFrameDecode *frame = nullptr;
+    IWICBitmapClipper *clipper = nullptr;
+    IWICStream *stream = nullptr;
+    IWICBitmapEncoder *encoder = nullptr;
+    IWICBitmapFrameEncode *enc_frame = nullptr;
+    do {
+        if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
+                                    IID_PPV_ARGS(&factory))))
+            break;
+        if (FAILED(factory->CreateDecoderFromFilename(src_path.c_str(), nullptr, GENERIC_READ,
+                                                      WICDecodeMetadataCacheOnLoad, &decoder)))
+            break;
+        if (FAILED(decoder->GetFrame(0, &frame)))
+            break;
+        UINT src_w = 0, src_h = 0;
+        if (FAILED(frame->GetSize(&src_w, &src_h)) || src_w < target_w || src_h < target_h)
+            break;
+        WICRect rect = {};
+        rect.X = static_cast<INT>((src_w - target_w) / 2);
+        rect.Y = static_cast<INT>((src_h - target_h) / 2);
+        rect.Width = static_cast<INT>(target_w);
+        rect.Height = static_cast<INT>(target_h);
+        if (FAILED(factory->CreateBitmapClipper(&clipper)))
+            break;
+        if (FAILED(clipper->Initialize(frame, &rect)))
+            break;
+        if (FAILED(factory->CreateStream(&stream)))
+            break;
+        if (FAILED(stream->InitializeFromFilename(dst_path.c_str(), GENERIC_WRITE)))
+            break;
+        if (FAILED(factory->CreateEncoder(GUID_ContainerFormatJpeg, nullptr, &encoder)))
+            break;
+        if (FAILED(encoder->Initialize(stream, WICBitmapEncoderNoCache)))
+            break;
+        if (FAILED(encoder->CreateNewFrame(&enc_frame, nullptr)))
+            break;
+        if (FAILED(enc_frame->Initialize(nullptr)))
+            break;
+        if (FAILED(enc_frame->SetSize(target_w, target_h)))
+            break;
+        WICPixelFormatGUID fmt = GUID_WICPixelFormat24bppBGR;
+        enc_frame->SetPixelFormat(&fmt);
+        if (FAILED(enc_frame->WriteSource(clipper, nullptr)))
+            break;
+        if (FAILED(enc_frame->Commit()))
+            break;
+        if (FAILED(encoder->Commit()))
+            break;
+        ok = true;
+    } while (false);
+    if (enc_frame)
+        enc_frame->Release();
+    if (encoder)
+        encoder->Release();
+    if (stream)
+        stream->Release();
+    if (clipper)
+        clipper->Release();
+    if (frame)
+        frame->Release();
+    if (decoder)
+        decoder->Release();
+    if (factory)
+        factory->Release();
+    if (did_init)
+        CoUninitialize();
+    return ok;
+}
+
 // One capture attempt. Shared step body: the datum-display guard writes its
 // restore evidence into `outcome` by reference, so every exit path - failed
 // steps included - leaves the original display state restored.
@@ -589,7 +692,8 @@ static void capture_preview_steps(ProMdl model, const std::wstring &file, bool a
     }
 
     if (!repaint_bound_window(outcome.window, outcome, zoom, model, has_target, target_mm,
-                              apply_view_matrix ? view_matrix : nullptr, tight_fit))
+                              apply_view_matrix ? view_matrix : nullptr, tight_fit, width_inches,
+                              height_inches))
         return;
 
     if (file.size() >= PRO_PATH_SIZE) {
@@ -597,10 +701,68 @@ static void capture_preview_steps(ProMdl model, const std::wstring &file, bool a
         outcome.failed_code = PRO_TK_BAD_INPUTS;
         return;
     }
-    ProPath output;
-    wcscpy_s(output, PRO_PATH_SIZE, file.c_str());
-    int code = ProRasterFileWrite(outcome.window, PRORASTERDEPTH_24, width_inches, height_inches,
+    // BUG-292 (N3): When tight_fit is requested with a wide or tall pixel aspect ratio
+    // that differs from Creo's ~1.185:1 graphics window, ProRasterFileWrite pillarboxes
+    // or letterboxes the model into a small central strip. If the model fits comfortably
+    // within the requested short dimension at full long-dimension fill, capture at the
+    // native window aspect ratio and center-crop via WIC to the exact requested size.
+    const double win_aspect = 1000.0 / 843.75;
+    const double req_aspect = (height_inches > 0.0) ? (width_inches / height_inches) : win_aspect;
+    bool use_overscan_crop = false;
+    double capture_w = width_inches;
+    double capture_h = height_inches;
+    if (tight_fit && outcome.has_tight_used_span && type == PRORASTERTYPE_JPEG &&
+        width_inches > 0.0 && height_inches > 0.0) {
+        if (req_aspect > win_aspect + 0.05) {
+            const double cand_h = width_inches / win_aspect;
+            const double model_h_in = (outcome.tight_used_virtual_h / 843.75) * cand_h;
+            if (model_h_in <= height_inches * 0.92) {
+                capture_w = width_inches;
+                capture_h = cand_h;
+                use_overscan_crop = true;
+            }
+        } else if (req_aspect < win_aspect - 0.05) {
+            const double cand_w = height_inches * win_aspect;
+            const double model_w_in = (outcome.tight_used_virtual_w / 1000.0) * cand_w;
+            if (model_w_in <= width_inches * 0.92) {
+                capture_w = cand_w;
+                capture_h = height_inches;
+                use_overscan_crop = true;
+            }
+        }
+    }
+
+    int code = PRO_TK_GENERAL_ERROR;
+    if (use_overscan_crop) {
+        const std::wstring overscan = file + L".overscan.jpg";
+        if (overscan.size() < PRO_PATH_SIZE) {
+            ProPath tmp_out;
+            wcscpy_s(tmp_out, PRO_PATH_SIZE, overscan.c_str());
+            code = ProRasterFileWrite(outcome.window, PRORASTERDEPTH_24, capture_w, capture_h,
+                                      PRORASTERDPI_100, type, tmp_out);
+            if (code == PRO_TK_NO_ERROR) {
+                const UINT tw = static_cast<UINT>(std::llround(width_inches * 100.0));
+                const UINT th = static_cast<UINT>(std::llround(height_inches * 100.0));
+                if (preview_center_crop_jpeg(overscan, file, tw, th)) {
+                    outcome.aspect_crop_applied = true;
+                } else {
+                    use_overscan_crop = false;
+                }
+            } else {
+                use_overscan_crop = false;
+            }
+            std::error_code rm_ec;
+            std::filesystem::remove(overscan, rm_ec);
+        } else {
+            use_overscan_crop = false;
+        }
+    }
+    if (!use_overscan_crop) {
+        ProPath output;
+        wcscpy_s(output, PRO_PATH_SIZE, file.c_str());
+        code = ProRasterFileWrite(outcome.window, PRORASTERDEPTH_24, width_inches, height_inches,
                                   PRORASTERDPI_100, type, output);
+    }
     outcome.raster_code = code;
     preview_record(outcome, "raster", code);
     if (code != PRO_TK_NO_ERROR)
@@ -694,6 +856,9 @@ static nlohmann::json preview_outcome_json(const PreviewStepOutcome &outcome) {
         {"window_matches_model", outcome.window_matches_model},
         {"current_window_matches", outcome.current_window_matches},
         {"view_matrix_matches", outcome.view_matrix_matches},
+        {"effective_zoom", outcome.skipped_no_geometry ? nlohmann::json(nullptr)
+                                                       : nlohmann::json(outcome.effective_zoom)},
+        {"aspect_crop_applied", outcome.aspect_crop_applied},
         {"codes", codes},
         {"failed_step", outcome.failed_step.empty() ? nlohmann::json(nullptr)
                                                     : nlohmann::json(outcome.failed_step)},
