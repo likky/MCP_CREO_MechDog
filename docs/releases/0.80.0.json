@@ -4,7 +4,7 @@
   "previous_version": "0.79.0",
   "previous_release_tag": "v0.79.0",
   "previous_release_commit": "06f935ba0ac8cd0fa349198f04845b2a537b80d0",
-  "remote_verification": "pending",
+  "remote_verification": "verified",
   "delivery_ids": [
     "BUG-293",
     "FEAT-169"
