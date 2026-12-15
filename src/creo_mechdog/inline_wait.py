@@ -66,6 +66,7 @@ def _merge_terminal_receipt(
     submit_receipt: dict[str, Any],
     terminal: dict[str, Any],
     elapsed_ms: int,
+    detail: str | None = None,
 ) -> dict[str, Any]:
     merged = dict(terminal)
     for key in _PRESERVED_SUBMIT_KEYS:
@@ -76,6 +77,8 @@ def _merge_terminal_receipt(
         for key in ("saved_file_reloaded_and_verified", "verify_mode", "rollback_succeeded"):
             if key not in merged and key in res:
                 merged[key] = res[key]
+    if detail:
+        merged["response_detail"] = detail
     merged["inline_completed"] = True
     merged["inline_wait_ms"] = elapsed_ms
     merged["wait_mode"] = "inline"
@@ -131,7 +134,7 @@ async def await_terminal_if_requested(
             latest_status = current.get("status", latest_status)
             if latest_status in TERMINAL_STATUSES:
                 elapsed_ms = int(round((time.monotonic() - start) * 1000))
-                return _merge_terminal_receipt(receipt, current, elapsed_ms)
+                return _merge_terminal_receipt(receipt, current, elapsed_ms, detail=detail)
         remaining = deadline - time.monotonic()
         if remaining <= 0.0:
             break
@@ -143,4 +146,10 @@ async def await_terminal_if_requested(
         out["status"] = latest_status
     out["inline_completed"] = False
     out["inline_wait_ms"] = elapsed_ms
+    if detail and out.get("response_detail") != detail:
+        out["requested_response_detail"] = detail
+        out["response_detail_note"] = (
+            f"Queued submit receipts use {out.get('response_detail', 'compact')} shape while the "
+            f"job is running; pass detail='{detail}' to creo_get_job once completed."
+        )
     return out

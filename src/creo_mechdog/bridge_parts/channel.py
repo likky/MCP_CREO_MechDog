@@ -178,13 +178,26 @@ class ToolkitBusy(RuntimeError):
     def __init__(self, message: str | None = None, *, holder: dict | None = None):
         holder = holder or {}
         job_id = holder.get("job_id")
-        guidance = (
-            f"Poll creo_get_job(job_id='{job_id}', detail='compact') until terminal; "
-            "inspect unknown_outcome before retrying. "
-            if job_id
-            else "No occupying job could be determined; the owner may be a session probe, "
-            "build or another client. "
-        )
+        holder_pid = holder.get("pid")
+        same_client_process = holder_pid == os.getpid() if isinstance(holder_pid, int) else None
+        if same_client_process is True:
+            guidance = (
+                f"A parallel MCP tool call from this same client session is holding the single "
+                f"Toolkit channel (blocking_job_id={job_id!r}); do not invoke multiple MCP tools "
+                "in parallel—wait for the in-flight call to finish before issuing the next one. "
+            )
+        elif job_id:
+            guidance = (
+                f"Poll creo_get_job(job_id='{job_id}', detail='compact') until terminal "
+                "(if blocking_model_id belongs to another client/model sharing this Creo session, "
+                "simply wait retry_after_seconds and retry instead of modifying their model); "
+                "inspect unknown_outcome before retrying. "
+            )
+        else:
+            guidance = (
+                "No occupying job could be determined; the owner may be a session probe, "
+                "build or another client. "
+            )
         guidance += (
             "This request was not accepted. A suggested retry interval is 5 seconds, not "
             "a completion estimate; retry only when the occupying operation has finished. "
@@ -198,6 +211,7 @@ class ToolkitBusy(RuntimeError):
             "blocking_job_id": job_id,
             "blocking_model_id": holder.get("model_id"),
             "blocking_operation": holder.get("operation"),
+            "same_client_process": same_client_process,
             "owner_snapshot": holder or None,
             "owner_determined": bool(holder),
             "retry_after_seconds": 5,

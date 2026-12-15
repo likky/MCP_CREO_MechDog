@@ -97,6 +97,18 @@ async def creo_new_loft_part(
     )
     if plan_file_record is not None and isinstance(result, dict):
         result["plan_file"] = plan_file_record
+    if (
+        isinstance(result, dict)
+        and response_detail in ("summary", "poll")
+        and result.get("response_detail") != response_detail
+        and not result.get("inline_completed")
+    ):
+        result["requested_response_detail"] = response_detail
+        result.setdefault(
+            "response_detail_note",
+            f"Queued submit receipts use {result.get('response_detail', 'compact')} shape while "
+            f"the job is running; pass detail='{response_detail}' to creo_get_job once completed.",
+        )
     return result
 
 
@@ -134,6 +146,10 @@ async def creo_execute_plan(
 ) -> dict[str, Any]:
     """Execute an ordered general feature plan. Omit model_id to create a new model of
     model_type ("part" by default).
+
+    In compact tool profile (20 tools), solid dress-ups and thin/shell features such as
+    round, chamfer, shell, draft, hole, mirror, pattern, and extrude(thin=...) are all
+    available directly as operations inside creo_execute_plan without separate standalone tools.
 
     wait_seconds controls bounded inline waiting on submit (default 12 s, capped at 25 s; pass
     wait_seconds=0 to return the queued job_id immediately). For longer jobs that return
@@ -291,6 +307,18 @@ async def creo_execute_plan(
     )
     if plan_file_record is not None and isinstance(result, dict):
         result["plan_file"] = plan_file_record
+    if (
+        isinstance(result, dict)
+        and response_detail in ("summary", "poll")
+        and result.get("response_detail") != response_detail
+        and not result.get("inline_completed")
+    ):
+        result["requested_response_detail"] = response_detail
+        result.setdefault(
+            "response_detail_note",
+            f"Queued submit receipts use {result.get('response_detail', 'compact')} shape while "
+            f"the job is running; pass detail='{response_detail}' to creo_get_job once completed.",
+        )
     return result
 
 

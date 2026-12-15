@@ -1147,6 +1147,40 @@ DeviationPolicy resolve_geometry_tolerance(const J &op, const std::string &mode,
             return {INCLINED_PLANE_DEFAULT_TOLERANCE_MM, true, "inclined_plane_default",
                     strict_position};
         }
+        // BUG-296: meter-scale b_spline profiles (e.g. control points at Z=-5600 mm
+        // on a ship hull) can exhibit ~0.002-0.003 mm (~5e-7 relative) quantization
+        // drift when ProSectionSolveRigid falls back to ProSectionAutodim. Widen the
+        // automatic floor proportionally (capped at 0.05 mm) only for b_spline sketches
+        // whose coordinates exceed 1000 mm, keeping mm-scale parts at 0.0005 mm.
+        bool has_bspline = false;
+        double max_abs_coord = 0.0;
+        if (op.contains("entities") && op["entities"].is_array()) {
+            for (const auto &ent : op["entities"]) {
+                if (!ent.is_object() || ent.value("type", std::string()) != "b_spline")
+                    continue;
+                has_bspline = true;
+                auto scan_pts = [&](const char *key) {
+                    if (!ent.contains(key) || !ent[key].is_array())
+                        return;
+                    for (const auto &pt : ent[key]) {
+                        if (pt.is_array()) {
+                            for (const auto &v : pt) {
+                                if (v.is_number())
+                                    max_abs_coord = std::max(max_abs_coord, fabs(v.get<double>()));
+                            }
+                        }
+                    }
+                };
+                scan_pts("control_points");
+                scan_pts("through_points");
+            }
+        }
+        if (has_bspline && max_abs_coord > 1000.0) {
+            const double scaled_floor = std::min(0.05, max_abs_coord * 1e-6);
+            if (derived_tol < scaled_floor) {
+                return {scaled_floor, true, "bspline_scale_default", strict_position};
+            }
+        }
         return {derived_tol, true, derived_source, strict_position};
     }
     return {0.001, false, "default_autodim", false};

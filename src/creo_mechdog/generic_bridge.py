@@ -1679,7 +1679,8 @@ def submit(
     ):
         readonly = True
         readonly_source = "inspection_only_plan"
-    with bridge.toolkit_lock(operation="submit", model_id=model_id):
+    pre_job_id = uuid.uuid4().hex
+    with bridge.toolkit_lock(operation="submit", job_id=pre_job_id, model_id=model_id):
         new = model_id is None
         if new:
             if model_type not in ("part", "sheetmetal", "assembly", "drawing"):
@@ -2061,7 +2062,7 @@ def submit(
                 raise ValueError("Seed bytes changed after preflight. No job was created.")
         if new:
             (path / "output").mkdir(parents=True)
-        job_id = uuid.uuid4().hex
+        job_id = pre_job_id
         directory = bridge.job_path(job_id)
         directory.mkdir(parents=True)
         (directory / "output").mkdir()
@@ -2410,6 +2411,55 @@ def run_generic_job(job_id: str, manifest: dict):
                         inputs=request["operations"],
                         is_new_model=bool(request.get("new")),
                     )
+                    # FEAT-170: propagate plan-level mirror expansion metadata onto
+                    # each expanded op and job summary, and bubble BUG-294 analytic
+                    # plane reuse warnings into top-level warnings.
+                    operation_results.annotate_mirror_expansion(
+                        result, request.get("mirror_adaptation")
+                    )
+                    operation_results.annotate_plane_reuse_warnings(result)
+                    if isinstance(result.get("name_conflict"), dict) or isinstance(
+                        result.get("replaced_existing"), dict
+                    ):
+                        target_name = str(model.get("model_name") or "").lower()
+                        current_id = str(model.get("model_id") or "")
+                        reg_matches: list[dict] = []
+                        if target_name and MODELS.is_dir():
+
+                            def _safe_mtime(p: Path) -> float:
+                                try:
+                                    return p.stat().st_mtime
+                                except OSError:
+                                    return 0.0
+
+                            for reg_path in sorted(
+                                MODELS.glob("*/model.json"),
+                                key=_safe_mtime,
+                                reverse=True,
+                            ):
+                                try:
+                                    rec = bridge.read_json(reg_path)
+                                except Exception:
+                                    continue
+                                if (
+                                    isinstance(rec, dict)
+                                    and str(rec.get("model_name") or "").lower() == target_name
+                                    and str(rec.get("model_id") or "") != current_id
+                                ):
+                                    reg_matches.append(
+                                        {
+                                            "model_id": rec.get("model_id"),
+                                            "status": rec.get("status"),
+                                            "updated_at": rec.get("updated_at")
+                                            or rec.get("created_at"),
+                                            "last_job": rec.get("last_job"),
+                                        }
+                                    )
+                                    if len(reg_matches) >= 5:
+                                        break
+                        operation_results.annotate_name_conflict_registry(
+                            result, registry_matches=reg_matches
+                        )
                     # BUG-120/D4.4: a confirmed panel exit is the only result-side
                     # evidence that frees the session guard.
                     _retire_panel_guard_after_result(job_id, result)

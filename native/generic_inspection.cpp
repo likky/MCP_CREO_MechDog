@@ -593,6 +593,57 @@ static ProError inspect_surface(ProSurface surface, ProError status, ProAppData 
             item["radius"] = p->srf_shape.cylinder.radius;
             item["origin"] = xyz(p->srf_shape.cylinder.origin);
             item["axis"] = xyz(p->srf_shape.cylinder.e3);
+            item["axis_origin_kind"] = "surface_frame";
+            const V cyl_o = {p->srf_shape.cylinder.origin[0], p->srf_shape.cylinder.origin[1],
+                             p->srf_shape.cylinder.origin[2]};
+            const V cyl_a = normalized({p->srf_shape.cylinder.e3[0], p->srf_shape.cylinder.e3[1],
+                                        p->srf_shape.cylinder.e3[2]});
+            double t_min = std::numeric_limits<double>::infinity();
+            double t_max = -std::numeric_limits<double>::infinity();
+            const double u_vals[2] = {p->uv_min[0], p->uv_max[0]};
+            const double v_vals[2] = {p->uv_min[1], p->uv_max[1]};
+            for (double u_val : u_vals) {
+                for (double v_val : v_vals) {
+                    ProUvParam uv = {u_val, v_val};
+                    Pro3dPnt pt;
+                    ProVector d1[2], d2[3], nrm;
+                    if (ProSurfaceXyzdataEval(surface, uv, pt, d1, d2, nrm) == PRO_TK_NO_ERROR) {
+                        const double t = (pt[0] - cyl_o[0]) * cyl_a[0] +
+                                         (pt[1] - cyl_o[1]) * cyl_a[1] +
+                                         (pt[2] - cyl_o[2]) * cyl_a[2];
+                        if (std::isfinite(t)) {
+                            t_min = std::min(t_min, t);
+                            t_max = std::max(t_max, t);
+                        }
+                    }
+                }
+            }
+            if (!(std::isfinite(t_min) && std::isfinite(t_max) && t_max >= t_min)) {
+                for (int mask = 0; mask < 8; ++mask) {
+                    const double px = (mask & 1) ? p->xyz_max[0] : p->xyz_min[0];
+                    const double py = (mask & 2) ? p->xyz_max[1] : p->xyz_min[1];
+                    const double pz = (mask & 4) ? p->xyz_max[2] : p->xyz_min[2];
+                    const double t = (px - cyl_o[0]) * cyl_a[0] + (py - cyl_o[1]) * cyl_a[1] +
+                                     (pz - cyl_o[2]) * cyl_a[2];
+                    if (std::isfinite(t)) {
+                        t_min = std::min(t_min, t);
+                        t_max = std::max(t_max, t);
+                    }
+                }
+            }
+            if (std::isfinite(t_min) && std::isfinite(t_max) && t_max >= t_min) {
+                const double scale_mm = inspect_mm_scale_known ? inspect_mm_scale : 1.0;
+                const V p_start = add(cyl_o, scale(cyl_a, t_min));
+                const V p_end = add(cyl_o, scale(cyl_a, t_max));
+                const V p_mid = add(cyl_o, scale(cyl_a, 0.5 * (t_min + t_max)));
+                item["axis_start_mm"] =
+                    J::array({p_start[0] * scale_mm, p_start[1] * scale_mm, p_start[2] * scale_mm});
+                item["axis_end_mm"] =
+                    J::array({p_end[0] * scale_mm, p_end[1] * scale_mm, p_end[2] * scale_mm});
+                item["axis_midpoint_mm"] =
+                    J::array({p_mid[0] * scale_mm, p_mid[1] * scale_mm, p_mid[2] * scale_mm});
+                item["axis_span_mm"] = (t_max - t_min) * scale_mm;
+            }
         }
     }
     ProSmtSurfType st;

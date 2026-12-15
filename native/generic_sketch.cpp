@@ -131,10 +131,12 @@ static Frame sketch_frame(const J &op) {
             ProSelectionFree(&s);
         }
     } else if (!p.contains("reference") || p.at("reference").is_null()) {
-        // FEAT-158 (P1-1): reference-free analytic sketch plane.
+        // FEAT-158 (P1-1) / BUG-294: reference-free analytic sketch plane.
         analytic_plane = true;
-        f.surface = build_analytic_sketch_plane_surface(p, helper_label(), helper_label(),
-                                                        analytic_requested_n);
+        f.analytic_plane = true;
+        f.surface = build_analytic_sketch_plane_surface(
+            p, helper_label(), helper_label(), analytic_requested_n, &f.plane_reused,
+            &f.reused_principal_plane, &f.origin_normal_offset_mm);
     } else {
         ProSelection s = resolve(p.at("reference"));
         ProModelitem mi;
@@ -1548,20 +1550,38 @@ static J sketch_attempt(const J &op, const J &approximations, const char *force_
                 if (et == "arc" || et == "b_spline")
                     has_arc_or_bspline = true;
             }
+            // BUG-295: inclined analytic planes (!frame.orientation_exact) can trigger
+            // redundant inferred constraints in ProSectionSolve and fall back to
+            // ProSectionAutodim with tens of mm of drift on large-coordinate polygons.
+            // Lock them rigidly via ProSectionSolveRigid before falling back to
+            // coordinate dimensions, matching arc/b_spline profiles.
+            const bool prefer_rigid_solve = has_arc_or_bspline || !frame.orientation_exact;
             bool rigid_solved = false;
             J pre_rigid_targets = nullptr;
-            if (has_arc_or_bspline) {
+            if (prefer_rigid_solve) {
                 // BUG-278: set tight 1e-9 mm epsilon BEFORE ProSectionSolveRigid
-                // so high-precision (6-decimal) arc centres and B-spline control
-                // points are not snapped/shifted by Creo's looser default epsilon.
+                // so high-precision (6-decimal) arc centres, B-spline control points,
+                // and inclined-plane vertices are not shifted by Creo's looser default epsilon.
                 CK(ProSectionEpsilonSet(section, 0.000000001));
                 pre_rigid_targets = section_target_snapshot(section, entities);
                 ProWSecerror rigid_error = nullptr;
                 if (ProSecerrorAlloc(&rigid_error) == PRO_TK_NO_ERROR) {
                     ProError rigid_code = ProSectionSolveRigid(section, &rigid_error);
                     log("SKETCH_RIGID_SOLVE=%d\n", (int)rigid_code);
+                    if (rigid_code != PRO_TK_NO_ERROR) {
+                        // BUG-295: on meter-scale sketches (e.g. 4.5 m frigate plates at
+                        // X=80 m), 1e-9 mm epsilon can underflow Creo's rigid solver; retry
+                        // with 1e-4 mm epsilon before falling back to coordinate dimensions.
+                        CK(ProSectionEpsilonSet(section, 0.0001));
+                        ProSecerrorFree(&rigid_error);
+                        if (ProSecerrorAlloc(&rigid_error) == PRO_TK_NO_ERROR) {
+                            rigid_code = ProSectionSolveRigid(section, &rigid_error);
+                            log("SKETCH_RIGID_SOLVE_RELAXED=%d\n", (int)rigid_code);
+                        }
+                    }
                     rigid_solved = rigid_code == PRO_TK_NO_ERROR;
-                    ProSecerrorFree(&rigid_error);
+                    if (rigid_error)
+                        ProSecerrorFree(&rigid_error);
                 }
             }
             if (rigid_solved) {
@@ -1792,6 +1812,7 @@ static J sketch_attempt(const J &op, const J &approximations, const char *force_
                            {"geometry_deviation", geometry_deviation},
                            {"section_location", section_location},
                            {"entity_ids", ids}};
+        append_analytic_plane_receipt(sketch_result, frame);
         // BUG-187: warn when an implicit dictionary sketch plane (no explicit
         // v_axis and no flip=true) resolves to the opposite normal of one of the
         // canonical principal frames (XY=+Z, XZ=-Y, YZ=+X), preventing silent

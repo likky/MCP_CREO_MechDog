@@ -124,6 +124,19 @@
 - **总装 5 件全 `fixed` + 13 元组转置为行向量**：先 Gram-Schmidt（残差 9.4e-7→2e-16），`rotation_matrix` 行 = TXT 列（局部轴像），平移 m×1000；TXT 零件质心预演 CG 残差 0.00015 mm，实测组装 V=3401.7245（件和 11 位闭合）、包络 18.7076×55.3125×74.9114 → 0.79.0，job `d91c1101…` → 与 0.72/0.73 一致
 - **schema 小坑（FEAT-169 已修复）**：**FEAT-169 起 `circle` 实体同时接受 `radius` 与 `diameter` 别名**，缺字段时明确列出 `name, center, radius (or diameter)`；`round.md` 示例已统一为 `size` → 0.79.0 → **已并入 sketch.md / round.md**
 
+## 2026-12-15 · 指甲刀 v2.8 · 0.80.0 五件 + 总装复建（两处静默错误与 BUG-294/FEAT-170 修复）
+- **解析平面 `origin` 分量写错导致复用主平面（BUG-294 已补回执与告警）**：`{origin:[0,0,1.9],normal:[0,1,0],u_axis:[1,0,0]}` 中法向是 Y 轴，把 1.9 写进 Z 分量导致 `dot(origin, normal)=0`（法向偏距为 0，仅面内平移 Z=1.9），支撑面复用 XZ 主平面（`surface_id=4`），凸台落在 Y ±0.6（应为 `origin:[0,1.9,0]` 或 `plane="XZ", offset=1.9`）。**BUG-294 起**回执新增 `plane_reused`、`reused_principal_plane`、`origin_normal_offset_mm` 与 `plane_reuse_warning`（透出至顶层 `warnings`）。证据 job `a98bae1d…` vs `66e0d2a0…` → **已并入 planes.md**
+- **180° 半圆弧用劣弧规则会静默取反（BUG-294 已补 `ARC_SEMICIRCLE_DIRECTION_AMBIGUOUS` 告警）**：P02 槽底半圆（R2.5，dir=+1）在 (u,v)→(u,0,−v) 镜像映射下取反后构成合法闭合凹形（非自交），`closed_contour_count=1`、`max_endpoint_gap_mm=0`、`section_area_agreement` 全绿，切除量 38.97（应 58.61）。修法：在**规格书坐标系内**按 dir 定中点、再把中点随端点一起映射（镜像映射手性会翻）。证据 job `8a83b458…` → `b2c91243…` → **已并入 sketch.md / job_results.md**
+- **规格书斜面法线与其 v 轴不正交会被准入直接拒收**（`plane.normal must be perpendicular to both u_axis and v_axis`），按 u×v 反解修正符号即可；本次 P03/P04 的 Ø6.054 孔轴实测 (0,0.99862,−0.05248) 过 (0,1.476,−5.464)，与 D018 精确吻合 → 0.80.0。
+- **`creo_inspect_model` 圆柱面 `origin` 是面参考点不是轴心（FEAT-170 已补 `axis_origin_kind` / `axis_midpoint_mm` / `axis_start_mm` / `axis_end_mm` / `axis_span_mm`）**：旧版需 `origin + t·axis` 反解，FEAT-170 起直接读 `axis_midpoint_mm` / `axis_span_mm` → **已并入 job_results.md**
+- **P05 体积 −1.81% 是规格书自洽性问题，不是建模偏差**：按动作 1–5 解析核对 192.423+2×14.137−2×7.246−146.041=60.163，与内核逐位一致；Y=±2.4737 是 R1.2 圆角把顶面吃光后 Ø6.1 削出的刀口边，非误差 → 0.80.0。
+- **P03 体积 +3.43% 来自 P03.S1 seg 8（2 点样条）缺形状信息**：按 SEG 行算截面 94.919（内核 94.917 吻合 0.0025%），而正文端面实测 88/92；同花瓣轮廓的 P04 只 −0.12% → 0.80.0。
+
+## 2026-12-15 · 简易护卫舰 · 0.80.0 实战与 BUG-295/FEAT-171 修复
+- **倾斜解析平面直线多边形 58 mm 漂移（BUG-295 已修复）**：护卫舰艏部围板 `sk_bwcurv_p7`（X=80.3 m 处 4.47 m × 3.68 m 倾斜四边形）在 0.80.0 上跳过 `ProSectionSolveRigid`，`ProSectionSolve` 报“发现多余尺寸”后退回 `ProSectionAutodim` 产生 58.27 mm 漂移；切 `autodim` 报 `AutodimensionSketch code -1`（jobs `7f9fea36…`/`783c6608…`）。**BUG-295 起**所有倾斜解析平面（`!orientation_exact`）默认走 `ProSectionSolveRigid` 零漂移锁定坐标，且 `AutodimensionSketch` 失败附带完整求解器与参考诊断 → **已并入 planes.md**
+- **compact 模式 20 工具集仍支持圆角/倒角/抽壳/薄壁拉伸**：它们都在 `creo_execute_plan` 的 `operations[]` 内（`round`/`chamfer`/`shell`/`draft`/`extrude(thin=...)`），无需独立工具 → **已并入 job_results.md**
+- **无多向拔模与无回调放样时的近似配方与边界**：① 矩形非均匀收窄方锥塔（3×3 m → 1.6×1.2 m）可用 XZ 梯形拉伸 + 两侧 Y 向三角楔贯穿切除精确拼出；② 无回调放样时，双弧曲面舷墙可拆每侧 8 块倾斜薄板近似、7 截面球鼻艏可用多段椭圆拉伸叠接近似，但须在交付说明中明确标注“折线/台阶近似”，不可宣称与源曲面工程级一致 → 0.80.0，job `d2379613…`
+
 ## 2026-12-15 ?? ? ????????b_spline ???? / fairness ?????
 - **??? `b_spline` ?????? `profile.analysis=complete` ? `section_area_agreement`**?? `control_points` ?? `weights` ?? `evaluate_bspline` ?? `max(64, 16?????)` ?????? NURBS/????? unsupported???? `fixcheck_b2`?job `aaf6f438?`?analytic 237.793648 vs kernel 237.788219??0.0023%??`nail_v28_p04b2`?job `5ad765bd?`??? 91.407658 vs 91.407859?+0.0002%??V ?0.123%?A ?0.006%??? 0.059 mm??? `analytic_mm2` ???????????????
 - **`BSPLINE_FAIRNESS_WARNING` ???????? `curve_overshoot_mm`?`max(32, 8?????)` ????**?`bbox_overshoot_mm` ???????????? 3 ????? `bbox=2.643mm` ? `curve=0` ? ????????????? y=0??? +Y??? y?[?1.924,1.924]??? `curve_overshoot_mm=1.92`?`fixcheck_c`?job `61b43ad6?`??????????????????????

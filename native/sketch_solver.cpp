@@ -109,11 +109,43 @@ J solve_profile(ProSection section, const J &op) {
                 for (int j = 0; j < n; j++)
                     log("COORDINATE_CONSTRAINT_REF id=%d entity=%d sense=%d\n", ids[i], entities[j],
                         points[j]);
+                auto is_ref_ent = [&](int eid) -> bool {
+                    ProBoolean is_proj = PRO_B_FALSE;
+                    if (ProSectionEntityIsProjection(section, eid, &is_proj) == PRO_TK_NO_ERROR &&
+                        is_proj == PRO_B_TRUE)
+                        return true;
+                    Pro2dEntdef *ed = nullptr;
+                    bool is_csys = false;
+                    if (ProSectionEntityGet(section, eid, &ed) == PRO_TK_NO_ERROR && ed) {
+                        is_csys = (ed->type == PRO_2D_COORD_SYS);
+                    }
+                    return is_csys;
+                };
+                bool deny = (type == PRO_CONSTRAINT_TANGENT_ENTS ||
+                             type == PRO_CONSTRAINT_COLLINEAR_LINES);
+                if (!deny &&
+                    (type == PRO_CONSTRAINT_HORIZONTAL_ENT ||
+                     type == PRO_CONSTRAINT_VERTICAL_ENT) &&
+                    entities && n == 1 && !is_ref_ent(entities[0])) {
+                    deny = true;
+                }
+                // BUG-295: in coordinates mode, endpoints are already pinned by explicit
+                // coordinate dimensions. An inferred SAME_POINT / PNT_ON_ENT between a
+                // user entity and a reference/csys entity (e.g. a vertex at (0,0) snapping
+                // to the section CSYS) causes "redundant dimensions" (-1) and makes
+                // fallback ProSectionAutodim distort large inclined-plane sketches by tens
+                // of mm. Deny only user-to-reference coincidence while keeping user-to-user
+                // loop closure intact.
+                if (!deny &&
+                    (type == PRO_CONSTRAINT_SAME_POINT || type == PRO_CONSTRAINT_PNT_ON_ENT) &&
+                    entities && n == 2 && is_ref_ent(entities[0]) != is_ref_ent(entities[1])) {
+                    deny = true;
+                }
                 if (entities)
                     ProArrayFree((ProArray *)&entities);
                 if (points)
                     ProArrayFree((ProArray *)&points);
-                if (type == PRO_CONSTRAINT_TANGENT_ENTS || type == PRO_CONSTRAINT_COLLINEAR_LINES)
+                if (deny)
                     CK(ProSectionConstraintDeny(section, ids[i]));
             }
             if (ids)
@@ -167,7 +199,23 @@ J solve_profile(ProSection section, const J &op) {
                 }
                 throw std::runtime_error(detail);
             }
-            check(autodim_code, "AutodimensionSketch");
+            if (autodim_code != PRO_TK_NO_ERROR) {
+                // BUG-295: surface solver and reference context when AutodimensionSketch
+                // fails in autodim/non-coordinate mode (e.g. inclined analytic planes)
+                // instead of a bare code -1.
+                J staged = has_staged_operation_result ? staged_operation_result : J::object();
+                staged["solver"] = sketch_solver_receipt(info);
+                if (last_sketch_reference_info.is_object())
+                    staged["section_references"] = last_sketch_reference_info;
+                stage_operation_result(staged);
+                std::string detail = "AutodimensionSketch failed with code " +
+                                     std::to_string((int)autodim_code) + " (mode=" + mode +
+                                     ", initial_solve=" + std::to_string((int)initial_solve) +
+                                     "); switch to dimensioning='coordinates' or 'auto' so the "
+                                     "solver can lock authored coordinates rigidly without "
+                                     "autodimensioning";
+                throw std::runtime_error(detail);
+            }
         } else
             log("AutodimensionSketch=SKIPPED_COMPLETE_COORDINATE_DIMENSIONS\n");
         ProError regenerated = ProSectionRegenerate(section, &error);

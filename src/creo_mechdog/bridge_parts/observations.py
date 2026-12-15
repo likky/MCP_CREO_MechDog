@@ -455,3 +455,17 @@ def note_native_outcome(runtime: BridgeRuntime, manifest: dict) -> None:
             toolkit_code=toolkit_code,
             message=message,
         )
+    elif (
+        manifest.get("status") == "succeeded"
+        and result.get("connected") is True
+        and result.get("toolkit_code") in (None, 0)
+        and result.get("disconnect_code") in (None, 0)
+    ):
+        # BUG-295: a cleanly completed native job proves live Toolkit connectivity;
+        # refresh toolkit_health.json to connected=True (preserving callback/host
+        # metadata) so a stale recheck_required from an earlier failure does not
+        # keep blocking subsequent execute_plan submissions.
+        module.record_channel_health(
+            True,
+            observed_at=manifest.get("finished_at") or module.now(),
+        )

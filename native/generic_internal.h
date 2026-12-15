@@ -73,6 +73,10 @@ struct Frame {
     V origin, u, v, n;
     int surface, orientation;
     bool orientation_exact = false;
+    bool analytic_plane = false;
+    bool plane_reused = false;
+    std::string reused_principal_plane;
+    double origin_normal_offset_mm = 0.0;
 };
 
 struct VolumeProbe {

@@ -561,8 +561,8 @@ def validate_operations(operations: list[dict]) -> list[dict]:
         sketch_warnings: list[dict[str, Any]] = []
         for entry in dir_receipt:
             sweep_deg = float(entry.get("sweep_deg") or 0.0)
+            arc_dir = int(entry.get("dir", 1))
             if sweep_deg > 180.0 + 1e-6:
-                arc_dir = int(entry.get("dir", 1))
                 severity = "high" if sweep_deg > 300.0 else "medium"
                 sketch_warnings.append(
                     {
@@ -581,6 +581,32 @@ def validate_operations(operations: list[dict]) -> list[dict]:
                         ),
                     }
                 )
+            elif abs(sweep_deg - 180.0) <= 0.1:
+                # BUG-294 / BUG-296: 180-deg semicircles have no minor/major distinction;
+                # warn only when no dir and no three_points on_arc point were supplied
+                # (source=='default', silently defaulting to dir=+1). Explicit three_points
+                # arcs already require a non-collinear on_arc point and are unambiguous.
+                arc_source = entry.get("source")
+                if arc_source == "default":
+                    sketch_warnings.append(
+                        {
+                            "code": "ARC_SEMICIRCLE_DIRECTION_AMBIGUOUS",
+                            "severity": "high",
+                            "op_index": index,
+                            "label": operation.get("label"),
+                            "entity": entry["entity"],
+                            "sweep_deg": entry["sweep_deg"],
+                            "dir": arc_dir,
+                            "source": arc_source,
+                            "suggested_fix": {"name": entry["entity"], "dir": -arc_dir},
+                            "message": (
+                                f"Arc '{entry['entity']}' sweeps {sweep_deg:.2f} deg (180 deg "
+                                "semicircle) with no explicit dir or three_points; direction "
+                                f"defaulted to dir={arc_dir}. Specify dir (+1/-1) or "
+                                "three_points=[start, on_arc, end] to remove ambiguity."
+                            ),
+                        }
+                    )
         # FEAT-156: publish b_spline fit residual (for through_points) and
         # control-polygon fairness metrics, warning when control points
         # overshoot the reference bounding box (e.g. chord-length oscillation).

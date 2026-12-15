@@ -11,8 +11,16 @@ static J measured_bbox_mm(const J &state) {
     if (!scale.known)
         return {{"available", false},
                 {"reason", "the model length unit cannot be converted to millimetres"}};
-    double low[3] = {0.0, 0.0, 0.0}, high[3] = {0.0, 0.0, 0.0};
-    bool any = false;
+    // BUG-296: initialize per-axis bounds to +/-inf instead of 0.0 with a single
+    // shared `any` flag (setting `any=true` on axis=0 previously left high[1..2]
+    // clamped at >= 0.0 for all-negative Y/Z solids and low[1..2] at <= 0.0 for
+    // all-positive Y/Z solids).
+    double low[3] = {std::numeric_limits<double>::infinity(),
+                     std::numeric_limits<double>::infinity(),
+                     std::numeric_limits<double>::infinity()};
+    double high[3] = {-std::numeric_limits<double>::infinity(),
+                      -std::numeric_limits<double>::infinity(),
+                      -std::numeric_limits<double>::infinity()};
     if (state.contains("bodies") && state["bodies"].is_array())
         for (const auto &body : state["bodies"]) {
             if (!body.contains("bbox") || !body["bbox"].is_array() || body["bbox"].size() != 2)
@@ -25,13 +33,15 @@ static J measured_bbox_mm(const J &state) {
                     if (!point[axis].is_number())
                         continue;
                     const double value = point[axis].get<double>() * scale.scale;
-                    low[axis] = any ? std::min(low[axis], value) : value;
-                    high[axis] = any ? std::max(high[axis], value) : value;
-                    any = true;
+                    if (!std::isfinite(value))
+                        continue;
+                    low[axis] = std::min(low[axis], value);
+                    high[axis] = std::max(high[axis], value);
                 }
             }
         }
-    if (!any)
+    if (!std::isfinite(low[0]) || !std::isfinite(low[1]) || !std::isfinite(low[2]) ||
+        !std::isfinite(high[0]) || !std::isfinite(high[1]) || !std::isfinite(high[2]))
         return {{"available", false}, {"reason", "no material body bounding box was measured"}};
     return {{"available", true},
             {"min", J::array({low[0], low[1], low[2]})},

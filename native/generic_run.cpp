@@ -260,17 +260,23 @@ int run_generic_with_session(const std::wstring &job, ProProcessHandle *shared_p
             if (request.at("new").get<bool>()) {
                 if (found == PRO_TK_NO_ERROR) {
                     if (request.value("replace_if_exists", false)) {
-                        // FEAT-160 (N6): explicitly requested overwrite of an existing
+                        // FEAT-160 (N6) / FEAT-170: explicitly requested overwrite of an existing
                         // same-name session model so named plans can be re-run cleanly.
                         CK(ProMdlErase(board));
                         board = nullptr;
                         found = PRO_TK_E_NOT_FOUND;
+                        report["replaced_existing"] = {{"source", "session_model"},
+                                                       {"model_name", utf8(model_name)},
+                                                       {"erased", true}};
                         log("REPLACE_IF_EXISTS=1 erased_existing=%s\n", utf8(model_name).c_str());
                     } else {
+                        report["name_conflict"] = {{"source", "session_model"},
+                                                   {"model_name", utf8(model_name)}};
                         throw std::runtime_error(
-                            "New model name already exists in the Creo session (pass "
-                            "replace_if_exists=true to overwrite the session copy, or choose a "
-                            "different model_name)");
+                            "New model name already exists in the Creo session (model_name='" +
+                            utf8(model_name) +
+                            "', conflict_source='session_model'; pass replace_if_exists=true to "
+                            "overwrite the session copy, or choose a different model_name)");
                     }
                 }
                 if (found != PRO_TK_E_NOT_FOUND)

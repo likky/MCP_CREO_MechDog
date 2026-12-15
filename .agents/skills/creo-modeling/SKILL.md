@@ -5,7 +5,7 @@ description: 调用 MCP_CREO_MechDog 工具在 Creo 中建模、改模、装配�
 
 # Creo 调用端建模
 
-面向**调用方**：只通过 MCP 工具建模，不读、不改 MCP 源码。基线版本 **0.80.0**（含 BUG-293 / FEAT-169）；版本不同时先 `creo_server_info` 核对，参数以工具 schema、`creo_capabilities` 与 `creo_get_recipe` 为准，本 skill 只给决策顺序与经验。
+面向**调用方**：只通过 MCP 工具建模，不读、不改 MCP 源码。基线版本 **0.81.0**（含 BUG-294–296 / FEAT-170–172）；版本不同时先 `creo_server_info` 核对，参数以工具 schema、`creo_capabilities` 与 `creo_get_recipe` 为准，本 skill 只给决策顺序与经验。
 
 ## 先分模式
 
@@ -26,6 +26,7 @@ description: 调用 MCP_CREO_MechDog 工具在 Creo 中建模、改模、装配�
 ## 红线
 
 - **同一假设失败 2 次必须换策略**：停下来读诊断字段、跑 `dry_run`、查 references，不要微调参数再交第 3 次。
+- **严禁在同一助手回合内并行调用多个 MCP 工具**（包括多个只读 `creo_export_model` 预览或 `creo_execute_plan`）：Creo Toolkit 为严格单通道，并行发起的后继请求会被立即拒绝返回 `toolkit_busy`（FEAT-172 起回执带 `same_client_process=true` 与 `blocking_job_id`）；务必串行等待前一次返回后再发下一次。
 - 修改已有模型必须带最新 `expected_revision`；返回 `busy` 时不要循环重提，只轮询已接受的 job。
 - `creo_execute_plan` 没有 `mode` 参数；它返回 job，之后用 `creo_get_job` 轮询。
 - **装配传位姿必须用 `placement="fixed"`（或 `"packaged"`）**：`placement="default"` 固定对齐装配原点，BUG-288 起传入非零 `translation` 或非单位 `rotation`/`rotation_matrix` 会被准入拒绝（0.76.0 及更早版本曾静默丢弃位姿）。

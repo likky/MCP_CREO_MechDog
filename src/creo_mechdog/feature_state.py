@@ -509,19 +509,47 @@ def _tombstone_reason(model: dict | None, label: str) -> str:
     return f"tombstone_of_feature_{fid}" if type(fid) is int else "tombstone_of_deleted_feature"
 
 
+def _suggest_available_label(model: dict | None, label: str, used_in_plan: set[str]) -> str:
+    """Return a valid <=28-char replacement label not used by tombstones, aliases, or plan."""
+    taken: set[str] = set(tombstone_labels(model)) | set(used_in_plan)
+    if isinstance(model, dict):
+        aliases = model.get("aliases")
+        if isinstance(aliases, dict):
+            taken.update(k for k in aliases if isinstance(k, str))
+        suppressed = suppressed_of(model)
+        for key, entry in suppressed.items():
+            if isinstance(key, str) and not key.startswith("#"):
+                taken.add(key)
+            if isinstance(entry, dict) and isinstance(entry.get("label"), str):
+                taken.add(entry["label"])
+    for n in range(2, 1000):
+        suffix = f"_{n}"
+        base = label[: max(1, 28 - len(suffix))].rstrip("_") or "f"
+        candidate = f"{base}{suffix}"
+        if candidate not in taken:
+            return candidate
+    return f"{label[:22].rstrip('_') or 'f'}_new"
+
+
 def reject_tombstoned_labels(model: dict | None, operations: list[dict]) -> None:
     """A deleted label must never be bound to a new feature or reference."""
     reserved = tombstone_labels(model)
     if not reserved:
         return
+    used_in_plan = {
+        op.get("label")
+        for op in operations
+        if isinstance(op, dict) and isinstance(op.get("label"), str)
+    }
     for index, operation in enumerate(operations):
         label = operation.get("label")
         if isinstance(label, str) and label in reserved:
             reason = _tombstone_reason(model, label)
+            suggestion = _suggest_available_label(model, label, used_in_plan)
             raise ValueError(
                 f"operations[{index}].label: {label!r} is a tombstone of a deleted feature "
-                f"(label_blocked_reason='{reason}'); deleted labels cannot be reused for new "
-                "features unless deleted with purge_label=true"
+                f"(label_blocked_reason='{reason}', suggested_label='{suggestion}'); deleted "
+                "labels cannot be reused for new features unless deleted with purge_label=true"
             )
 
         def walk(value: Any) -> None:

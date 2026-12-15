@@ -18,8 +18,11 @@
 ## 每次必看字段
 
 - 每个 op：`execution_status` / `effect_status`、`material_delta_mm3`（或 `material_removed_mm3`）
+- 草图：`section_area_agreement`（**注意盲区**：解析面积与内核面积用同一份输入计算，若 180° 半圆弧方向反转形成合法凹轮廓，两者会一起算错且 `section_area_agreement` 仍通过——它只证明求解器未漂移，不能代替体积/面积锚点核对）；解析平面草图同时核对 `plane_reused` / `origin_normal_offset_mm` 与拉伸后的 `feature_extent_mm`
+- 镜像展开（FEAT-170 起）：plan 内 `mirror` 展开出的每条 op 均带 `mirror_expanded=true`、`mirror_source_label`、`feature_level_mirror=false`，作业顶层带 `mirror_expanded_count` 与 `mirror_expansion_note`（明确特征树未生成独立镜向特征）
 - 圆角：`degraded`、`skipped_reference_count`、`failed_references`、`reference_application.applied_set_count`
-- 整体：`revision`、`saved_file_reloaded_and_verified`
+- 零件圆柱面巡检（FEAT-170 起）：`surfaces[]` 中的圆柱面 `origin` 标明 `axis_origin_kind="surface_frame"`（面参考系原点，可能偏离孔位），判孔心/轴段直接读 `axis_midpoint_mm` / `axis_start_mm` / `axis_end_mm` / `axis_span_mm`
+- 整体：`revision`、`saved_file_reloaded_and_verified`、`warnings`（含 `ARC_SEMICIRCLE_DIRECTION_AMBIGUOUS` / `ANALYTIC_PLANE_REUSED_PRINCIPAL`）及同名冲突/覆写时的 `name_conflict` / `replaced_existing`（区分 `session_model` 与 `registry_record_exists`）
 
 ## 单条记录超预算
 
@@ -31,4 +34,12 @@
 - **`step_verifications`（0.72.0 起已修复）**：包含 `0..N-1` 全部算子的逐步核查记录（早期 0.70/0.71 版本曾少最后一条，0.72.0 起已补齐）。
 - **`counts.surfaces`**：反映圆角/切口落盘后的真实拓扑面数（例如 1.0 mm 薄板上下两侧做 R0.5+R0.5 满板厚圆角时，中间 9 个竖直侧壁会被完全吃掉，29 − 9 = 20 即为正确面数，并非缓存未刷新）。拓扑 id 在特征改动后仍可能重编号，**不要跨作业复用旧 id**（或改用 `edge_filter.on_face: {kind:"plane", normal, offset}` 几何定位）。
 - 失败或残留的会话模型：同名重建直接传 `replace_if_exists=true`（`creo_execute_plan` 与 `creo_new_loft_part` 均支持）；需要手动清理 Creo 会话残留时，`compact` 工具集已暴露 `creo_erase_session_models`（FEAT-166 起，20 工具）；模型台账隐藏可用 `creo_set_model_archived(model_id, archived=True)`。
+- **compact 20 工具集与计划 op 能力**：`compact` 模式下不暴露 `creo_round`/`creo_chamfer`/`creo_shell`/`creo_draft` 等独立工具，但 **`round`、`chamfer`、`shell`、`draft`（及 `extrude.draft_angle`）、`hole`、`mirror`、`linear_pattern`/`pattern`、`sweep`、`extrude(thin=...)` 全部可直接在 `creo_execute_plan` 的 `operations[]` 中调用**（已实测 `draft_angle`、`thin`、`sweep`、`linear_pattern`），并非能力缺失。
+- **诊断包围盒口径说明（BUG-296 / FEAT-172）**：
+  - `loft_seed_feature.before_save_geometry.bbox_mm` 在 0.80.0 及之前因轴初始化缺陷会把全负区间 Z/Y 上限误报为 `0.0`（BUG-296 已修复）；最终几何验收一律以保存重载后的 `reloaded_geometry` 或 `inspection_summary.bounding_box_mm` 为准；
+  - `creo_inspect_model(section="features", include_extent=true)` 返回 `extent_basis="current_owned_surfaces"`，反映**当前 revision 合并后**该特征名下拓扑面的包围盒（若后续特征与该特征共面合并，范围会随合并面扩大）；核对单步特征刚建完时的局部包络请读作业回执 `operations_result[].feature_extent_mm`。
+- **`response_detail="summary"|"poll"` 的排队与内联回执（FEAT-171 起对齐）**：若作业在 `wait_seconds` 内完成（`inline_completed=true`），回执直接按 `summary`/`poll` 投影并回显 `response_detail`；若超时转为后台运行（`inline_completed=false`），排队回执采用 `compact` 形态并附 `requested_response_detail` 与 `response_detail_note`，后续轮询请传 `creo_get_job(job_id, detail="summary"|"poll")`。
+- **通道恢复 SOP（`recheck_required`）与共享 Creo 并发（`toolkit_busy`）**：
+  - 遇到 `recheck_required` 时执行：`creo_startup_status(retry=true)` → 等待完成 → `creo_session_status` 确认 `connected=true` → 原样重提（**BUG-295 起**每次成功作业会自动刷新 `toolkit_health.json` 为 `connected=true`，不再被历史失败残留持续阻断）；若 `creo_server_info` 提示 `source_changed_since_startup=true`，通知用户重启 MCP 服务。
+  - 遇到 `toolkit_busy` 且 `blocking_model_id` 不属于当前任务（多客户端共享同一 Creo）时，**不要轮询修改或恢复对方模型**，等待 `retry_after_seconds`（默认 5 s）后重提即可；绝不重提已返回 `job_id` 的任务。
 - `jobs/` 下按 `<run_id>/` 分目录并记录 manifest（第几次尝试、为什么、结果），重试时不易拿错文件。

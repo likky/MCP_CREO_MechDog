@@ -59,7 +59,11 @@
 | 主平面 `"XZ"` | `plane="XZ"` | +Z | `(u,0,+v)`，段表若是"上视"须先做 `v'=−v` |
 
 - 因此**"规格书上视坐标"最省事的落地方式是解析平面 + `normal=[0,1,0]` + `u_axis=[1,0,0]`**，不要为了省一个支撑面去用 `"XZ"` 再手工翻 v —— 翻错一次整条轮廓会镜像，而截面面积/闭合检查都不报错。
+- **解析平面 `origin` 分量易错提醒（BUG-294 起带显式回执与告警）**：解析平面的 `origin` 是 3D 世界坐标 `[x, y, z]`，**法向偏距等于 `dot(origin, normal)`**。若法向为 `[0, 1, 0]`（XZ 类平面）却误写 `origin=[0, 0, 1.9]`（把 1.9 写进了 Z 分量而非 Y 分量），其法向偏距实为 0，只是面内原点平移，支撑面仍复用 `Y=0` 的 XZ 主平面（`surface_id=4`）。**BUG-294 起**解析平面回执新增 `plane_reused`、`reused_principal_plane`、`origin_normal_offset_mm`，当非零 `origin` 法向偏距为 0 复用主平面时会自动发出 `plane_reuse_warning`（并透出至顶层 `warnings`）。实务建议：
+  - 目标平面与主平面**平行且带偏距**时，优先用 `plane="XZ"|"XY"|"YZ"` + `offset`（直觉不易写错分量）；用解析平面时须把偏距放在法向对应分量（如 `normal=[0,1,0]` 配 `origin=[0,1.9,0]`）；
+  - 偏移草图建完并拉伸后，顺手核对 `feature_extent_mm` 的绝对 X/Y/Z 区间，不要只看回执里的 `origin`/`normal`。
 - `v_axis` 显式给出时**照用不误**（不校验是否等于 `n×u`，但会校验正交/单位化）。0.72.0 实测：给 `v_axis:[0,0,−1]` 回读仍是 `v=(0,0,−1)`。
+- **倾斜解析平面草图求解（BUG-295 已修复大坐标 58 mm 漂移）**：0.80.0 及之前，纯直线轮廓在倾斜解析平面上跳过刚体求解、走 `coordinate_dimensions` 时可能因推断约束报“发现多余尺寸”退回 `ProSectionAutodim` 产生数十 mm 漂移，切 `autodim` 还会报 `AutodimensionSketch code -1`。**BUG-295 起**所有倾斜解析平面（`!orientation_exact`）在 `auto`/`coordinates` 下优先走 `ProSectionSolveRigid` 零漂移锁定输入坐标，且 `AutodimensionSketch` 失败时直接返回 `solver`/`section_references` 与切回 `coordinates`/`auto` 指引；若仍需放宽 `geometry_tolerance_mm`，接受后必须回读 `shifted_sample` 与实际 `feature_extent_mm`/bbox。
 - 每份计划落地后先读回执里该 sketch op 的 `origin/normal/u_axis/v_axis`（与提交值逐位比对）和 `geometry_deviation.max_deviation_mm`：本次 P02 三次局部坐标草图分别为 `5.77e-13` / `2.39e-13` / `0.0` mm，即"轴系被原样采纳、轮廓无漂移"。`sketch_shifted.detected=false` 加这条，比肉眼看预览可靠。
 
 ## 易错

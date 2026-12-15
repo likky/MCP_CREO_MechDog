@@ -1036,6 +1036,9 @@ def _feature_extents_mm(state: dict[str, Any]) -> dict[int, dict[str, Any]]:
         for item in feat.get("geometry_items") or ():
             if not isinstance(item, dict):
                 continue
+            item_type = item.get("type")
+            if item_type is not None and item_type != 5:  # PRO_SURFACE = 5
+                continue
             sid = item.get("id")
             if type(sid) is int and sid in surf_bbox:
                 lo, hi = surf_bbox[sid]
@@ -1050,6 +1053,7 @@ def _feature_extents_mm(state: dict[str, Any]) -> dict[int, dict[str, Any]]:
                 "min": [round(v, 6) for v in mins],
                 "max": [round(v, 6) for v in maxs],
                 "surface_count": count,
+                "extent_basis": "current_owned_surfaces",
             }
     return extents
 

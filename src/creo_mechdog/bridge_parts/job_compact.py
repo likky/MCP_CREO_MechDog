@@ -252,6 +252,11 @@ SUMMARY_RESULT_KEYS = (
     "loft_seed_feature",
     "zero_material_delta_count",
     "zero_material_delta_labels",
+    "mirror_expanded_count",
+    "mirror_expansion_note",
+    "feature_level_mirror",
+    "name_conflict",
+    "replaced_existing",
 )
 
 

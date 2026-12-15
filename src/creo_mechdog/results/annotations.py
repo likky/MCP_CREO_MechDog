@@ -2000,3 +2000,101 @@ def surface_quality_readout(receipt: dict[str, Any], include_samples: bool = Fal
     if not include_samples:
         result["samples_note"] = SURFACE_QUALITY_SAMPLE_NOTE
     return result
+
+
+def annotate_mirror_expansion(
+    result: dict[str, Any], mirror_adaptation: list[dict[str, Any]] | None
+) -> None:
+    """FEAT-170: mark operations expanded from a plan-level mirror op and add job summary."""
+    if not isinstance(mirror_adaptation, list) or not mirror_adaptation:
+        return
+    operations = result.get("operations")
+    if not isinstance(operations, list):
+        return
+    by_label: dict[str, dict[str, Any]] = {}
+    for entry in mirror_adaptation:
+        if not isinstance(entry, dict) or not entry.get("mirror_expanded"):
+            continue
+        mirror_label = entry.get("mirror_label")
+        mirror_plane = entry.get("mirror_plane")
+        mir_sk = entry.get("mirrored_sketch")
+        if isinstance(mir_sk, str) and mir_sk:
+            by_label[mir_sk] = {
+                "mirror_source_label": entry.get("source_sketch") or entry.get("source_feature"),
+                "mirror_label": mirror_label,
+                "mirror_plane": mirror_plane,
+            }
+        for target_key in ("mirrored_extrude", "mirrored_feature"):
+            mir_feat = entry.get(target_key)
+            if isinstance(mir_feat, str) and mir_feat:
+                by_label[mir_feat] = {
+                    "mirror_source_label": entry.get("source_feature"),
+                    "mirror_label": mirror_label,
+                    "mirror_plane": mirror_plane,
+                }
+    if not by_label:
+        return
+    expanded_count = 0
+    for op in operations:
+        if not isinstance(op, dict):
+            continue
+        label = op.get("label")
+        info = by_label.get(label) if isinstance(label, str) else None
+        if info is None:
+            continue
+        op["mirror_expanded"] = True
+        op["feature_level_mirror"] = False
+        if isinstance(info.get("mirror_source_label"), str):
+            op["mirror_source_label"] = info["mirror_source_label"]
+        if isinstance(info.get("mirror_label"), str):
+            op["mirror_label"] = info["mirror_label"]
+        expanded_count += 1
+    if expanded_count > 0:
+        result["mirror_expanded_count"] = expanded_count
+        result["feature_level_mirror"] = False
+        result["mirror_expansion_note"] = (
+            f"{expanded_count} operation(s) were expanded from mirror op(s) into explicit "
+            "sketch/extrude/dressup operations; no native Creo Mirror feature exists in the "
+            "model tree (feature_level_mirror=false)."
+        )
+
+
+def annotate_plane_reuse_warnings(result: dict[str, Any]) -> None:
+    """BUG-294: bubble per-op analytic plane reuse warnings into top-level warnings."""
+    operations = result.get("operations")
+    if not isinstance(operations, list):
+        return
+    promoted: list[dict[str, Any]] = []
+    for op in operations:
+        if not isinstance(op, dict):
+            continue
+        warn = op.get("plane_reuse_warning")
+        if isinstance(warn, dict):
+            entry = dict(warn)
+            if "op_index" not in entry and isinstance(op.get("index"), int):
+                entry["op_index"] = op["index"]
+            if "label" not in entry and isinstance(op.get("label"), str):
+                entry["label"] = op["label"]
+            promoted.append(entry)
+    if not promoted:
+        return
+    existing = result.get("warnings")
+    if isinstance(existing, list):
+        existing.extend(promoted)
+    else:
+        result["warnings"] = promoted
+
+
+def annotate_name_conflict_registry(
+    result: dict[str, Any],
+    *,
+    registry_matches: list[dict[str, Any]],
+) -> None:
+    """FEAT-170: enrich native name_conflict / replaced_existing with registry provenance."""
+    for key in ("name_conflict", "replaced_existing"):
+        block = result.get(key)
+        if not isinstance(block, dict):
+            continue
+        block["registry_record_exists"] = bool(registry_matches)
+        if registry_matches:
+            block["registry_matches"] = registry_matches[:5]
