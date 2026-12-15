@@ -1,6 +1,6 @@
 # 圆角 / 倒角（round、chamfer）
 
-基线 0.78.0。字段名以 `creo_round` schema 为准。
+基线 0.80.0（含 BUG-293 / FEAT-169）。字段名以 `creo_round` schema 为准（plan `round` op 用 `size`，standalone 别名才是 `radius`）。
 
 ## 标准流程（一次成型）
 
@@ -72,7 +72,7 @@
 比逐条枚举更可靠：按**面的几何 id** 选它挂的全部边，再剔相切边、并声明预期条数。
 
 ```json
-{"op": "round", "label": "p02_round_bot", "radius": 0.5,
+{"op": "round", "label": "p02_round_bot", "size": 0.5,
  "references": [{"edge": {"kind": "edge_filter",
                           "on_face": {"kind": "surface", "id": 81},
                           "exclude_tangent_edges": true,
@@ -81,12 +81,12 @@
  "reference_mode": "single_feature"}
 ```
 
-- `dry_run` 回 `matched_count: 9` + `matched_edge_ids` + `precheck.tangent_edge_ids: []` + `precheck.non_tangent_total_length_mm`；
+- `dry_run` 在 `compact` 下直接返回 `precheck` 摘要（`non_tangent_edge_count`、`tangent_edge_count`、`estimated_material_delta_mm3`、`half_thickness_warning`、`min_adjacent_wall_width_mm`）与 `edge_filter_matches[].matched_count`（BUG-293 起不再被折叠为 `{}`，无需强制 `detail="full"` 翻页）；
 - 正式提交 9/9 全 `succeeded`，`reference_application.applied_set_count=9`；本例 −6.0344（y=−0.5 面）/ −6.4084（y=+0.5 面）；
-- **`on_face` 只接受 `{kind:'surface', id:N}`**（拓扑序号）。落盘后整个面表重编号，**第二个面必须重新 `creo_inspect_model(section="surfaces", surface_filter={"type":"plane","normal":[0,1,0]})` 再抓 id**，不能沿用旧 id；
+- **`on_face` 支持 `{kind:'surface', id:N}` 与 `{kind:'plane', normal, offset}`**。若按拓扑面 id 选面，落盘后整个面表会重编号，**第二个面必须重新 `creo_inspect_model(detail="full", section="surfaces", surface_filter={"type":"plane","normal":[0,1,0]})` 再抓 id**，不能沿用旧 id；FEAT-169 起 `surface_filter.normal` 默认**有向匹配**（`normal_directed=true`，只命中 `+normal`，不再混入 `-normal` 反向平行面；需同时匹配正反两面时显式传 `normal_directed:false`）；
 - 一条过滤就能筛出「逻辑锐边」的替代写法：`min_dihedral_deg: 5`（相切处夹角 0°，直接排除），与 `exclude_tangent_edges` 等价。
 
-**0.72.0 的 `dry_run` 曾不再回 `degenerate_full_round`**（0.73.0+ 已在 `detail="full"` 的 `precheck` 中以 `half_thickness_warning:true` + `min_adjacent_wall_width_mm` 恢复，注意 `compact` 会折叠 `precheck`，预演后需读 `detail="full", section="operations_result"`；稳妥起见客户端仍应同步自算 `2R ≥ 局部宽度 − ε`）。
+**满板厚/退化圆角验收口径**：当圆角半径恰好等于凸缘/板厚（如 P05 凸缘厚 1.2 + R1.2 整圆再打 Ø6.1 通孔），Creo 不会保留零宽/退化细条圆柱面；验收以体积、面积与包络的解析几何核对为准，**不要将拓扑面数或退化细条面当作硬验收判据**。
 
 ## 对称圆角组、被打断圆边、倒角对齐与上限建议（0.75.0+ / FEAT-164）
 

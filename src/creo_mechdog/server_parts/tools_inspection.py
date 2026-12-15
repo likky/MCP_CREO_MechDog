@@ -386,10 +386,11 @@ async def creo_inspect_model(
         Field(
             default=None,
             description=(
-                "FEAT-145: geometric surface filter for detail='full' and section='surfaces'. "
+                "FEAT-145 / FEAT-169: geometric surface filter for detail='full' and section='surfaces'. "
                 "Accepts {type:'cylinder'|'plane', radius_mm, radius_tolerance_mm, axis, normal, "
-                "axis_tolerance_deg, body_id} to find matching face groups (e.g. both half-cylinders) "
-                "without paging all surfaces."
+                "normal_directed, axis_tolerance_deg, body_id} to find matching face groups without "
+                "paging all surfaces. 'normal' is directed by default (normal_directed=true matches "
+                "only +normal; pass normal_directed=false to match both ±normal), while 'axis' is undirected."
             ),
         ),
     ] = None,

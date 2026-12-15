@@ -1,6 +1,6 @@
 # 草图：坐标、弧与闭合
 
-基线 0.69.0。
+基线 0.80.0（含 FEAT-169）。
 
 ## 主平面的草图坐标（MCP 约定，以 `creo_extrude` 说明为准）
 
@@ -28,9 +28,14 @@
 
 ## 样条与实体数上限
 
-- Creo 原生插值样条形态与外部 Catmull-Rom/自然三次样条可能存在偏差，且 `dimensioning="coordinates"` 拒收插值样条。精度敏感轮廓遇到样条时，**直接用 Sagitta（矢高）自适应采样转为折线**，不必反复做多变体对照。
+- **`circle` 实体支持 `diameter` 别名（FEAT-169 起）**：`{"type":"circle","name":"c1","center":[0,0],"diameter":6.1}` 自动折算为 `radius=3.05`（与 `radius` 互斥，必填 `name`、`center` 与 `radius`/`diameter` 其一）。
+- **过点插值样条优先用 `b_spline` + `through_points`（而非 `spline`）**：
+  - `b_spline` 传 `through_points` 在 Python 侧按 Piegl & Tiller 全局插值算出精确 clamped NURBS 控制点与节点向量，并通过 `dimensioning="auto"` 自动走 `coordinates`（`ProSectionSolveRigid` 刚体求解，漂移 `<1e-12 mm`）。
+  - **关键禁忌**：含 `b_spline` 的草图**切勿显式传 `dimensioning="autodim"`**（`autodim` 会移动控制点导致大偏差甚至被 `geometry_deviation` 拒绝）；保持默认 `dimensioning="auto"` 或 `"coordinates"`。
+  - **少于 4 个点时**：省略 `degree`（自动降为 `len(through_points)-1`），或传可选 2D 端点切矢 `start_tangent`/`end_tangent`（FEAT-169 起，每端切矢增加 1 个控制点，3 点 + 双切矢即可精确做 `degree=3` 三次插值）。
+  - Creo 原生 `spline`（`PRO_2D_SPLINE`）与外部 Catmull-Rom/自然三次样条在点间形态可能存在 2–3% 面积差；若必须用 `spline` 且遇到 `SKETCH_AREA_MISMATCH`，改用 `b_spline.through_points` 或 Sagitta 自适应折线（单草图控 ≤ 25–30 实体）。
 - **单草图总实体数控制在 ≤ 25–30 段**：盲目密化到 50+ 段易触发 autodim 过约束导致拉伸失败。
-- **有 ≥2 段样条的轮廓，面积要单独对一次**：0.70.0 实测 P04，`geometry_deviation` 报 0、`closed_contour_count=1` 全绿，但 Creo 求解面积 88.955 对输入 91.878（差 2.92 mm²），成品体积 −2.82%。判据是回执里的 `solved_section_area_mm2` 与本地解析面积的差，**不能只看 `geometry_deviation`**——它只反映型值点，不反映点间的样条形态。
+- **有 ≥2 段样条的轮廓，核对 `section_area_agreement`**：回执在 `compact` 下已直接保留 `section_area_agreement`（解析面积 vs 内核 `solved_section_area_mm2`），**不能只看 `geometry_deviation`**——对 `spline` 它只反映型值点，不反映点间形态。
 - **闭合 `b_spline` 草图用于 `extrude(mode="cut")` 易报 `ProFeatStatus=6` 或零去料**：实测 Creo 10 船艉三次贝塞尔切除即使闭合偏差 `1.49e-11 mm` 仍失败回滚；直接给 `b_spline` 配 `approximation_segments`（如 `20`–`32`）或在 `extrude` 上设 `b_spline_cut_approximation_segments` 离散后一次通过。
 
 ## 拉伸深度与回转轮廓

@@ -32,7 +32,8 @@ from creo_mechdog.compact_sections import OPERATION_KEYS
 from creo_mechdog.operation_results import (
     FAILED_EVIDENCE_KEYS,
     PROTECTED_OPERATION_KEYS,
-    compact_loft_precheck,
+    compact_edge_filter_matches,
+    compact_precheck,
 )
 
 #: Identity, status and failure evidence that never leaves a compact record.
@@ -563,7 +564,11 @@ def compact_operation(operation: dict[str, Any]) -> dict[str, Any]:
         }
     precheck = projected.get("precheck")
     if isinstance(precheck, dict):
-        projected["precheck"] = compact_loft_precheck(precheck)
+        projected["precheck"] = compact_precheck(precheck, op=projected.get("op"))
+    if "edge_filter_matches" in projected:
+        projected["edge_filter_matches"] = compact_edge_filter_matches(
+            projected["edge_filter_matches"]
+        )
     return projected
 
 

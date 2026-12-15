@@ -257,9 +257,49 @@ def _expand(entities: list[dict]) -> tuple[list[Curve], list[str]]:
                     sweep=ry,
                 )
             )
+        elif kind == "b_spline" and entity.get("control_points") and not entity.get("weights"):
+            # FEAT-169: sample non-rational B-spline curves so closed profiles using
+            # b_spline / b_spline.through_points report complete analytic area and
+            # section_area_agreement (rational weighted NURBS stay unsupported).
+            from creo_mechdog.sketch_primitives import evaluate_bspline
+
+            ctrl = [[float(p[0]), float(p[1])] for p in entity["control_points"]]
+            deg = int(entity.get("degree", 3))
+            knots = entity.get("knots")
+            if knots is None and len(ctrl) > deg >= 1:
+                spans = len(ctrl) - deg
+                knots = [0.0] * (deg + 1) + [i / spans for i in range(1, spans)] + [1.0] * (deg + 1)
+            if knots is not None and len(ctrl) > deg >= 1 and len(knots) == len(ctrl) + deg + 1:
+                u0 = float(knots[deg])
+                u1 = float(knots[len(ctrl)])
+                n_samples = max(64, len(ctrl) * 16)
+                sampled = [
+                    tuple(
+                        evaluate_bspline(
+                            ctrl,
+                            knots,
+                            deg,
+                            u0 + (u1 - u0) * (k / n_samples),
+                        )
+                    )
+                    for k in range(n_samples + 1)
+                ]
+                for index in range(len(sampled) - 1):
+                    if math.dist(sampled[index], sampled[index + 1]) <= 1e-12:
+                        continue
+                    curves.append(
+                        Curve(
+                            f"{name}_{index}",
+                            "line",
+                            start=sampled[index],
+                            end=sampled[index + 1],
+                        )
+                    )
+            else:
+                unsupported.append(name)
         else:
-            # b_spline topology is checked by the native solver; a static
-            # verdict here would be a guess.
+            # Rational/incomplete b_spline or unknown entity topology is checked by
+            # the native solver; a static verdict here would be a guess.
             unsupported.append(name)
     return curves, unsupported
 

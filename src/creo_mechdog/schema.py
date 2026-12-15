@@ -621,11 +621,13 @@ def validate_operations(operations: list[dict]) -> list[dict]:
                         "label": operation.get("label"),
                         "entity": ent_model.name,
                         "bbox_overshoot_mm": fairness_info["bbox_overshoot_mm"],
+                        "curve_overshoot_mm": fairness_info["curve_overshoot_mm"],
                         "sign_changes": fairness_info["sign_changes"],
                         "message": (
-                            f"B-spline '{ent_model.name}' control polygon overshoots its "
-                            f"reference bounding box by {fairness_info['bbox_overshoot_mm']:.3f} mm "
-                            f"(sign_changes={fairness_info['sign_changes']}).{hint}"
+                            f"B-spline '{ent_model.name}' evaluated curve overshoots its "
+                            f"reference bounding box by {fairness_info['curve_overshoot_mm']:.3f} mm "
+                            f"(control polygon {fairness_info['bbox_overshoot_mm']:.3f} mm, "
+                            f"sign_changes={fairness_info['sign_changes']}).{hint}"
                         ),
                     }
                 )

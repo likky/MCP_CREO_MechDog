@@ -31,6 +31,8 @@ def cap_entity(name: str, left: bool) -> dict:
         "degree": 3,
         "control_points": points,
         "knots": [0, 0, 0, 0, 0.45, 1, 1, 1, 1],
+        # FEAT-169: non-rational b_spline now has analytic area; rational weighted NURBS stay partial.
+        "weights": [1.0, 2.0, 2.0, 2.0, 1.0],
     }
 
 

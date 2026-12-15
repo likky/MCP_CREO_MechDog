@@ -354,6 +354,13 @@ OPERATION_KEYS = (
     "deduplicated_same_circle_refs",
     "max_feasible_size_mm",
     "limiting_geometry_mm",
+    # BUG-293: preserve round/chamfer dry-run fields and sketch area agreement in compact.
+    "dry_run",
+    "resolved_count",
+    "edge_filter_matches",
+    "degenerate_full_round",
+    "radius_feasibility_warnings",
+    "section_area_agreement",
 )
 
 #: Selectable per-operation blocks; identity, status, message and failure

@@ -1,6 +1,6 @@
 # 读 job 结果
 
-基线 0.69.0。字段以 `creo_get_job` schema 为准。
+基线 0.80.0（含 BUG-293）。字段以 `creo_get_job` schema 为准。
 
 ## 读法选择
 
@@ -13,7 +13,7 @@
 | 装配逐组件包围盒/圆柱轴 | `creo_inspect_model(detail="full", section="component_bounds"\|"component_cylindrical_axes")` 读顶层 `data.<section>`（带 `label`/`source_model_id`/`feature_id`/`bounding_box_mm`），或 `creo_get_job(detail="compact", sections=["component_bounds"])` |
 
 - `sections` 只配 compact/poll；`section`/`cursor` 只配 full。写错块名会被拒并列出全部可用名。
-- compact 有 32 KiB 预算，可能出现 `detail_truncated: true`（**0.70.0 起**同时输出 `truncated_fields` 与 `truncation_warning`）；**此时 `operations_status_counts` 仍在，别误当完整回执**。
+- compact 有 32 KiB 预算，可能出现 `detail_truncated: true`（**0.70.0 起**同时输出 `truncated_fields` 与 `truncation_warning`）；**此时 `operations_status_counts` 仍在，别误当完整回执**。**BUG-293 起**即使触发 32 KiB 裁剪，仍保底保留 `round/chamfer` 的 `precheck` 摘要（`non_tangent_edge_count`/`tangent_edge_count`/`estimated_material_delta_mm3`/`half_thickness_warning`）、`edge_filter_matches[].matched_count`、`degenerate_full_round`、`sketch` 的 `section_area_agreement` 与切料 `material_removed_mm3`/`cut_interval_mm`。
 
 ## 每次必看字段
 

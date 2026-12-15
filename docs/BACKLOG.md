@@ -1,6 +1,6 @@
 # 统一开发台账
 
-最新正式版 **0.79.0**（2026-12-15 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 [BUG-291](work-items/BUG-291.md)、[BUG-292](work-items/BUG-292.md) 与 [FEAT-168](work-items/FEAT-168.md)（`creo_new_loft_part` 准入前置拦截自交截面并给拆单舷 `suggested_fix`、放样截面支持 `XY`/`YZ`/`XZ` 同族平行主平面与 `section_plane`/`section_axis`/`section_span_mm` 回执、JPEG `fit="tight"` 宽屏/竖屏过采样居中裁切 `aspect_crop_applied` 与顶层 `effective_zoom`，以及 `creo-modeling` Skill 同步）。完整近况见 [近期动态](#近期动态)，当前分类统计见 [使用与计数](#使用与计数)，更早记录见 历史时间线。
+最新正式版 **0.80.0**（2026-12-15 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 [BUG-293](work-items/BUG-293.md) 与 [FEAT-169](work-items/FEAT-169.md)（修复 `compact` 及 32 KiB 预算裁剪清空 `round`/`chamfer` `dry_run` `precheck` 并保底保留 `edge_filter_matches`/`section_area_agreement`/`material_removed_mm3`、修正 `SKETCH_AREA_MISMATCH` 建议、`b_spline.through_points` 端点切矢 `start_tangent`/`end_tangent` 与非有理 B 样条解析面积/`curve_overshoot_mm` 判定、`surface_filter.normal` 默认有向匹配、`circle.diameter` 别名及 `creo-modeling` Skill 同步）。完整近况见 [近期动态](#近期动态)，当前分类统计见 [使用与计数](#使用与计数)，更早记录见 历史时间线。
 
 ## 使用与计数
 
@@ -8,13 +8,13 @@
 
 诊断交付不等于根因修复；部分交付不关整卡；缺其他版本证据不自动判未修。观察项等自然新现场，不制造故障。已完成且无保留范围的行移入 [完成档案](BACKLOG_COMPLETED.md#已完成事项)。原进展/证据保留日期，不再回填第二份待办。小修复沿用卡与证据，复杂跨模块任务才另建完整计划。
 
-当前唯一 ID **459**（BUG **238**、FEAT **165**、DEV **56**）；2026-11-07整理时移入完成档案23项（含DEV-073、DEV-075），该句为历史时点，归档项不计入当前行数。DEV-077起运行 `python tools/check_backlog_counts.py` 自检声明行、表行与分类表三方计数，不一致exit 1；该脚本只校验计数，不替代逐ID人工核对。
+当前唯一 ID **461**（BUG **239**、FEAT **166**、DEV **56**）；2026-11-07整理时移入完成档案23项（含DEV-073、DEV-075），该句为历史时点，归档项不计入当前行数。DEV-077起运行 `python tools/check_backlog_counts.py` 自检声明行、表行与分类表三方计数，不一致exit 1；该脚本只校验计数，不替代逐ID人工核对。
 
 | 当前分类 | 唯一 ID 数 |
 | --- | --- |
 | 仍需修复 | 3 |
 | 待复现/待核实 | 32 |
-| 已有修复但待验收 | 252 |
+| 已有修复但待验收 | 254 |
 | 观察中 | 5 |
 | 其它 agent 处理范围 | 20 |
 | 开发中 | 0 |
@@ -75,6 +75,8 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 
 | ID / 工作卡 | 优先级 | 当前状态 | 目标版本 | 简短剩余工作 / 依赖 |
 | --- | --- | --- | --- | --- |
+| [FEAT-169](work-items/FEAT-169.md) | P1 | 已有修复但待验收 | 0.80.0 | `b_spline.through_points` 新增可选 `start_tangent`/`end_tangent`（Piegl & Tiller §9.2.2，3 点+双切矢可做三次插值）、修 `uniform` 残差、非有理 `b_spline` 解析面积与 `section_area_agreement` 支持、`BSPLINE_FAIRNESS_WARNING` 改按实际曲线 `curve_overshoot_mm` 判定、`surface_filter.normal` 默认有向匹配、`Circle.diameter` 别名及同步 `creo-modeling` Skill；单测 64/64、Creo 10 实机（job `45a5d717…`，`delta_pct=-0.0006%`）与 WorkBuddy 黑盒 P04 全件（job `947b9685…`，质心 0.059 mm）通过。剩：Creo 9/12.4。 |
+| [BUG-293](work-items/BUG-293.md) | P1 | 已有修复但待验收 | 0.80.0 | 修复 `compact` / 32 KiB 预算裁剪误用 `compact_loft_precheck` 清空 `round`/`chamfer` `dry_run` `precheck` 的缺陷，补齐 `edge_filter_matches`/`degenerate_full_round`/`section_area_agreement`/`material_removed_mm3` 保底透出并修正 `SKETCH_AREA_MISMATCH` 建议文案；单测 12/12、Creo 10 实机（job `326c89c3…`）与 WorkBuddy 黑盒复测通过。剩：Creo 9/12.4。 |
 | [BUG-292](work-items/BUG-292.md) | P2 | 已有修复但待验收 | 0.79.0 | JPEG `fit="tight"` 宽屏/竖屏像素宽高比原生过采样 + WIC 居中裁切（`aspect_crop_applied`）消除大灰边，并在 `preview` 顶层透出 `effective_zoom`；Creo 10 `frigate_asm` 1600×520 / 800×1200 / 1000×1000 三组实机与单测通过。剩：发版、Creo 9/12.4 与 WorkBuddy 黑盒。 |
 | [BUG-291](work-items/BUG-291.md) | P1 | 已有修复但待验收 | 0.79.0 | `creo_new_loft_part` 准入前置拦截 `SKETCH_SELF_INTERSECTION`/`SKETCH_CONTOUR_INTERSECTION` 并返回交叉实体与拆单舷 `suggested_fix`（复现原失败 U 形薄环带 `78143e31…` 已准入即拒）；单测 4/4 与离线验收通过。剩：发版、Creo 9/12.4 与 WorkBuddy 黑盒。 |
 | [FEAT-168](work-items/FEAT-168.md) | P1 | 已有修复但待验收 | 0.79.0 | `creo_new_loft_part` 与 `verify_seed_solid` 支持同族平行主平面 `XY`（沿 Z）/`YZ`（沿 X）/`XZ`（沿 Y）严格递增放样，并同步工具说明与 `creo-modeling` Skill；单测 4/4 与 Creo 10 实机 3 场景（`YZ` 2/3 截面、`XZ` 2 截面，全部重载 true）通过。剩：发版、Creo 9/12.4 与 WorkBuddy 黑盒。 |

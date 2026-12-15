@@ -62,7 +62,35 @@ class Circle(StrictModel):
     name: Label
     center: Point2
     radius: Dimension
+    # FEAT-169: accept diameter as an alias for radius (normalized to radius = diameter / 2).
+    diameter: Annotated[Dimension | None, Field(default=None, exclude=True)] = None
     construction: bool = False
+
+    @model_validator(mode="before")
+    @classmethod
+    def _accept_circle_diameter(cls, data: Any) -> Any:
+        if cls is not Circle or not isinstance(data, dict):
+            return data
+        copied = dict(data)
+        if "diameter" in copied and copied["diameter"] is not None:
+            if "radius" in copied and copied["radius"] is not None:
+                raise ValueError("Provide either radius or diameter for a circle, not both")
+            d = copied.pop("diameter")
+            if (
+                isinstance(d, bool)
+                or not isinstance(d, (int, float))
+                or not math.isfinite(float(d))
+                or float(d) <= 0
+            ):
+                raise ValueError("circle diameter must be a positive finite number")
+            copied["radius"] = float(d) / 2.0
+        missing = [k for k in ("name", "center", "radius") if k not in copied or copied[k] is None]
+        if missing:
+            raise ValueError(
+                f"circle missing required field(s): {', '.join(missing)}. "
+                "Required: name, center, radius (or diameter)"
+            )
+        return copied
 
 
 def _strict_arc_dir(value: Any) -> int:
@@ -161,6 +189,7 @@ class Arc(Circle):
             "ccw": "dir (1 for ccw, -1 for cw)",
             "through": "three_points ([start, on_arc, end])",
             "mid_point": "three_points ([start, on_arc, end])",
+            "diameter": "radius (half of diameter)",
         }
         hints = [f"'{k}' -> use {aliases[k]}" for k in sorted(data) if k in aliases]
         if hints:
@@ -659,6 +688,10 @@ class BSpline(StrictModel):
     parametrization: Annotated[
         Literal["centripetal", "chord", "uniform"], Field(default="centripetal", exclude=True)
     ] = "centripetal"
+    # FEAT-169: optional 2D endpoint tangent vectors [du, dv] for through_points
+    # global interpolation (Piegl & Tiller §9.2.2). Excluded from native serialization.
+    start_tangent: Annotated[Point2 | None, Field(default=None, exclude=True)] = None
+    end_tangent: Annotated[Point2 | None, Field(default=None, exclude=True)] = None
     knots: list[float] | None = None
     weights: list[float] | None = None
     approximation_segments: Annotated[int, Field(strict=True, ge=2, le=199)] | None = None
@@ -702,20 +735,36 @@ class BSpline(StrictModel):
             pts = list(self.through_points)
             if any(math.dist(a, b) < 1e-8 for a, b in zip(pts, pts[1:])):
                 raise ValueError("Consecutive b_spline through_points must be distinct")
-            if "degree" not in self.model_fields_set and self.degree >= len(pts):
-                self.degree = len(pts) - 1
-            if self.degree >= len(pts):
+            n_tangents = int(self.start_tangent is not None) + int(self.end_tangent is not None)
+            n_constraints = len(pts) + n_tangents
+            if n_tangents > 0 and self.degree < 2:
+                raise ValueError("b_spline start_tangent/end_tangent require degree >= 2")
+            if "degree" not in self.model_fields_set and self.degree >= n_constraints:
+                self.degree = n_constraints - 1
+            if self.degree >= n_constraints:
+                auto_deg = min(3, n_constraints - 1)
                 raise ValueError(
                     f"b_spline degree {self.degree} needs at least {self.degree + 1} "
-                    f"through_points (got {len(pts)})"
+                    f"through_points (got {len(pts)}"
+                    + (f" + {n_tangents} end tangent(s)" if n_tangents else "")
+                    + f"); omit 'degree' to auto-select degree {auto_deg}, set degree={auto_deg}, "
+                    "or supply start_tangent/end_tangent"
                 )
             from creo_mechdog.sketch_primitives import interpolate_bspline_through_points
 
             self.control_points, self.knots = interpolate_bspline_through_points(
-                pts, self.degree, parametrization=self.parametrization
+                pts,
+                self.degree,
+                parametrization=self.parametrization,
+                start_tangent=self.start_tangent,
+                end_tangent=self.end_tangent,
             )
         elif self.control_points is None:
             raise ValueError("b_spline requires either control_points or through_points")
+        elif self.start_tangent is not None or self.end_tangent is not None:
+            raise ValueError(
+                "b_spline start_tangent/end_tangent can only be used with through_points"
+            )
         count = len(self.control_points)
         if self.degree >= count:
             raise ValueError(

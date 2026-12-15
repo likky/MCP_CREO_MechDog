@@ -15,7 +15,8 @@ from creo_mechdog.results.limits import (
     PROTECTED_OPERATION_KEYS,
     SAMPLE_LIMIT,
     SURFACE_GROUP_OUTCOME_KEYS,
-    compact_loft_precheck,
+    compact_edge_filter_matches,
+    compact_precheck,
 )
 
 
@@ -33,14 +34,17 @@ def _status_core(record: dict[str, Any], *, failed: bool) -> dict[str, Any]:
     keys = (
         PROTECTED_OPERATION_KEYS
         + OUTCOME_OPERATION_KEYS
-        # FEAT-101 3A: the precheck verdict is part of a surface_loft outcome, so a
-        # passed surface keeps the trimmed block as well; failure evidence stays failed-only.
-        + (("precheck",) if record.get("op") == "surface_loft" else ())
+        # FEAT-101 3A / BUG-293: the precheck verdict is part of a surface_loft or
+        # round/chamfer dry-run outcome, so keep the trimmed block even under 32 KiB
+        # budget trimming; failure evidence stays failed-only.
+        + (("precheck",) if record.get("op") in ("surface_loft", "round", "chamfer") else ())
         + (FAILED_EVIDENCE_KEYS if failed else ())
     )
     core = {key: record[key] for key in keys if key in record}
     if isinstance(core.get("precheck"), dict):
-        core["precheck"] = compact_loft_precheck(core["precheck"])
+        core["precheck"] = compact_precheck(core["precheck"], op=record.get("op"))
+    if "edge_filter_matches" in core:
+        core["edge_filter_matches"] = compact_edge_filter_matches(core["edge_filter_matches"])
     if failed and "add_volume_check" in record:
         for key in (
             "volume_before_mm3",

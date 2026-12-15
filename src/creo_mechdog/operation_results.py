@@ -115,6 +115,7 @@ from creo_mechdog.results.limits import (  # noqa: F401
     LOFT_PRECHECK_COMPACT_KEYS,
     OUTCOME_OPERATION_KEYS,
     PROTECTED_OPERATION_KEYS,
+    ROUND_PRECHECK_COMPACT_KEYS,
     SAMPLE_LIMIT,
     SECTION_ERROR_SAMPLE_LIMIT,
     SURFACE_GROUP_OUTCOME_KEYS,
@@ -126,7 +127,9 @@ from creo_mechdog.results.limits import (  # noqa: F401
     _text_or_none,
     bounded_entries,
     bounded_summary,
+    compact_edge_filter_matches,
     compact_loft_precheck,
+    compact_precheck,
 )
 from creo_mechdog.results.status import (  # noqa: F401
     _effect_status,

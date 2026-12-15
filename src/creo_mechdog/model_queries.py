@@ -1365,6 +1365,7 @@ def _validate_surface_filter(surface_filter: Any) -> dict[str, Any]:
         "radius_tolerance_mm",
         "axis",
         "normal",
+        "normal_directed",
         "axis_tolerance_deg",
         "body_id",
     }
@@ -1431,6 +1432,13 @@ def _validate_surface_filter(surface_filter: Any) -> dict[str, Any]:
             if norm_len < 1e-12:
                 raise ValueError(f"surface_filter.{vec_key} must be non-zero")
             out[vec_key] = [float(c) / norm_len for c in v]
+    if "normal_directed" in surface_filter and surface_filter["normal_directed"] is not None:
+        nd = surface_filter["normal_directed"]
+        if not isinstance(nd, bool):
+            raise ValueError("surface_filter.normal_directed must be a boolean")
+        out["normal_directed"] = nd
+    elif "normal" in out:
+        out["normal_directed"] = True
     if "body_id" in surface_filter and surface_filter["body_id"] is not None:
         bid = surface_filter["body_id"]
         if type(bid) is not int:
@@ -1473,7 +1481,10 @@ def _matches_surface_filter(record: dict[str, Any], flt: dict[str, Any]) -> bool
             if rlen < 1e-12:
                 return False
             dot_val = sum((float(rv[i]) / rlen) * flt[vec_key][i] for i in range(3))
-            if abs(dot_val) < min_cos:
+            if vec_key == "normal" and flt.get("normal_directed", True):
+                if dot_val < min_cos:
+                    return False
+            elif abs(dot_val) < min_cos:
                 return False
     return True
 

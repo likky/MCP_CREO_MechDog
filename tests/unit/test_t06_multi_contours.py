@@ -127,13 +127,15 @@ class InvalidProfileAdmission(unittest.TestCase):
         )
 
     def test_unsupported_entities_disable_the_static_verdict(self):
-        # BUG-277: ellipse now has closed-form area; b_spline remains unsupported statically.
+        # BUG-277/FEAT-169: ellipse and non-rational b_spline now have analytic area;
+        # rational weighted b_spline remains unsupported statically.
         entities = [
             {
                 "type": "b_spline",
                 "name": "bs1",
                 "degree": 3,
                 "control_points": [[0, 0], [1, 2], [3, 2], [4, 0]],
+                "weights": [1.0, 2.0, 2.0, 1.0],
             }
         ]
         report = validate_solid_profile(entities, "autodim")

@@ -209,6 +209,12 @@ OUTCOME_OPERATION_KEYS = (
     "deduplicated_same_circle_refs",
     "max_feasible_size_mm",
     "limiting_geometry_mm",
+    # BUG-293: preserve round/chamfer dry-run match/degeneracy receipts, sketch area
+    # cross-check, and cut material_removed_mm3 across 32 KiB compact trimming.
+    "edge_filter_matches",
+    "degenerate_full_round",
+    "section_area_agreement",
+    "material_removed_mm3",
 )
 
 
@@ -264,11 +270,92 @@ LOFT_PRECHECK_COMPACT_KEYS = (
 )
 
 
+#: BUG-293: scalar/summary keys preserved for a round/chamfer dry-run precheck
+#: block in compact/poll responses so callers can verify matched/non-tangent/
+#: tangent counts, estimated material delta and half-thickness warnings without
+#: forced full-section reads.
+ROUND_PRECHECK_COMPACT_KEYS = (
+    "non_tangent_edge_count",
+    "non_tangent_total_length_mm",
+    "estimated_material_delta_mm3",
+    "suggested_expected_material_delta_mm3",
+    "half_thickness_warning",
+    "half_thickness_warning_source",
+    "twin_pair_count",
+    "min_adjacent_wall_width_mm",
+    "half_thickness_note",
+)
+
+
 def compact_loft_precheck(block: dict[str, Any]) -> dict[str, Any]:
     """Drop the per-pair table from a precheck block; keep the verdict."""
     if not isinstance(block, dict):
         return block
     return {key: block[key] for key in LOFT_PRECHECK_COMPACT_KEYS if key in block}
+
+
+def compact_precheck(block: dict[str, Any], *, op: str | None = None) -> dict[str, Any]:
+    """Project either a round/chamfer or surface_loft precheck block compactly (BUG-293)."""
+    if not isinstance(block, dict):
+        return block
+    is_round = op in ("round", "chamfer") or (
+        "non_tangent_edge_count" in block or "half_thickness_warning" in block
+    )
+    if not is_round:
+        return compact_loft_precheck(block)
+    out = {key: block[key] for key in ROUND_PRECHECK_COMPACT_KEYS if key in block}
+    tangent_ids = block.get("tangent_edge_ids")
+    if isinstance(tangent_ids, list):
+        out["tangent_edge_count"] = len(tangent_ids)
+        out["tangent_edge_ids"] = (
+            bounded_entries(tangent_ids) if len(tangent_ids) > SAMPLE_LIMIT else list(tangent_ids)
+        )
+    thin_ids = block.get("thin_wall_edge_ids")
+    if isinstance(thin_ids, list):
+        out["thin_wall_edge_count"] = len(thin_ids)
+        if len(thin_ids) <= SAMPLE_LIMIT:
+            out["thin_wall_edge_ids"] = list(thin_ids)
+    groups = block.get("suggested_groups")
+    if isinstance(groups, list):
+        out["suggested_groups_count"] = len(groups)
+        out["suggested_group_sizes"] = [
+            len(g.get("edge_ids", [])) for g in groups if isinstance(g, dict)
+        ]
+    return out
+
+
+def compact_edge_filter_matches(matches: Any) -> Any:
+    """Keep per-filter match counts and bounded edge IDs in compact responses (BUG-293)."""
+    if not isinstance(matches, list):
+        return matches
+    out: list[Any] = []
+    for item in matches[:SAMPLE_LIMIT]:
+        if not isinstance(item, dict):
+            out.append(item)
+            continue
+        entry = {
+            key: item[key]
+            for key in (
+                "reference_index",
+                "filter_index",
+                "label",
+                "matched_count",
+                "expected_count",
+                "expected_count_mode",
+                "excluded_tangent_count",
+                "excluded_coplanar_count",
+            )
+            if key in item
+        }
+        eids = item.get("matched_edge_ids")
+        if isinstance(eids, list):
+            entry["matched_edge_ids"] = (
+                bounded_entries(eids) if len(eids) > SAMPLE_LIMIT else list(eids)
+            )
+        out.append(entry)
+    if len(matches) > SAMPLE_LIMIT:
+        return {"total": len(matches), "truncated": True, "sample": out}
+    return out
 
 
 def bounded_entries(items: list, *, limit: int = SAMPLE_LIMIT) -> dict[str, Any]:

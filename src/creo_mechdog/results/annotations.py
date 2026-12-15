@@ -769,7 +769,9 @@ def annotate_profiles(result: dict[str, Any], inputs: list[dict[str, Any]]) -> d
                         f"diverges from Creo kernel solved area ({kernel_area:.4f} mm2) by "
                         f"{delta_pct:+.2f}% (>0.5% threshold). Interpolating spline mid-segments "
                         "are not covered by control-point geometry_deviation; prefer b_spline "
-                        "with through_points or denser interpolation points."
+                        "with through_points (omit degree for <4 points or supply "
+                        "start_tangent/end_tangent for cubic, and keep dimensioning='auto' or "
+                        "'coordinates' rather than 'autodim') or denser interpolation points."
                     )
                     agreement["warning"] = msg
                     warn_entry = {

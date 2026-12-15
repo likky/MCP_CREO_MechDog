@@ -110,3 +110,20 @@
 - **宽幅 JPEG `fit="tight"` 灰边过大与 `effective_zoom` 自查**：0.78.0 `ProRasterFileWrite` 在 `1600×520` 上按窗口 1.185:1 居中留灰边致 85.6 m 舰体仅占 ~34% 宽 → **BUG-292 起宽/竖屏自动原生宽高比过采样 + WIC 居中裁切（`aspect_crop_applied=true`），并在 `preview` 顶层直接返回 `effective_zoom`** → Creo 10 `frigate_asm` 1600×520 实测通过（job `a4f251cb…`）→ **已并入 SKILL.md**
 
 
+
+
+## 2026-12-15 · 指甲刀 TXT v2.8 全件 0.79.0 复建（P01–P05 + 总装全通）
+
+- **round dry_run 在 compact 被折成 `precheck:{}` 与 32 KiB 截断核心字段（BUG-293 已修复）**：0.79.0 `compact` 误用 `compact_loft_precheck` 清空圆角预检并丢弃 `edge_filter_matches`/`section_area_agreement` → **BUG-293 起 `compact_precheck` 区分圆角/放样，compact 及 32 KiB 裁剪均直接保留 `non_tangent_edge_count`/`tangent_edge_count`/`estimated_material_delta_mm3`/`half_thickness_warning`、`edge_filter_matches[].matched_count`、`section_area_agreement` 与 `material_removed_mm3`** → 0.79.0 P02 job `8a7bfef0…`/`9a500f7e…` → **已并入 round.md / job_results.md**
+- **`creo_inspect_model(surface_filter={"type":"plane","normal":[0,1,0]})` 返回反向平行面（FEAT-169 已修复）**：0.79.0 对 `normal` 取 `abs(dot)` 同时命中 `+Y`/`-Y` → **FEAT-169 起 `surface_filter.normal` 默认有向匹配（`normal_directed=true`），传 `normal_directed=false` 才同时匹配 `±normal`** → 0.79.0 model `cae55b98…` rev1 → **已并入 round.md**
+- **薄板 R=半板厚圆角分两 job 各 9 条 edge_filter(on_face) 仍一次成功**：`size:0.5`、`exclude_tangent_edges:true`、`expected_count:9 exact`；上侧 −6.4084、下侧 −6.0344 mm³，与 0.70/0.72/0.73 逐位一致；上侧后表面表 20→29，底面 id 81 本次未变但必须每次 inspect 取 → 0.79.0，jobs `ab3274a1…`/`b2bad2d0…` → **已并入 round.md**
+- **P02 浅坑 + `mirror_plane:"XZ"` 在 0.79 仍展开为 4 op（双草图+双切除）**：双面各 −38.8515 mm³；钩部通槽 symmetric 40 实际 −58.6091；钩背斜口按 TXT 斜面 `{origin:[0,27.559,-34.061],normal:[0,0.629004,-0.777402],u:[-1,0,0],v:[0,0.777402,0.629004]}` 放在圆角之后仍切 −2.0843 mm³（与 TXT ≈2.08 一致，旧版“只剩 1.61”在 0.79 未复现）；P02 最终 V=631.042（+0.259%）、CG 差 0.065 mm → 0.79.0，job `9a500f7e…` → **已并入 cut.md**
+- **TXT v2.8 仍有 4 处弧 `dir` 与劣弧相反 + S3 段序反向**：P02.S2 两条左侧弧 R46.009/R40、P02.S3 两条 R1.126；按“半径匹配后自动取劣弧（±180° 才信 dir）”、并按点序重排 S3 后全部闭合；三点弧 max_gap=0 → 0.79.0，job `9cfdcfa9…` → 规则仍有效
+- **样条误差与 `b_spline.through_points` 用法（FEAT-169 / BUG-293 已修复）**：`spline` 直接提交 P04 内核面积 −3.18%；旧测 `b_spline.through_points` 报错是因为显式写了 `degree:3`（3 点段）或误传 `dimensioning="autodim"` → **FEAT-169 起 `b_spline.through_points` 新增可选 `start_tangent`/`end_tangent`（3 点+双切矢可做三次插值），省略 `degree` 自动降阶，保持 `dimensioning="auto"`/`"coordinates"` 刚体求解零漂移；`SKETCH_AREA_MISMATCH` 文案已同步修正** → 0.79.0 jobs `03cdc5b2…`/`7d400d89…` → **已并入 sketch.md**
+- **P05 按 TXT 字面步骤结果**：V=60.163（−1.81%）、A=250.709、Y±2.4737、10 面 vs TXT 61.271 / Y±2.5 / 8 面；解析核对支持 60.08，TXT 三组数值互斥（R1.2 吃尽凸缘后 Ø6.1 切掉顶面），满板厚退化圆角不以拓扑面数/退化细条面作判据 → 0.79.0，job `bd6a71c5…` → **已并入 round.md**
+- **总装 5 件全 `fixed` + 13 元组转置为行向量**：先 Gram-Schmidt（残差 9.4e-7→2e-16），`rotation_matrix` 行 = TXT 列（局部轴像），平移 m×1000；TXT 零件质心预演 CG 残差 0.00015 mm，实测组装 V=3401.7245（件和 11 位闭合）、包络 18.7076×55.3125×74.9114 → 0.79.0，job `d91c1101…` → 与 0.72/0.73 一致
+- **schema 小坑（FEAT-169 已修复）**：**FEAT-169 起 `circle` 实体同时接受 `radius` 与 `diameter` 别名**，缺字段时明确列出 `name, center, radius (or diameter)`；`round.md` 示例已统一为 `size` → 0.79.0 → **已并入 sketch.md / round.md**
+
+## 2026-12-15 ?? ? ????????b_spline ???? / fairness ?????
+- **??? `b_spline` ?????? `profile.analysis=complete` ? `section_area_agreement`**?? `control_points` ?? `weights` ?? `evaluate_bspline` ?? `max(64, 16?????)` ?????? NURBS/????? unsupported???? `fixcheck_b2`?job `aaf6f438?`?analytic 237.793648 vs kernel 237.788219??0.0023%??`nail_v28_p04b2`?job `5ad765bd?`??? 91.407658 vs 91.407859?+0.0002%??V ?0.123%?A ?0.006%??? 0.059 mm??? `analytic_mm2` ???????????????
+- **`BSPLINE_FAIRNESS_WARNING` ???????? `curve_overshoot_mm`?`max(32, 8?????)` ????**?`bbox_overshoot_mm` ???????????? 3 ????? `bbox=2.643mm` ? `curve=0` ? ????????????? y=0??? +Y??? y?[?1.924,1.924]??? `curve_overshoot_mm=1.92`?`fixcheck_c`?job `61b43ad6?`??????????????????????

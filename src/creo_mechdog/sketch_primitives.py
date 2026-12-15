@@ -101,13 +101,21 @@ def interpolate_bspline_through_points(
     through_points: list[list[float]],
     degree: int = 3,
     parametrization: str = "centripetal",
+    start_tangent: list[float] | None = None,
+    end_tangent: list[float] | None = None,
 ) -> tuple[list[list[float]], list[float]]:
-    """Global B-spline interpolation (Piegl & Tiller Algorithm A9.1).
+    """Global B-spline interpolation (Piegl & Tiller Algorithm A9.1 / §9.2.2).
 
     Supports ``parametrization="centripetal"`` (default, alpha=0.5 — prevents
     oscillation/overshoot on sharply varying chord lengths, FEAT-156),
     ``parametrization="chord"`` (alpha=1.0), and ``parametrization="uniform"``
     (equal parameter spacing, FEAT-161).
+
+    FEAT-169: optional 2D ``start_tangent`` and/or ``end_tangent`` direction
+    vectors clamp the endpoint first derivatives (Piegl & Tiller §9.2.2). Each
+    tangent adds one control point, so 3 ``through_points`` with both tangents
+    support ``degree=3`` (5 control points). Tangent vectors are normalized and
+    scaled by total chord length to match the [0, 1] parameter speed.
 
     Returns ``(control_points, knots)`` for a clamped B-spline of ``degree``
     that passes through every point in ``through_points`` with sub-nanometre
@@ -121,13 +129,20 @@ def interpolate_bspline_through_points(
     count = len(through_points)
     if count < 2:
         raise ValueError("b_spline through_points needs at least 2 points")
-    if degree < 1 or degree >= count:
+    has_start = start_tangent is not None
+    has_end = end_tangent is not None
+    n_ctrl = count + int(has_start) + int(has_end)
+    if (has_start or has_end) and degree < 2:
+        raise ValueError("b_spline start_tangent/end_tangent require degree >= 2")
+    if degree < 1 or degree >= n_ctrl:
         raise ValueError(
-            f"b_spline degree {degree} needs at least {degree + 1} through_points (got {count})"
+            f"b_spline degree {degree} needs at least {degree + 1} constraints "
+            f"(got {count} through_points + {int(has_start) + int(has_end)} end tangents)"
         )
     pts = [[float(p[0]), float(p[1])] for p in through_points]
     raw_chords = [math.dist(pts[i], pts[i + 1]) for i in range(count - 1)]
-    if sum(raw_chords) <= 1e-12:
+    total_chord = sum(raw_chords)
+    if total_chord <= 1e-12:
         raise ValueError("b_spline through_points have zero total chord length")
     if parametrization == "uniform":
         steps = [1.0] * (count - 1)
@@ -138,6 +153,16 @@ def interpolate_bspline_through_points(
     if total_step <= 1e-12:
         raise ValueError("b_spline through_points have zero total chord length")
 
+    def _scaled_tangent(vec: list[float], label: str) -> list[float]:
+        dx, dy = float(vec[0]), float(vec[1])
+        mag = math.hypot(dx, dy)
+        if not math.isfinite(mag) or mag <= 1e-12:
+            raise ValueError(f"b_spline {label} must be a non-zero finite 2D vector")
+        return [dx / mag * total_chord, dy / mag * total_chord]
+
+    d_start = _scaled_tangent(start_tangent, "start_tangent") if has_start else None
+    d_end = _scaled_tangent(end_tangent, "end_tangent") if has_end else None
+
     params = [0.0] * count
     acc = 0.0
     for i, seg in enumerate(steps[:-1], start=1):
@@ -145,21 +170,48 @@ def interpolate_bspline_through_points(
         params[i] = acc / total_step
     params[-1] = 1.0
 
-    # Averaged interior knots (Piegl & Tiller eq. 9.8)
+    # Averaged interior knots (Piegl & Tiller eq. 9.8 / §9.2.2)
+    aug_params = ([0.0] if has_start else []) + params + ([1.0] if has_end else [])
     knots = [0.0] * (degree + 1)
-    for j in range(1, count - degree):
-        knots.append(sum(params[j : j + degree]) / degree)
+    for j in range(1, n_ctrl - degree):
+        knots.append(sum(aug_params[j : j + degree]) / degree)
     knots.extend([1.0] * (degree + 1))
 
-    n = count - 1
-    matrix = [[0.0] * count for _ in range(count)]
-    for row_idx, u in enumerate(params):
+    n = n_ctrl - 1
+    matrix = [[0.0] * n_ctrl for _ in range(n_ctrl)]
+    rhs: list[list[float]] = [[0.0, 0.0] for _ in range(n_ctrl)]
+
+    # Row 0: P_0 = Q_0
+    matrix[0][0] = 1.0
+    rhs[0] = pts[0]
+    row = 1
+    if has_start and d_start is not None:
+        # C'(0) = (p / U_{p+1}) * (P_1 - P_0) = D_0
+        scale = knots[degree + 1] / degree
+        matrix[row][0] = -1.0
+        matrix[row][1] = 1.0
+        rhs[row] = [scale * d_start[0], scale * d_start[1]]
+        row += 1
+    for i in range(1, count - 1):
+        u = params[i]
         span = _find_span(n, degree, u, knots)
         basis = _basis_funs(span, u, degree, knots)
         for j in range(degree + 1):
-            matrix[row_idx][span - degree + j] = basis[j]
+            matrix[row][span - degree + j] = basis[j]
+        rhs[row] = pts[i]
+        row += 1
+    if has_end and d_end is not None:
+        # C'(1) = (p / (1 - U_{n_ctrl - 1})) * (P_{n} - P_{n-1}) = D_m
+        scale = (1.0 - knots[n_ctrl - 1]) / degree
+        matrix[row][n - 1] = -1.0
+        matrix[row][n] = 1.0
+        rhs[row] = [scale * d_end[0], scale * d_end[1]]
+        row += 1
+    # Last row: P_n = Q_m
+    matrix[row][n] = 1.0
+    rhs[row] = pts[-1]
 
-    control_points = _solve_linear_system(matrix, pts)
+    control_points = _solve_linear_system(matrix, rhs)
     return control_points, knots
 
 
@@ -175,8 +227,12 @@ def bspline_fit_and_fairness(
     fit: dict[str, Any] | None = None
     if through_points and len(through_points) >= 2:
         pts = [[float(p[0]), float(p[1])] for p in through_points]
-        alpha = 0.5 if (parametrization or "centripetal") == "centripetal" else 1.0
-        steps = [math.dist(pts[i], pts[i + 1]) ** alpha for i in range(len(pts) - 1)]
+        param_mode = parametrization or "centripetal"
+        if param_mode == "uniform":
+            steps = [1.0] * (len(pts) - 1)
+        else:
+            alpha = 0.5 if param_mode == "centripetal" else 1.0
+            steps = [math.dist(pts[i], pts[i + 1]) ** alpha for i in range(len(pts) - 1)]
         total_step = sum(steps) or 1.0
         params = [0.0] * len(pts)
         acc = 0.0
@@ -227,6 +283,24 @@ def bspline_fit_and_fairness(
         dy = max(0.0, min_y - cp[1], cp[1] - max_y)
         max_overshoot = max(max_overshoot, math.hypot(dx, dy))
 
+    # FEAT-169: measure actual evaluated curve overshoot (not just control polygon)
+    # so valid tangent-clamped curves whose control points naturally sit outside the
+    # chord box do not trigger false-positive BSPLINE_FAIRNESS_WARNING.
+    u0 = float(knots[degree])
+    u1 = float(knots[len(control_points)])
+    eval_samples = max(32, len(control_points) * 8)
+    curve_overshoot = 0.0
+    for k in range(eval_samples + 1):
+        pt = evaluate_bspline(
+            control_points,
+            knots,
+            degree,
+            u0 + (u1 - u0) * (k / eval_samples),
+        )
+        dx = max(0.0, min_x - pt[0], pt[0] - max_x)
+        dy = max(0.0, min_y - pt[1], pt[1] - max_y)
+        curve_overshoot = max(curve_overshoot, math.hypot(dx, dy))
+
     sign_changes = 0
     prev_sign = 0
     for i in range(len(control_points) - 2):
@@ -244,10 +318,11 @@ def bspline_fit_and_fairness(
     fairness = {
         "max_control_polygon_excursion_mm": round(max_overshoot, 6),
         "bbox_overshoot_mm": round(max_overshoot, 6),
+        "curve_overshoot_mm": round(curve_overshoot, 6),
         "reference_span_mm": round(span, 6),
         "sign_changes": sign_changes,
         "overshoot_warning": bool(
-            max_overshoot > 0.25 and (span <= 1e-9 or max_overshoot > 0.05 * span)
+            curve_overshoot > 0.25 and (span <= 1e-9 or curve_overshoot > 0.05 * span)
         ),
     }
     return fit, fairness
