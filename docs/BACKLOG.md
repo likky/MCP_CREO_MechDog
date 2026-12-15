@@ -1,6 +1,6 @@
 # 统一开发台账
 
-最新正式版 **0.78.0**（2026-12-14 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 [BUG-289](work-items/BUG-289.md)、[BUG-290](work-items/BUG-290.md) 与 [FEAT-167](work-items/FEAT-167.md)（种子放样残留几何诊断 `blend_rebuild_status`/`seed_residual_geometry`、`creo_callback_status` 通道忙时保留 `last_verified_*` 快照、JPEG `fit="tight"|"bbox"` 8 角点自适应贴边与 `viewport_model_bbox_mm`、`publish_native_json` 写盘退避重试与 `connect` 阶段 `retry_recommended`、加料 0 体积 `zero_material_delta` 告警与汇总、`edge_filter` 修复大弧/自由曲线范围漏选并新增 `adjacent_surface_types`、`tools/package.py` 白名单补齐 `.agents/skills` 与 `templates/recipes` 及 `creo-modeling` Skill `sweep.md` 同步）。完整近况见 [近期动态](#近期动态)，当前分类统计见 [使用与计数](#使用与计数)，更早记录见 历史时间线。
+最新正式版 **0.79.0**（2026-12-15 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 [BUG-291](work-items/BUG-291.md)、[BUG-292](work-items/BUG-292.md) 与 [FEAT-168](work-items/FEAT-168.md)（`creo_new_loft_part` 准入前置拦截自交截面并给拆单舷 `suggested_fix`、放样截面支持 `XY`/`YZ`/`XZ` 同族平行主平面与 `section_plane`/`section_axis`/`section_span_mm` 回执、JPEG `fit="tight"` 宽屏/竖屏过采样居中裁切 `aspect_crop_applied` 与顶层 `effective_zoom`，以及 `creo-modeling` Skill 同步）。完整近况见 [近期动态](#近期动态)，当前分类统计见 [使用与计数](#使用与计数)，更早记录见 历史时间线。
 
 ## 使用与计数
 

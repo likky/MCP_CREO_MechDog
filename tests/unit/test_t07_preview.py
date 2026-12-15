@@ -52,7 +52,15 @@ class NativeSharedStep(unittest.TestCase):
 
     def test_raster_call_lives_only_in_the_shared_step(self):
         shared = native_source("preview.h")
-        self.assertEqual(shared.count("ProRasterFileWrite("), 1)
+        # BUG-292: a wide/tall tight-fit capture may overscan once and, when the
+        # WIC center-crop fails, fall back to the exact pixel size, so the shared
+        # step owns two call sites. The invariant is that every raster write
+        # lives inside capture_preview_steps and never in another translation unit.
+        step = region(
+            shared, "static void capture_preview_steps", "static PreviewStepOutcome capture_preview"
+        )
+        self.assertGreaterEqual(shared.count("ProRasterFileWrite("), 1)
+        self.assertEqual(step.count("ProRasterFileWrite("), shared.count("ProRasterFileWrite("))
         for name in SCREENSHOT_PATHS:
             with self.subTest(path=name):
                 self.assertNotIn("ProRasterFileWrite", native_source(name))
@@ -69,10 +77,15 @@ class NativeSharedStep(unittest.TestCase):
             "ProWindowRefresh(",
             "ProWindowRepaint(",
             "ProViewMatrixSet(",
-            "ProRasterFileWrite(",
         ):
             with self.subTest(token=token):
                 self.assertEqual(shared.count(token), 1)
+        # BUG-292: the overscan capture and its exact-size fallback are two
+        # raster writes of the one shared step, not a repeated capture sequence.
+        step = region(
+            shared, "static void capture_preview_steps", "static PreviewStepOutcome capture_preview"
+        )
+        self.assertEqual(step.count("ProRasterFileWrite("), shared.count("ProRasterFileWrite("))
 
     def test_export_branches_delegate_instead_of_repeating_the_sequence(self):
         for name, start, stop in (
@@ -159,7 +172,7 @@ class NativeSharedStep(unittest.TestCase):
 
     def test_the_probe_does_not_retry_the_capture_or_the_job(self):
         shared = native_source("preview.h")
-        probe = region(shared, "static void preview_confirm_file", "// One capture attempt.")
+        probe = region(shared, "static void preview_confirm_file", "static bool bind_model_window")
         self.assertNotIn("ProRasterFileWrite", probe)
         self.assertNotIn("sleep", probe)
         self.assertLess(
