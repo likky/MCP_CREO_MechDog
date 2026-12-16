@@ -558,16 +558,19 @@ def callback_free_route_hint(*, has_loft: bool, has_panel: bool) -> str:
     """
     if has_loft:
         return (
-            " callback_free_route=creo_new_loft_part (scope=new_part_only; bundled seeds "
-            "cover 2/3/4/5/6 straight & 2/3/4/5/6/7/8 smooth; use creo_list_seeds; cannot "
-            "append to an existing part - for multi-part builds without the callback, create "
-            "the lofted body with creo_new_loft_part and assemble it via creo_new_assembly + "
+            " callback_free_route=creo_new_loft_part (scope=new_part_only for the Blend itself: cannot "
+            "append a Blend to an existing model, though subsequent non-loft features like "
+            "sketch/extrude/hole/axis_pattern/round CAN be appended to the created part via "
+            "creo_execute_plan; bundled seeds cover 2/3/4/5/6 straight & 2/3/4/5/6/7/8 smooth; "
+            "use creo_list_seeds; for multiple independent lofts without the callback, create each "
+            "lofted body with creo_new_loft_part and assemble via creo_new_assembly + "
             "assemble_component). Same-part callback-free alternatives: (1) extrude with "
-            "draft_angle for tapered transitions; (2) revolve(new_body=true) + "
-            "extrude(new_body=true) + boolean_bodies(method='intersect', "
+            "draft_angle for tapered transitions; (2) three-point-arc revolve(mode='add') for "
+            "axisymmetric/orthogonal spindles or arm-end cones without Blend overshoot; (3) "
+            "revolve(new_body=true) + extrude(new_body=true) + boolean_bodies(method='intersect', "
             "targets=[{kind:'body', label:'<revolve_label>'}], "
             "tools=[{kind:'body', label:'<extrude_label>'}]) for variable-section ellipsoids; "
-            "(3) multi-segment extrude/revolve or angled datum_plane cuts."
+            "(4) multi-segment extrude/revolve or angled datum_plane cuts."
         )
     if has_panel:
         return (

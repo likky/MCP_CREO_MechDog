@@ -1118,12 +1118,19 @@ class ChamferOp(StrictModel):
 class SweepOp(StrictModel):
     """Constant-section sweep along a trajectory sketch/curve.
 
-    Section coordinate frame (``PRO_FRAME_NORM_ORIGIN`` + ``PRO_FRAME_MIN`` +
-    ``PRO_FRAME_DEFAULT_START_X``):
-    - ``origin``: trajectory start point.
-    - ``normal``: trajectory tangent at the start point.
-    - ``u_axis``: projection of global X onto the normal plane (or Y when tangent // X).
-    - ``v_axis``: ``normal x u_axis`` (right-handed).
+    Frame modes:
+    - Default (no ``pivot_direction``): Creo ``PRO_FRAME_NORM_ORIGIN`` + ``PRO_FRAME_MIN``
+      + ``PRO_FRAME_DEFAULT_START_X``. Note that Creo's default start X does **not**
+      guarantee ``+X`` projection (it may flip to ``-X``), and ``PRO_FRAME_MIN``
+      accumulates geometric torsion along 3D non-planar trajectories (e.g. helices).
+      Always inspect ``sweep_geometry.section_frame`` in the receipt.
+    - With ``pivot_direction`` (e.g. ``{"kind": "datum_plane", "axis": "z"}`` or a
+      ``datum_feature``/``datum_axis`` reference): uses Creo ``PRO_FRAME_PIVOT_DIR`` +
+      ``PRO_FRAME_CONSTANT`` so the section plane stays parallel to the pivot direction
+      with zero cumulative twist along 3D trajectories.
+    - Optional ``profile_frame`` (``{"u_axis": [x,y,z], "v_axis": [x,y,z]}``): aligns
+      the 2D profile coordinates deterministically to the requested world axes inside
+      Creo's runtime section plane (reported in ``sweep_geometry.profile_frame_alignment``).
     The exact runtime frame and vertex deviation check are returned in
     ``sweep_geometry``.
     """
@@ -1138,6 +1145,9 @@ class SweepOp(StrictModel):
     new_body: bool = False
     thin: float | None = Field(default=None, gt=0)
     capped: bool = False
+    pivot_direction: dict[str, Any] | None = None
+    profile_frame: dict[str, Any] | None = None
+    helical_sweep: dict[str, Any] | None = None
 
     @model_validator(mode="after")
     def profile_valid(self):
@@ -1154,11 +1164,26 @@ class SweepOp(StrictModel):
 
 
 class HelicalSweepOp(StrictModel):
-    """Helical sweep along a 3D helix trajectory (FEAT-123).
+    """Helical sweep along a 3D helix trajectory (FEAT-123 / BUG-298 / FEAT-174).
 
-    Expands deterministically into a 3D ``curve_from_points`` helix curve
-    (``<label>_hlx``) plus a native ``sweep`` so springs and real 3D screw
-    threads work in add, cut, and surface modes across Creo 9/10/12.4.
+    Expands deterministically into 3D ``curve_from_points`` helix curve(s) plus
+    native ``sweep`` feature(s) so springs and real 3D screw threads work in add,
+    cut, and surface modes across Creo 9/10/12.4.
+
+    - ``frame_mode="constant_axis"`` (default, 0.82.0+): uses Creo
+      ``PRO_FRAME_PIVOT_DIR`` + ``PRO_FRAME_CONSTANT`` along ``axis`` with
+      ``profile_frame`` aligned so ``u`` is **+radial outward** (away from axis)
+      and ``v`` is **+axis** in the exact axial plane—zero cumulative twist even
+      across hundreds of turns. For ``mode="cut"`` on a cylinder, extend the outer
+      profile edge slightly past the cylinder radius (e.g. +0.02..0.05 mm along the
+      flank slope) to avoid tangent cut regeneration failures.
+    - ``frame_mode="normal_to_trajectory"``: legacy ``PRO_FRAME_NORM_ORIGIN`` +
+      ``PRO_FRAME_MIN`` (normal to helix tangent; accumulates torsion twist on
+      multi-turn helices).
+    - ``auto_chunk=True`` (default): when ``turns * points_per_turn > 2047``,
+      automatically splits into phase-continuous chunks of <=2047 segments instead
+      of silently reducing ``points_per_turn``. Receipt metadata is returned in
+      ``helical_sweep`` on each expanded sweep operation.
     """
 
     op: Literal["helical_sweep"]
@@ -1167,11 +1192,13 @@ class HelicalSweepOp(StrictModel):
     axis: Point3 = [0.0, 0.0, 1.0]
     radius: Dimension
     pitch: Dimension
-    turns: Annotated[float | None, Field(default=None, gt=0, le=200)] = None
+    turns: Annotated[float | None, Field(default=None, gt=0, le=2000)] = None
     height: Annotated[float | None, Field(default=None, gt=0, le=100000)] = None
     start_angle_deg: float = 0.0
     handedness: Literal["right", "left"] = "right"
     points_per_turn: Annotated[int, Field(strict=True, ge=8, le=64)] = 16
+    frame_mode: Literal["constant_axis", "normal_to_trajectory"] = "constant_axis"
+    auto_chunk: bool = True
     profile: Annotated[list[Entity], Field(min_length=1, max_length=200)]
     mode: Literal["add", "cut", "surface"] = "add"
     new_body: bool = False

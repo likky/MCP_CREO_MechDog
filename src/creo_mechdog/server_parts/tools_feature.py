@@ -148,9 +148,11 @@ async def creo_axis_pattern(
     {kind:'datum_axis_feature',label:'axis_label'}. For compatibility, a
     {kind:'datum_feature',label:'axis_label'} in this parameter means an axis
     and is normalized to datum_axis_feature. A datum_plane or surface cannot
-    substitute for an axis. Axis must precede the leader; use an independent
-    datum axis and creo_reorder_features (or put datum_axis, reorder_features and
-    axis_pattern in one creo_execute_plan) if necessary.
+    substitute for an axis. Creo requires the axis to precede the leader in the
+    model tree: if an independent datum_axis (and any pure datum ancestors) was
+    created after the leader without depending on it, axis_pattern automatically
+    reorders it before the leader and reports axis_auto_reordered=true
+    (otherwise use creo_reorder_features or create the axis before the leader).
 
     regen_method is the pattern's native regeneration option (BUG-211/BUG-230):
     'general' (default; boolean-merges intersecting instances with the model),

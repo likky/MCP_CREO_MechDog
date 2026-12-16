@@ -569,8 +569,22 @@ def expand_entity_list(entities: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+MAX_HELIX_SEGMENTS_PER_CHUNK = 2047
+
+
 def expand_helical_sweep(op: dict[str, Any]) -> list[dict[str, Any]]:
-    """Expand a helical_sweep op into curve_from_points + native sweep (FEAT-123)."""
+    """Expand a helical_sweep op into curve_from_points + native sweep(s).
+
+    BUG-298 / FEAT-174:
+    - ``frame_mode="constant_axis"`` (default) attaches a twist-free
+      ``pivot_direction`` (``PRO_FRAME_PIVOT_DIR`` + ``PRO_FRAME_CONSTANT``)
+      along the helix axis and a ``profile_frame`` with ``u_axis`` = radial
+      outward and ``v_axis`` = ``+axis`` so multi-turn threads never twist or
+      flip inward.
+    - ``auto_chunk=True`` (default) splits long helices (>2047 segments) into
+      phase-continuous chunks instead of silently reducing ``points_per_turn``,
+      and attaches ``helical_sweep`` sampling/chord-error metadata to each sweep.
+    """
     label = str(op["label"])
     origin = [float(v) for v in op.get("origin", [0.0, 0.0, 0.0])]
     axis_raw = [float(v) for v in op.get("axis", [0.0, 0.0, 1.0])]
@@ -596,48 +610,159 @@ def expand_helical_sweep(op: dict[str, Any]) -> list[dict[str, Any]]:
     start_rad = math.radians(float(op.get("start_angle_deg", 0.0)))
     hand = 1.0 if op.get("handedness", "right") == "right" else -1.0
     pts_per_turn = int(op.get("points_per_turn", 16))
-    segments = max(8, min(2047, int(round(turns * pts_per_turn))))
+    frame_mode = str(op.get("frame_mode", "constant_axis"))
+    auto_chunk = bool(op.get("auto_chunk", True))
 
-    points: list[list[float]] = []
-    total_height = pitch * turns
-    for i in range(segments + 1):
-        frac = i / segments
-        theta = start_rad + hand * 2.0 * math.pi * turns * frac
-        c = math.cos(theta)
-        s = math.sin(theta)
-        h = total_height * frac
-        points.append(
-            [
-                origin[0] + radius * (c * u[0] + s * v[0]) + h * w[0],
-                origin[1] + radius * (c * u[1] + s * v[1]) + h * w[1],
-                origin[2] + radius * (c * u[2] + s * v[2]) + h * w[2],
-            ]
-        )
+    requested_segments = max(8, int(round(turns * pts_per_turn)))
+    if requested_segments <= MAX_HELIX_SEGMENTS_PER_CHUNK:
+        chunk_count = 1
+        truncated = False
+    elif auto_chunk:
+        chunk_count = math.ceil(requested_segments / MAX_HELIX_SEGMENTS_PER_CHUNK)
+        truncated = False
+    else:
+        chunk_count = 1
+        truncated = True
 
-    curve_label = f"{label[:23]}_hlx"
     profile = op.get("profile") or []
     if isinstance(profile, list) and any(_needs_primitive_expansion(e) for e in profile):
         profile = expand_entity_list(profile)
-    sweep_op: dict[str, Any] = {
-        "op": "sweep",
-        "label": label,
-        "trajectory": curve_label,
-        "profile": profile,
-        "mode": op.get("mode", "add"),
-        "new_body": bool(op.get("new_body", False)),
-        "capped": bool(op.get("capped", False)),
-    }
-    if op.get("thin") is not None:
-        sweep_op["thin"] = float(op["thin"])
-    return [
-        {
-            "op": "curve_from_points",
-            "label": curve_label,
-            "points": points,
-            "closed": False,
-        },
-        sweep_op,
-    ]
+
+    expanded: list[dict[str, Any]] = []
+    pivot_ref: dict[str, Any] | None = None
+    if frame_mode == "constant_axis":
+        if abs(w[0]) > 0.999999:
+            pivot_ref = {"kind": "datum_plane", "axis": "x"}
+        elif abs(w[1]) > 0.999999:
+            pivot_ref = {"kind": "datum_plane", "axis": "y"}
+        elif abs(w[2]) > 0.999999:
+            pivot_ref = {"kind": "datum_plane", "axis": "z"}
+        else:
+            pts_label = f"{label[:22]}_hp"
+            pl_label = f"{label[:22]}_pl"
+            scale_ref = max(1.0, radius)
+            p0 = list(origin)
+            p1 = [origin[i] + scale_ref * u[i] for i in range(3)]
+            p2 = [origin[i] + scale_ref * v[i] for i in range(3)]
+            expanded.append(
+                {
+                    "op": "datum_points",
+                    "label": pts_label,
+                    "points": [
+                        {"name": f"{pts_label}_0", "point": p0},
+                        {"name": f"{pts_label}_1", "point": p1},
+                        {"name": f"{pts_label}_2", "point": p2},
+                    ],
+                }
+            )
+            expanded.append(
+                {
+                    "op": "datum_plane",
+                    "label": pl_label,
+                    "reference": {
+                        "kind": "through_points",
+                        "points": [f"{pts_label}_0", f"{pts_label}_1", f"{pts_label}_2"],
+                    },
+                }
+            )
+            pivot_ref = {"kind": "datum_feature", "label": pl_label}
+
+    chunk_turns = turns / chunk_count
+    chunk_seg_list: list[int] = []
+    for c in range(chunk_count):
+        if chunk_count == 1:
+            seg_c = (
+                MAX_HELIX_SEGMENTS_PER_CHUNK
+                if truncated
+                else max(8, min(MAX_HELIX_SEGMENTS_PER_CHUNK, requested_segments))
+            )
+        else:
+            seg_c = max(
+                8, min(MAX_HELIX_SEGMENTS_PER_CHUNK, int(round(chunk_turns * pts_per_turn)))
+            )
+        chunk_seg_list.append(seg_c)
+
+    effective_segments = sum(chunk_seg_list)
+    effective_pts_per_turn = effective_segments / turns if turns > 0.0 else float(pts_per_turn)
+    estimated_max_chord_error_mm = round(
+        radius * (1.0 - math.cos(math.pi / max(effective_pts_per_turn, 2.0))), 6
+    )
+
+    for c, seg_c in enumerate(chunk_seg_list):
+        c_turn_start = c * chunk_turns
+        c_start_rad = start_rad + hand * 2.0 * math.pi * c_turn_start
+        c_h_start = pitch * c_turn_start
+        c_height = pitch * chunk_turns
+        points: list[list[float]] = []
+        for i in range(seg_c + 1):
+            frac = i / seg_c
+            theta = c_start_rad + hand * 2.0 * math.pi * chunk_turns * frac
+            cos_t = math.cos(theta)
+            sin_t = math.sin(theta)
+            h = c_h_start + c_height * frac
+            points.append(
+                [
+                    origin[0] + radius * (cos_t * u[0] + sin_t * v[0]) + h * w[0],
+                    origin[1] + radius * (cos_t * u[1] + sin_t * v[1]) + h * w[1],
+                    origin[2] + radius * (cos_t * u[2] + sin_t * v[2]) + h * w[2],
+                ]
+            )
+
+        if chunk_count == 1:
+            curve_label = f"{label[:23]}_hlx"
+            sweep_label = label
+        else:
+            suffix = f"_c{c}"
+            curve_label = f"{label[: max(1, 24 - len(suffix) - 4)]}{suffix}_hlx"
+            sweep_label = f"{label[: max(1, 28 - len(suffix))]}{suffix}"
+
+        sweep_op: dict[str, Any] = {
+            "op": "sweep",
+            "label": sweep_label,
+            "trajectory": curve_label,
+            "profile": profile,
+            "mode": op.get("mode", "add"),
+            "new_body": bool(op.get("new_body", False)),
+            "capped": bool(op.get("capped", False)),
+            "helical_sweep": {
+                "frame_mode": frame_mode,
+                "requested_points_per_turn": pts_per_turn,
+                "effective_points_per_turn": round(effective_pts_per_turn, 4),
+                "requested_segments": requested_segments,
+                "effective_segments": effective_segments,
+                "chunk_index": c,
+                "chunk_count": chunk_count,
+                "truncated": truncated,
+                "estimated_max_chord_error_mm": estimated_max_chord_error_mm,
+            },
+        }
+        if frame_mode == "constant_axis" and pivot_ref is not None:
+            cos0 = math.cos(c_start_rad)
+            sin0 = math.sin(c_start_rad)
+            radial_out = [
+                cos0 * u[0] + sin0 * v[0],
+                cos0 * u[1] + sin0 * v[1],
+                cos0 * u[2] + sin0 * v[2],
+            ]
+            sweep_op["pivot_direction"] = pivot_ref
+            sweep_op["profile_frame"] = {
+                "u_axis": radial_out,
+                "v_axis": list(w),
+            }
+        if op.get("thin") is not None:
+            sweep_op["thin"] = float(op["thin"])
+
+        expanded.append(
+            {
+                "op": "curve_from_points",
+                "label": curve_label,
+                "points": points,
+                "closed": False,
+            }
+        )
+        expanded.append(sweep_op)
+
+    return expanded
 
 
 def _transform_2d_entity(

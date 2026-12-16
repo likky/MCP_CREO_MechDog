@@ -147,6 +147,89 @@ static J reflect_entity_v(const J &ent) {
     return e;
 }
 
+static J transform_entity_2d(const J &ent, double a, double b, double c, double d) {
+    J e = ent;
+    const double det = a * d - b * c;
+    auto xform_pt = [&](const J &pt) -> J {
+        double x = pt.at(0).get<double>();
+        double y = pt.at(1).get<double>();
+        return J::array({a * x + b * y, c * x + d * y});
+    };
+    auto xform_deg = [&](double deg) -> double {
+        double rad = deg * (3.14159265358979323846 / 180.0);
+        double vx = a * std::cos(rad) + b * std::sin(rad);
+        double vy = c * std::cos(rad) + d * std::sin(rad);
+        return std::atan2(vy, vx) * (180.0 / 3.14159265358979323846);
+    };
+    const std::string kind = e.value("type", "");
+    if (kind == "line" || kind == "centerline") {
+        e["start"] = xform_pt(e.at("start"));
+        e["end"] = xform_pt(e.at("end"));
+    } else if (kind == "circle") {
+        e["center"] = xform_pt(e.at("center"));
+    } else if (kind == "ellipse" || kind == "polygon") {
+        e["center"] = xform_pt(e.at("center"));
+        double rot = e.contains("rotation_deg") && e["rotation_deg"].is_number()
+                         ? e["rotation_deg"].get<double>()
+                         : 0.0;
+        e["rotation_deg"] = xform_deg(rot);
+    } else if (kind == "rectangle" || kind == "rounded_rectangle") {
+        J p0 = xform_pt(e.at("min"));
+        J p1 = xform_pt(e.at("max"));
+        double x0 = p0[0].get<double>(), y0 = p0[1].get<double>();
+        double x1 = p1[0].get<double>(), y1 = p1[1].get<double>();
+        e["min"] = J::array({std::min(x0, x1), std::min(y0, y1)});
+        e["max"] = J::array({std::max(x0, x1), std::max(y0, y1)});
+    } else if (kind == "slot") {
+        e["start"] = xform_pt(e.at("start"));
+        e["end"] = xform_pt(e.at("end"));
+    } else if (kind == "polyline" || kind == "spline") {
+        J pts = J::array();
+        for (const auto &pt : e.at("points"))
+            pts.push_back(xform_pt(pt));
+        e["points"] = std::move(pts);
+    } else if (kind == "b_spline") {
+        J pts = J::array();
+        for (const auto &pt : e.at("control_points"))
+            pts.push_back(xform_pt(pt));
+        e["control_points"] = std::move(pts);
+    } else if (kind == "arc") {
+        if (e.contains("center") && e["center"].is_array())
+            e["center"] = xform_pt(e["center"]);
+        if (e.contains("start") && e["start"].is_array())
+            e["start"] = xform_pt(e["start"]);
+        if (e.contains("end") && e["end"].is_array())
+            e["end"] = xform_pt(e["end"]);
+        if (e.contains("mid") && e["mid"].is_array())
+            e["mid"] = xform_pt(e["mid"]);
+        if (e.contains("three_points") && e["three_points"].is_array()) {
+            J tp = J::array();
+            for (const auto &pt : e["three_points"])
+                tp.push_back(xform_pt(pt));
+            e["three_points"] = std::move(tp);
+        }
+        if (det < 0.0) {
+            if (e.contains("dir") && e["dir"].is_number_integer())
+                e["dir"] = -e["dir"].get<int>();
+            else
+                e["dir"] = -1;
+        }
+        if (e.contains("start_deg") && e["start_deg"].is_number() && e.contains("end_deg") &&
+            e["end_deg"].is_number()) {
+            double s_deg = xform_deg(e["start_deg"].get<double>());
+            double e_deg = xform_deg(e["end_deg"].get<double>());
+            if (det < 0.0) {
+                e["start_deg"] = e_deg;
+                e["end_deg"] = s_deg;
+            } else {
+                e["start_deg"] = s_deg;
+                e["end_deg"] = e_deg;
+            }
+        }
+    }
+    return e;
+}
+
 static std::string unique_mirror_label(const std::string &base, const std::string &suffix) {
     std::string prefix =
         base.substr(0, base.size() + suffix.size() > 28 ? 28 - suffix.size() : base.size());
@@ -640,9 +723,20 @@ J generic_sweep(const J &op) {
     curve_collection(node(node(trajectory, PRO_E_STD_SEC_SELECT), PRO_E_STD_CURVE_COLLECTION_APPL),
                      sketch_curve_refs(op["trajectory"]));
     ProElement setup = node(frame, PRO_E_FRAME_SETUP);
-    integer(setup, PRO_E_FRM_NORMAL, PRO_FRAME_NORM_ORIGIN);
-    integer(setup, PRO_E_FRM_ORIENT, PRO_FRAME_MIN);
-    integer(setup, PRO_E_FRM_USER_X, PRO_FRAME_DEFAULT_START_X);
+    const bool has_pivot = op.contains("pivot_direction") && !op["pivot_direction"].is_null();
+    if (has_pivot) {
+        ProSelection pivot_sel = resolve(op["pivot_direction"]);
+        integer(setup, PRO_E_FRM_NORMAL, PRO_FRAME_PIVOT_DIR);
+        ProElement pivot_dir = node(node(setup, PRO_E_FRM_PIVOT_DIR), PRO_E_DIRECTION_COMPOUND);
+        ref(pivot_dir, PRO_E_DIRECTION_REFERENCE, pivot_sel);
+        ProSelectionFree(&pivot_sel);
+        integer(pivot_dir, PRO_E_DIRECTION_FLIP, PRO_DIRECTION_FLIP_ALONG);
+        integer(setup, PRO_E_FRM_ORIENT, PRO_FRAME_CONSTANT);
+    } else {
+        integer(setup, PRO_E_FRM_NORMAL, PRO_FRAME_NORM_ORIGIN);
+        integer(setup, PRO_E_FRM_ORIENT, PRO_FRAME_MIN);
+        integer(setup, PRO_E_FRM_USER_X, PRO_FRAME_DEFAULT_START_X);
+    }
     ProElement profile = node(root, PRO_E_SWEEP_PROF_COMP);
     integer(profile, PRO_E_SWP_SEC_TYPE, PRO_SWEEP_CONST_SECTION);
     integer(node(profile, PRO_E_SWEEP_SECTION), PRO_E_STD_SEC_METHOD, PRO_SEC_SKETCH);
@@ -668,9 +762,46 @@ J generic_sweep(const J &op) {
     ProElement sk = get_path(root, path);
     ProSection section;
     CK(ProElementSpecialvalueGet(sk, nullptr, (ProAppData *)&section));
+    J effective_op = op;
+    J profile_frame_alignment = nullptr;
+    if (op.contains("profile_frame") && op["profile_frame"].is_object() &&
+        op["profile_frame"].contains("u_axis") && op["profile_frame"].contains("v_axis")) {
+        ProMatrix init_loc;
+        if (ProSectionLocationGet(section, init_loc) == PRO_TK_NO_ERROR) {
+            V sloc_u = normalized({init_loc[0][0], init_loc[0][1], init_loc[0][2]});
+            V sloc_v = normalized({init_loc[1][0], init_loc[1][1], init_loc[1][2]});
+            V des_u = normalized(vec(op["profile_frame"]["u_axis"]));
+            V des_v = normalized(vec(op["profile_frame"]["v_axis"]));
+            double a = dot(des_u, sloc_u);
+            double b = dot(des_v, sloc_u);
+            double c = dot(des_u, sloc_v);
+            double d = dot(des_v, sloc_v);
+            double det = a * d - b * c;
+            if (std::fabs(det) > 0.95 && op.contains("profile") && op["profile"].is_array()) {
+                J xformed = J::array();
+                for (const auto &ent : op["profile"])
+                    xformed.push_back(transform_entity_2d(ent, a, b, c, d));
+                effective_op["profile"] = std::move(xformed);
+                profile_frame_alignment = {
+                    {"applied", true},
+                    {"requested_u_axis", xyz(des_u.data())},
+                    {"requested_v_axis", xyz(des_v.data())},
+                    {"creo_u_axis", xyz(sloc_u.data())},
+                    {"creo_v_axis", xyz(sloc_v.data())},
+                    {"det", det},
+                };
+            } else {
+                profile_frame_alignment = {
+                    {"applied", false},
+                    {"reason", "requested_frame_not_in_section_plane"},
+                    {"det", det},
+                };
+            }
+        }
+    }
     J extra;
     try {
-        extra = populate_profile(section, op);
+        extra = populate_profile(section, effective_op);
     } catch (ProError code) {
         ProFeatureElemtreeFree(&f, root);
         const std::string traj = op.contains("trajectory") ? op["trajectory"].dump() : "unknown";
@@ -700,6 +831,9 @@ J generic_sweep(const J &op) {
     // verify the solved section vertices against the requested profile when no
     // explicit dimensions/constraints override coordinates.
     J sweep_geometry = J::object();
+    sweep_geometry["frame_mode"] = has_pivot ? "pivot_dir" : "normal_to_trajectory";
+    if (!profile_frame_alignment.is_null())
+        sweep_geometry["profile_frame_alignment"] = profile_frame_alignment;
     ProElement post_tree = nullptr;
     ProSection solved_sec = nullptr;
     bool free_solved_sec = false;
@@ -762,8 +896,8 @@ J generic_sweep(const J &op) {
         const bool has_explicit_solve = (op.contains("dimensions") && !op["dimensions"].empty()) ||
                                         (op.contains("constraints") && !op["constraints"].empty());
         std::vector<std::array<double, 2>> req_pts;
-        if (op.contains("profile") && op["profile"].is_array()) {
-            for (const auto &ent : op["profile"]) {
+        if (effective_op.contains("profile") && effective_op["profile"].is_array()) {
+            for (const auto &ent : effective_op["profile"]) {
                 if (!ent.is_object() || ent.value("construction", false))
                     continue;
                 std::string etype = ent.value("type", "");
@@ -820,5 +954,8 @@ J generic_sweep(const J &op) {
     extra["section_path"] = path;
     extra["sweep_geometry"] = sweep_geometry;
     remember(op, f, extra);
-    return J{{"sweep_geometry", sweep_geometry}};
+    J ret = J{{"sweep_geometry", sweep_geometry}};
+    if (op.contains("helical_sweep") && op["helical_sweep"].is_object())
+        ret["helical_sweep"] = op["helical_sweep"];
+    return ret;
 }

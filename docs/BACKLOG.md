@@ -1,6 +1,6 @@
 # 统一开发台账
 
-最新正式版 **0.81.0**（2026-12-15 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 [BUG-294](work-items/BUG-294.md)–[BUG-296](work-items/BUG-296.md) 与 [FEAT-170](work-items/FEAT-170.md)–[FEAT-172](work-items/FEAT-172.md)（倾斜解析平面刚体求解消除 58.27 mm 漂移、`AutodimensionSketch -1` 诊断与成功作业刷新通道健康、解析平面复用回执与告警、180° 半圆弧精准告警、`before_save_geometry.bbox_mm` 轴初始化修复、米级 B 样条自动容差、镜像展开标记与汇总、同名冲突溯源、墓碑建议名、零件圆柱面轴向跨度、`response_detail` 对齐、`toolkit_busy` 同进程识别及 `creo-modeling` Skill 同步）。完整近况见 [近期动态](#近期动态)，当前分类统计见 [使用与计数](#使用与计数)，更早记录见 历史时间线。
+最新正式版 **0.82.0**（2026-12-16 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 [BUG-297](work-items/BUG-297.md)–[BUG-298](work-items/BUG-298.md) 与 [FEAT-173](work-items/FEAT-173.md)–[FEAT-174](work-items/FEAT-174.md)（`sweep`/`helical_sweep` 原生 `PRO_FRAME_PIVOT_DIR`+`PRO_FRAME_CONSTANT` 零扭转框架与 `profile_frame` 确定性 2×2 对齐消除 `u_axis` 反号及多圈扭转、默认 `auto_chunk` 自动分块消除 2047 段静默截断并在 `compact` 强制保留采样回执、`axis_pattern` 自动前置独立 `datum_axis` 与不可前移拒绝回滚、`before_save_geometry.bbox_mm` 统一网格口径、`summary` 顶层 `center_of_gravity_mm`、澄清种子放样零件可继续追加非放样特征并同步无回调回转替代与 `creo-modeling` Skill）。完整近况见 [近期动态](#近期动态)，当前分类统计见 [使用与计数](#使用与计数)，更早记录见 历史时间线。
 
 ## 使用与计数
 
@@ -8,13 +8,13 @@
 
 诊断交付不等于根因修复；部分交付不关整卡；缺其他版本证据不自动判未修。观察项等自然新现场，不制造故障。已完成且无保留范围的行移入 [完成档案](BACKLOG_COMPLETED.md#已完成事项)。原进展/证据保留日期，不再回填第二份待办。小修复沿用卡与证据，复杂跨模块任务才另建完整计划。
 
-当前唯一 ID **467**（BUG **242**、FEAT **169**、DEV **56**）；2026-11-07整理时移入完成档案23项（含DEV-073、DEV-075），该句为历史时点，归档项不计入当前行数。DEV-077起运行 `python tools/check_backlog_counts.py` 自检声明行、表行与分类表三方计数，不一致exit 1；该脚本只校验计数，不替代逐ID人工核对。
+当前唯一 ID **471**（BUG **244**、FEAT **171**、DEV **56**）；2026-11-07整理时移入完成档案23项（含DEV-073、DEV-075），该句为历史时点，归档项不计入当前行数。DEV-077起运行 `python tools/check_backlog_counts.py` 自检声明行、表行与分类表三方计数，不一致exit 1；该脚本只校验计数，不替代逐ID人工核对。
 
 | 当前分类 | 唯一 ID 数 |
 | --- | --- |
 | 仍需修复 | 3 |
 | 待复现/待核实 | 32 |
-| 已有修复但待验收 | 260 |
+| 已有修复但待验收 | 264 |
 | 观察中 | 5 |
 | 其它 agent 处理范围 | 20 |
 | 开发中 | 0 |
@@ -75,6 +75,10 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 
 | ID / 工作卡 | 优先级 | 当前状态 | 目标版本 | 简短剩余工作 / 依赖 |
 | --- | --- | --- | --- | --- |
+| [BUG-298](work-items/BUG-298.md) | P0 | 已有修复但待验收 | 0.82.0 | `sweep`/`helical_sweep` 新增原生 `PRO_FRAME_PIVOT_DIR`+`PRO_FRAME_CONSTANT` 零扭转框架与 `profile_frame` 确定性 2×2 对齐消除 `u_axis` 反号及多圈扭转，默认 `auto_chunk=true` 消除 2047 段静默截断，compact 强制保留 `sweep_geometry`/`helical_sweep`；单测与 Creo 10 实机 60/150 圈 M6×0.25 外螺纹（jobs `fc5911bf…`/`0cb1794c…`，外圆柱真切穿、径向 ±3.000 mm、重载 true）通过。剩：Creo 9/12.4、WorkBuddy 黑盒。 |
+| [FEAT-174](work-items/FEAT-174.md) | P1 | 已有修复但待验收 | 0.82.0 | `SweepOp` 暴露 `pivot_direction`/`profile_frame`、`HelicalSweepOp` 默认 `frame_mode="constant_axis"`+`auto_chunk` 回执（含弦高误差）、`detail="summary"` 顶层透出 `center_of_gravity_mm`、同步 `creo_capabilities` 与 `creo-modeling` Skill 螺纹指南；单测与 Creo 10 实机通过。剩：Creo 9/12.4、WorkBuddy 黑盒。 |
+| [BUG-297](work-items/BUG-297.md) | P1 | 已有修复但待验收 | 0.82.0 | `measured_bbox_mm` 优先采用 `solid_face_tessellation` 产出的 `bounding_box_mm` 消除 `before_save_geometry.bbox_mm` 与最终保存态差异，并澄清 `creo_new_loft_part` 零件可继续追加非放样特征保持单件建模；单测与 Creo 10 实机（job `929c194e…`，重载 true）通过。剩：Creo 9/12.4、WorkBuddy 黑盒。 |
+| [FEAT-173](work-items/FEAT-173.md) | P1 | 已有修复但待验收 | 0.82.0 | `axis_pattern` 自动前置满足条件的后置 `datum_axis`（含纯基准祖先）至 `leader` 之前并透出 `axis_auto_reordered`（不可前移时报 `AXIS_PATTERN_AXIS_AFTER_LEADER` 回滚），同步无回调三点弧回转替代与四旋翼无人机实战至能力说明、配方与 `creo-modeling` Skill；单测与 Creo 10 实机正/负向（jobs `74a2a60c…`/`37ae9651…`，重载/回滚 true）通过。剩：Creo 9/12.4、WorkBuddy 黑盒。 |
 | [BUG-296](work-items/BUG-296.md) | P1 | 已有修复但待验收 | 0.81.0 | 修复 `measured_bbox_mm` 共用 `any` 标志致全负 Y/Z 实体 `before_save_geometry.bbox_mm` 上限错报 `0.0`、`ARC_SEMICIRCLE_DIRECTION_AMBIGUOUS` 仅对未传 `dir`/非 `three_points` 的默认半圆弧告警消除 10 条误报、以及米级大坐标 `b_spline` 自动比例容差下限（`bspline_scale_default`）；单测 13/13 与 Creo 10 实机原失败球鼻艏 8 截面无手动容差一次通过（job `e234b97f…`，`before_save_max_z=-4593.522`，重载 true）。剩：Creo 9/12.4、WorkBuddy 黑盒。 |
 | [FEAT-172](work-items/FEAT-172.md) | P2 | 已有修复但待验收 | 0.81.0 | `generic_bridge.submit` 锁前预分配 `job_id` 消除并发 `blocking_job_id=null`、`ToolkitBusy` 增 `same_client_process` 识别同客户端并行、`_feature_extents_mm` 仅聚合 `PRO_SURFACE` 并输出 `extent_basis="current_owned_surfaces"` 及 `creo-modeling` Skill 同步；单测 13/13 与文档/台账门禁通过。剩：WorkBuddy 黑盒。 |
 | [BUG-295](work-items/BUG-295.md) | P0 | 已有修复但待验收 | 0.81.0 | 倾斜解析平面（`!orientation_exact`）无约束草图纳入 `ProSectionSolveRigid`（含米级大草图 `1e-4 mm` epsilon 回退）、`retry_without_inference` 拒绝用户顶点到参考/CSYS 的冗余 `SAME_POINT`、`AutodimensionSketch -1` 附求解器/参考诊断，以及 `note_native_outcome` 在干净成功作业后刷新 `toolkit_health.json` 消除残留 `recheck_required`；单测 13/13 + 启动回归 41/41 + Creo 10 实机原失败 `sk_bwcurv_p7` 漂移 58.27 mm→`2.274e-13 mm`（job `0d0660ed…`，重载 true）通过。剩：Creo 9/12.4、WorkBuddy 黑盒。 |

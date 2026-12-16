@@ -685,7 +685,9 @@ def callback_guidance(payload: dict) -> dict:
                 "note": (
                     "Creates a NEW solid Blend part using verified bundled seeds "
                     "(2/3/4/5/6 straight, 2/3/4/5/6/7/8 smooth) or an explicit seed_file; "
-                    "cannot append to an existing part and does not expose end-tangent constraints."
+                    "cannot insert a Blend into an existing part and does not expose end-tangent "
+                    "constraints, but subsequent non-loft features (extrude/hole/axis_pattern/round) "
+                    "CAN be appended to the created part via creo_execute_plan."
                 ),
             }
         },

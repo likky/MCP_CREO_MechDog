@@ -51,17 +51,24 @@ async def creo_new_loft_part(
 ) -> dict[str, Any]:
     """Create a NEW metric part with a native solid Blend by rebinding a verified seed (2-20 parallel XY/YZ/XZ sections).
 
-    Scope is new_part_only (cannot append to an existing part; when the resident callback is
-    unavailable, build each lofted body as a separate part and assemble with placement='fixed').
+    Scope is new_part_only for the Blend feature itself (creo_new_loft_part cannot insert a Blend
+    into an already-existing part; when the resident callback is unavailable and you need multiple
+    independent lofts, build each lofted body as a separate part and assemble with placement='fixed').
+    Once created, the resulting part IS a normal editable part (model_id, revision=1) and CAN have
+    subsequent non-loft features (sketch, extrude, revolve, hole, datum_axis, axis_pattern, round,
+    etc.) appended directly via creo_execute_plan to stay a single part / single body.
     All sections must share one principal plane family ('XY' along Z, 'YZ' along X, or 'XZ' along Y)
     with strictly increasing offsets and simple non-self-intersecting closed loops (self-intersecting
     sections are rejected at admission time before launching Creo).
     Omit seed_file and seed_feature_id to auto-select a bundled seed matching section count and
-    interpolation ('straight'|'smooth'). Call creo_list_seeds or creo_get_recipe(topic='solid_blend_and_seeds')
-    for verified combinations and limits. Pass plan_file (an absolute local JSON array of 2-20
-    sketch/airfoil_sketch ops) instead of inline sections for large profiles, replace_if_exists=true
-    to overwrite an existing same-name model in session, wait_seconds (default 12 s, capped at 25 s)
-    for bounded inline waiting, and response_detail='summary'|'poll' for a minimal inline terminal receipt.
+    interpolation ('straight'|'smooth'). Ordinary Solid Blend exposes no endpoint tangency or
+    tangent-stretch controls (3-section 'smooth' may bulge mid-span; add intermediate sections or
+    use three-point-arc revolve(mode='add') for axisymmetric/orthogonal spindles). Call
+    creo_list_seeds or creo_get_recipe(topic='solid_blend_and_seeds') for verified combinations
+    and limits. Pass plan_file (an absolute local JSON array of 2-20 sketch/airfoil_sketch ops)
+    instead of inline sections for large profiles, replace_if_exists=true to overwrite an existing
+    same-name model in session, wait_seconds (default 12 s, capped at 25 s) for bounded inline
+    waiting, and response_detail='summary'|'poll' for a minimal inline terminal receipt.
     """
     plan_file_record: dict[str, Any] | None = None
     try:
@@ -226,7 +233,10 @@ async def creo_execute_plan(
     radius (round) or distance (chamfer), but providing the alias together with
     size is rejected instead of silently preferring one.
     reorder_features is supported inside operations alongside datum_axis,
-    axis_pattern and linear_pattern. mirror supports geometry/whole-part references
+    axis_pattern and linear_pattern. When axis_pattern references an independent
+    datum_axis (and pure datum ancestors) created after the leader without
+    depending on the leader, axis_pattern automatically reorders it before the
+    leader and reports axis_auto_reordered=true. mirror supports geometry/whole-part references
     natively (ProMirror.h disallows raw PRO_FEATURE items), while inside
     creo_execute_plan a mirror op referencing same-plan coordinate extrude(s) (or
     ExtrudeOp.mirror_plane) is automatically expanded into mirrored sketch + extrude

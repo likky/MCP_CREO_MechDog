@@ -237,6 +237,7 @@ SUMMARY_RESULT_KEYS = (
     "volume_mm3",
     "expected_volume_mm3",
     "total_surface_area_mm2",
+    "center_of_gravity_mm",
     "bounding_box_mm",
     "counts",
     "body_counts",
@@ -332,6 +333,11 @@ def summary_job(manifest: dict) -> dict:
             ):
                 if key in source and key not in projected:
                     projected[key] = source[key]
+            if (
+                "center_of_gravity_mm" not in projected
+                and source.get("center_of_gravity") is not None
+            ):
+                projected["center_of_gravity_mm"] = source["center_of_gravity"]
         summary["result"] = bounded_summary(projected)
     summary["full_detail_hint"] = (
         'Use detail="compact" for operation outcomes or detail="full" for the complete result.'

@@ -530,7 +530,8 @@ static void execute_operation_body(const J &op) {
                 if (pat_meta && pat_meta->is_object()) {
                     for (const char *k :
                          {"instance_count", "angles_deg", "angles_truncated", "axis_id",
-                          "axis_origin_mm", "axis_direction", "leader_has_cut"}) {
+                          "axis_origin_mm", "axis_direction", "leader_has_cut",
+                          "axis_auto_reordered", "auto_reordered_feature_ids"}) {
                         if (pat_meta->contains(k))
                             result[k] = pat_meta->at(k);
                     }

@@ -34,10 +34,12 @@ CALLBACK_FREE_ROUTE = {
     "target_scope": "new_part_only",
     "supports_existing_model": False,
     "note": (
-        "Direct creo_loft requires a resident DLL callback; creo_new_loft_part is new_part_only "
-        "(cannot append to an existing model) and uses bundled seeds for 2/3/4/5/6 straight and "
-        "2/3/4/5/6/7/8 smooth (9-20 sections require an explicit compatible seed_file and "
-        "seed_feature_id)."
+        "Direct creo_loft requires a resident DLL callback; creo_new_loft_part creates a NEW "
+        "part with a native Blend (cannot insert a Blend into an already-existing model), using "
+        "bundled seeds for 2/3/4/5/6 straight and 2/3/4/5/6/7/8 smooth (9-20 sections require an "
+        "explicit compatible seed_file and seed_feature_id). Once created, subsequent non-loft "
+        "features (sketch, extrude, revolve, hole, datum_axis, axis_pattern, round, etc.) CAN be "
+        "appended directly to that part via creo_execute_plan."
     ),
 }
 

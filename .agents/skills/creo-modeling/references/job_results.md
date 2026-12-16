@@ -1,6 +1,6 @@
 # 读 job 结果
 
-基线 0.80.0（含 BUG-293）。字段以 `creo_get_job` schema 为准。
+基线 0.82.0（含 BUG-293 / BUG-297 / BUG-298 / FEAT-173 / FEAT-174）。字段以 `creo_get_job` schema 为准。
 
 ## 读法选择
 
@@ -20,6 +20,7 @@
 - 每个 op：`execution_status` / `effect_status`、`material_delta_mm3`（或 `material_removed_mm3`）
 - 草图：`section_area_agreement`（**注意盲区**：解析面积与内核面积用同一份输入计算，若 180° 半圆弧方向反转形成合法凹轮廓，两者会一起算错且 `section_area_agreement` 仍通过——它只证明求解器未漂移，不能代替体积/面积锚点核对）；解析平面草图同时核对 `plane_reused` / `origin_normal_offset_mm` 与拉伸后的 `feature_extent_mm`
 - 镜像展开（FEAT-170 起）：plan 内 `mirror` 展开出的每条 op 均带 `mirror_expanded=true`、`mirror_source_label`、`feature_level_mirror=false`，作业顶层带 `mirror_expanded_count` 与 `mirror_expansion_note`（明确特征树未生成独立镜向特征）
+- 轴阵列（FEAT-145 / FEAT-173）：`axis_origin_mm`、`axis_direction`、`instance_count`、`angles_deg`、`leader_has_cut`、`unexpected_volume_sign`，以及 FEAT-173 新增的 `axis_auto_reordered` / `auto_reordered_feature_ids`
 - 圆角：`degraded`、`skipped_reference_count`、`failed_references`、`reference_application.applied_set_count`
 - 零件圆柱面巡检（FEAT-170 起）：`surfaces[]` 中的圆柱面 `origin` 标明 `axis_origin_kind="surface_frame"`（面参考系原点，可能偏离孔位），判孔心/轴段直接读 `axis_midpoint_mm` / `axis_start_mm` / `axis_end_mm` / `axis_span_mm`
 - 整体：`revision`、`saved_file_reloaded_and_verified`、`warnings`（含 `ARC_SEMICIRCLE_DIRECTION_AMBIGUOUS` / `ANALYTIC_PLANE_REUSED_PRINCIPAL`）及同名冲突/覆写时的 `name_conflict` / `replaced_existing`（区分 `session_model` 与 `registry_record_exists`）
@@ -36,7 +37,7 @@
 - 失败或残留的会话模型：同名重建直接传 `replace_if_exists=true`（`creo_execute_plan` 与 `creo_new_loft_part` 均支持）；需要手动清理 Creo 会话残留时，`compact` 工具集已暴露 `creo_erase_session_models`（FEAT-166 起，20 工具）；模型台账隐藏可用 `creo_set_model_archived(model_id, archived=True)`。
 - **compact 20 工具集与计划 op 能力**：`compact` 模式下不暴露 `creo_round`/`creo_chamfer`/`creo_shell`/`creo_draft` 等独立工具，但 **`round`、`chamfer`、`shell`、`draft`（及 `extrude.draft_angle`）、`hole`、`mirror`、`linear_pattern`/`pattern`、`sweep`、`extrude(thin=...)` 全部可直接在 `creo_execute_plan` 的 `operations[]` 中调用**（已实测 `draft_angle`、`thin`、`sweep`、`linear_pattern`），并非能力缺失。
 - **诊断包围盒口径说明（BUG-296 / FEAT-172）**：
-  - `loft_seed_feature.before_save_geometry.bbox_mm` 在 0.80.0 及之前因轴初始化缺陷会把全负区间 Z/Y 上限误报为 `0.0`（BUG-296 已修复）；最终几何验收一律以保存重载后的 `reloaded_geometry` 或 `inspection_summary.bounding_box_mm` 为准；
+  - `loft_seed_feature.before_save_geometry.bbox_mm` 在 0.80.0 及之前因轴初始化缺陷会把全负区间 Z/Y 上限误报为 `0.0`（BUG-296 已修复）；在 0.81.0 及之前因取 `ProSolidBodyOutlineGet` 带 ~0.12 mm 轮廓余量而与保存重载后的 `bounding_box_mm`（`solid_face_tessellation`）略有差异（**BUG-297 起**已统一优先采用 `solid_face_tessellation` 口径并标注 `bbox_mm.source`）；最终几何验收一律以保存重载后的 `reloaded_geometry` 或 `inspection_summary.bounding_box_mm` 为准；
   - `creo_inspect_model(section="features", include_extent=true)` 返回 `extent_basis="current_owned_surfaces"`，反映**当前 revision 合并后**该特征名下拓扑面的包围盒（若后续特征与该特征共面合并，范围会随合并面扩大）；核对单步特征刚建完时的局部包络请读作业回执 `operations_result[].feature_extent_mm`。
 - **`response_detail="summary"|"poll"` 的排队与内联回执（FEAT-171 起对齐）**：若作业在 `wait_seconds` 内完成（`inline_completed=true`），回执直接按 `summary`/`poll` 投影并回显 `response_detail`；若超时转为后台运行（`inline_completed=false`），排队回执采用 `compact` 形态并附 `requested_response_detail` 与 `response_detail_note`，后续轮询请传 `creo_get_job(job_id, detail="summary"|"poll")`。
 - **通道恢复 SOP（`recheck_required`）与共享 Creo 并发（`toolkit_busy`）**：

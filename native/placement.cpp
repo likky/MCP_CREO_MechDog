@@ -150,18 +150,152 @@ static ProError group_member_has_cut_visit(ProFeature *feat, ProError status, Pr
     return PRO_TK_NO_ERROR;
 }
 
+static ProError collect_group_member_id_visit(ProFeature *feat, ProError status, ProAppData data) {
+    if (status != PRO_TK_NO_ERROR || !feat || !data)
+        return PRO_TK_NO_ERROR;
+    ((std::set<int> *)data)->insert(feat->id);
+    return PRO_TK_NO_ERROR;
+}
+
+static bool is_pure_datum_feature_type(ProFeattype t) {
+    return t == PRO_FEAT_DATUM || t == PRO_FEAT_DATUM_AXIS || t == PRO_FEAT_DATUM_POINT ||
+           t == PRO_FEAT_CSYS;
+}
+
 void generic_axis_pattern(const J &op) {
     ProFeature leader = feature(op["leader"]);
     ProFeattype leader_type;
     CK(ProFeatureTypeGet(&leader, &leader_type));
     bool group = leader_type == PRO_FEAT_GROUP_HEAD;
     bool leader_has_cut = (leader_type == PRO_FEAT_CUT || leader_type == PRO_FEAT_HOLE);
+    std::set<int> leader_ids = {leader.id};
     if (group) {
         ProGroup grp = {};
-        if (ProFeatureGroupGet(&leader, &grp) == PRO_TK_NO_ERROR)
+        if (ProFeatureGroupGet(&leader, &grp) == PRO_TK_NO_ERROR) {
             ProGroupFeatureVisit(&grp, group_member_has_cut_visit, nullptr, &leader_has_cut);
+            ProGroupFeatureVisit(&grp, collect_group_member_id_visit, nullptr, &leader_ids);
+        }
     }
     ProSelection selected = resolve(op["axis"]);
+    std::vector<int> auto_reordered_ids;
+    // FEAT-173: Creo requires the pattern's axis feature to precede the leader
+    // in the model tree. When the axis is a standalone datum_axis created after
+    // the leader (e.g. after creo_new_loft_part), reorder it (and any pure datum
+    // ancestors sitting at/after the leader) before the leader automatically.
+    {
+        ProModelitem axis_item = {};
+        ProFeature axis_feat = {};
+        if (ProSelectionModelitemGet(selected, &axis_item) == PRO_TK_NO_ERROR &&
+            axis_item.type == PRO_AXIS &&
+            ProGeomitemFeatureGet((ProGeomitem *)&axis_item, &axis_feat) == PRO_TK_NO_ERROR) {
+            auto ordered = top_feature_order();
+            std::map<int, int> number_of;
+            for (const auto &entry : ordered)
+                number_of.emplace(entry.second, entry.first);
+            int leader_slot = -1;
+            for (int lid : leader_ids) {
+                auto it = number_of.find(lid);
+                if (it != number_of.end())
+                    leader_slot = leader_slot < 0 ? it->second : std::min(leader_slot, it->second);
+            }
+            auto axis_it = number_of.find(axis_feat.id);
+            if (leader_slot >= 0 && axis_it != number_of.end() && !leader_ids.count(axis_feat.id) &&
+                axis_it->second > leader_slot) {
+                ProFeattype axis_ftype = PRO_FEAT_FIRST_FEAT;
+                CK(ProFeatureTypeGet(&axis_feat, &axis_ftype));
+                if (axis_ftype != PRO_FEAT_DATUM_AXIS) {
+                    ProSelectionFree(&selected);
+                    throw std::runtime_error(
+                        "AXIS_PATTERN_AXIS_AFTER_LEADER: pattern axis belongs to feature " +
+                        std::to_string(axis_feat.id) + " (tree slot " +
+                        std::to_string(axis_it->second) + "), which appears after leader (slot " +
+                        std::to_string(leader_slot) +
+                        ") and is not a standalone datum_axis; create or reference an "
+                        "independent datum_axis located before the leader.");
+                }
+                std::set<int> to_move = {axis_feat.id};
+                std::vector<int> bfs = {axis_feat.id};
+                for (size_t qi = 0; qi < bfs.size(); ++qi) {
+                    int cur_id = bfs[qi];
+                    ProFeature cur_feat = feature(cur_id);
+                    ProIntlist parents = nullptr;
+                    int parent_count = 0;
+                    CK(ProFeatureParentsGet(&cur_feat, &parents, &parent_count));
+                    try {
+                        for (int pi = 0; pi < parent_count; ++pi) {
+                            int pid = parents[pi];
+                            if (leader_ids.count(pid)) {
+                                throw std::runtime_error(
+                                    "AXIS_PATTERN_AXIS_AFTER_LEADER: datum_axis feature " +
+                                    std::to_string(axis_feat.id) +
+                                    " depends on pattern leader feature " + std::to_string(pid) +
+                                    " and cannot be reordered before it.");
+                            }
+                            auto pit = number_of.find(pid);
+                            if (pit != number_of.end() && pit->second >= leader_slot) {
+                                ProFeature p_feat = feature(pid);
+                                ProFeattype p_type = PRO_FEAT_FIRST_FEAT;
+                                CK(ProFeatureTypeGet(&p_feat, &p_type));
+                                if (!is_pure_datum_feature_type(p_type)) {
+                                    throw std::runtime_error(
+                                        "AXIS_PATTERN_AXIS_AFTER_LEADER: datum_axis feature " +
+                                        std::to_string(axis_feat.id) +
+                                        " depends on non-datum feature " + std::to_string(pid) +
+                                        " (slot " + std::to_string(pit->second) +
+                                        ") at or after leader (slot " +
+                                        std::to_string(leader_slot) +
+                                        ") and cannot be reordered before the leader.");
+                                }
+                                if (to_move.insert(pid).second)
+                                    bfs.push_back(pid);
+                            }
+                        }
+                    } catch (...) {
+                        if (parents)
+                            ProArrayFree((ProArray *)&parents);
+                        ProSelectionFree(&selected);
+                        throw;
+                    }
+                    if (parents)
+                        ProArrayFree((ProArray *)&parents);
+                }
+                std::vector<int> move_list(to_move.begin(), to_move.end());
+                std::sort(move_list.begin(), move_list.end(),
+                          [&](int a, int b) { return number_of[a] < number_of[b]; });
+                for (int fid : move_list) {
+                    auto cur_ordered = top_feature_order();
+                    std::map<int, int> cur_number_of;
+                    for (const auto &entry : cur_ordered)
+                        cur_number_of.emplace(entry.second, entry.first);
+                    int cur_anchor = -1;
+                    for (int lid : leader_ids) {
+                        auto it = cur_number_of.find(lid);
+                        if (it != cur_number_of.end())
+                            cur_anchor =
+                                cur_anchor < 0 ? it->second : std::min(cur_anchor, it->second);
+                    }
+                    auto fit = cur_number_of.find(fid);
+                    if (cur_anchor >= 0 && fit != cur_number_of.end() && fit->second > cur_anchor) {
+                        int *ids = nullptr;
+                        CK(ProArrayAlloc(1, sizeof(int), 1, (ProArray *)&ids));
+                        ids[0] = fid;
+                        ProError rcode = ProFeatureWithoptionsReorder(
+                            (ProSolid)board, ids, cur_anchor, PRO_REGEN_NO_FLAGS);
+                        ProArrayFree((ProArray *)&ids);
+                        check(rcode, "AutoReorderAxisBeforeLeader");
+                        auto_reordered_ids.push_back(fid);
+                    }
+                }
+                if (!auto_reordered_ids.empty()) {
+                    log("AXIS_PATTERN_AUTO_REORDER leader=%d reordered=%s\n", leader.id,
+                        J(auto_reordered_ids).dump().c_str());
+                    leader = feature(op["leader"]);
+                    ProSelectionFree(&selected);
+                    selected = resolve(op["axis"]);
+                }
+            }
+        }
+    }
     // FEAT-145: read back the actual resolved rotation axis origin/direction
     // before freeing the selection so callers can verify axis orientation.
     int resolved_axis_id = -1;
@@ -238,7 +372,9 @@ void generic_axis_pattern(const J &op) {
               {"axis_id", resolved_axis_id >= 0 ? J(resolved_axis_id) : J(nullptr)},
               {"axis_origin_mm", axis_origin_mm},
               {"axis_direction", axis_direction},
-              {"leader_has_cut", leader_has_cut}});
+              {"leader_has_cut", leader_has_cut},
+              {"axis_auto_reordered", !auto_reordered_ids.empty()},
+              {"auto_reordered_feature_ids", auto_reordered_ids}});
 }
 
 static ProFeature axis_on_csys(const J &coordinate_system, int axis, const std::string &name) {

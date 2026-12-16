@@ -118,6 +118,8 @@ OUTCOME_OPERATION_KEYS = (
     "interpolation",
     "volume_mm3",
     "curve_id",
+    "sweep_geometry",
+    "helical_sweep",
     "length_mm",
     "surface_id",
     # BUG-169: preserve created feature_id and linear_pattern leader/member
@@ -165,6 +167,8 @@ OUTCOME_OPERATION_KEYS = (
     "axis_origin_mm",
     "axis_direction",
     "leader_has_cut",
+    "axis_auto_reordered",
+    "auto_reordered_feature_ids",
     "unexpected_volume_sign",
     "regen_method",
     "resolved_remove_surface_ids",

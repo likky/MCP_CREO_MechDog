@@ -248,7 +248,38 @@ def surface_families() -> dict:
         "sweep": {
             "enabled": True,
             "native_test": "straight and quarter-circle trajectories; solid add, straight cut, open surface followed by thicken, symmetric thin; named section edits, native ID preservation, analytic volume checks, save/erase/reload and failed-assertion rollback on 2026-10-11; the surface mode was measured on 2026-11-05 with a 40x20 profile swept 20 mm: open 2400.000 mm2 (2*(40+20)*20), capped 4000.000 mm2 (walls plus two 40x20 caps) and the capped quilt solidifies to 15999.999999999998 mm3 (40*20*20)",
-            "limits": "constant section (ProSweep.h documents no variable or multi-section sweep), so a boundary blend through several sections is not reachable through this route; compound trajectories, all frame options and intersections still require local validation; thin is total symmetric wall thickness",
+            "frame_options": (
+                "Default frame uses PRO_FRAME_NORM_ORIGIN + PRO_FRAME_MIN + PRO_FRAME_DEFAULT_START_X "
+                "(Creo's default start X does NOT guarantee +X projection and accumulates torsion twist on 3D helices; "
+                "always inspect sweep_geometry.section_frame, which is preserved in compact receipts). "
+                "Pass pivot_direction (e.g. {'kind':'datum_plane','axis':'z'} or a datum_feature/datum_axis) to use "
+                "PRO_FRAME_PIVOT_DIR + PRO_FRAME_CONSTANT for zero cumulative twist; pass profile_frame={'u_axis','v_axis'} "
+                "to align 2D profile axes deterministically to world vectors in the section plane."
+            ),
+            "limits": "constant section (ProSweep.h documents no variable or multi-section sweep), so a boundary blend through several sections is not reachable through this route; thin is total symmetric wall thickness",
+        },
+        "helical_sweep": {
+            "enabled": True,
+            "frame_mode_default": "constant_axis",
+            "frame_convention": (
+                "Default frame_mode='constant_axis' (0.82.0+) uses native PRO_FRAME_PIVOT_DIR + PRO_FRAME_CONSTANT "
+                "along the helix axis with profile_frame aligned so u=+radial_outward (away from axis) and v=+axis "
+                "in the exact axial plane (zero cumulative twist across hundreds of turns; axial thread profiles map 1:1). "
+                "Legacy frame_mode='normal_to_trajectory' uses PRO_FRAME_NORM_ORIGIN + PRO_FRAME_MIN (twists ~pitch/R rad per turn)."
+            ),
+            "sampling_and_chunking": (
+                "auto_chunk=true (default) splits trajectories exceeding 2047 segments per IBL curve into phase-continuous "
+                "chunks instead of silently lowering points_per_turn. Each expanded sweep returns helical_sweep metadata "
+                "(requested_points_per_turn, effective_points_per_turn, requested_segments, effective_segments, "
+                "chunk_index, chunk_count, truncated, estimated_max_chord_error_mm) and sweep_geometry.section_frame. "
+                "For fine-pitch high-precision threads where default points_per_turn=16 chord error (~0.0192*R) is large "
+                "relative to tooth depth, pass points_per_turn=32..36 explicitly."
+            ),
+            "cut_tip": (
+                "For mode='cut' external threads on a cylinder, extend the outer profile edge >=0.02-0.05 mm past the "
+                "cylinder surface along the flank slope to avoid tangent cut regeneration failures; verify threads by "
+                "outer cylindrical residual surface area and native_outline_mm, not volume alone."
+            ),
         },
         "draft": {
             "enabled": True,
@@ -280,7 +311,7 @@ def surface_families() -> dict:
             "enabled": True,
             "tool": "creo_new_loft_part",
             "target_scope": "new_part_only",
-            "scope": "new native part ONLY (new_part_only; cannot append to an existing model) by rebinding an automatically selected bundled seed or explicit compatible seed to new XY sketch/airfoil sections",
+            "scope": "new native part ONLY for the Blend feature itself (new_part_only; cannot insert a Blend into an existing model, though subsequent non-loft features CAN be appended to the created part via creo_execute_plan) by rebinding an automatically selected bundled seed or explicit compatible seed to new XY/YZ/XZ sketch/airfoil sections",
             "section_count_input_range": [2, 20],
             "seed_section_count_must_match": True,
             "callback_required": False,
@@ -312,6 +343,6 @@ def surface_families() -> dict:
                 "identity, SHA256 and the session release; the error alone never names the cause"
             ),
             "native_test": "five-section smooth rectangles and NACA 0012 spline airfoils; middle sketch/plane edits; saved reload, all-section STL checks and failed-assertion rollback; two-section rectangle/circle/triangle regression",
-            "limits": "new_part_only (no existing-target insertion); bundled seeds cover 2/3/4/5/6 straight and 2/3/4/5/6/7/8 smooth (12 seeds total; 9-20 sections require an explicit compatible seed_file and seed_feature_id), Chinese/English Creo; parallel sketches on one principal plane family ('XY' along Z, 'YZ' along X, or 'XZ' along Y) with strictly increasing offsets and non-self-intersecting closed loops; no seed section insertion/removal, mode conversion, cut/surface or tangency controls; use direct creo_loft for existing-target insertion; seed endpoint settings and datums are inherited; input range is not proof that every count/profile is tested; free endpoints may produce identical geometry with two sections",
+            "limits": "new_part_only for Blend creation (cannot insert a Blend into an existing part, though non-loft features such as sketch/extrude/revolve/hole/axis_pattern/round CAN be appended to the created part via creo_execute_plan); bundled seeds cover 2/3/4/5/6 straight and 2/3/4/5/6/7/8 smooth (12 seeds total; 9-20 sections require an explicit compatible seed_file and seed_feature_id), Chinese/English Creo; parallel sketches on one principal plane family ('XY' along Z, 'YZ' along X, or 'XZ' along Y) with strictly increasing offsets and non-self-intersecting closed loops; no seed section insertion/removal, mode conversion, cut/surface or tangency controls (3-section smooth may bulge mid-span without tangent constraints; add intermediate sections or use three-point-arc revolve(mode='add') for axisymmetric spindles); use direct creo_loft for existing-target Blend insertion; seed endpoint settings and datums are inherited; input range is not proof that every count/profile is tested; free endpoints may produce identical geometry with two sections",
         },
     }

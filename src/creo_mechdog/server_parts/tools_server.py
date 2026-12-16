@@ -204,7 +204,7 @@ def _category_capabilities_response(
                 {
                     "use_case": "Multi-section solid loft (2-8 parallel XY, YZ, or XZ sections, straight or smooth)",
                     "tool": "creo_new_loft_part",
-                    "scope": "new_part_only (creates a new part; combine multiple loft parts in an assembly with placement='fixed')",
+                    "scope": "new_part_only for the Blend itself (creates a new part; subsequent non-loft features such as sketch/extrude/hole/axis_pattern/round CAN be appended directly to this part via creo_execute_plan without splitting into an assembly; add intermediate sections if 3-section smooth bulges mid-span)",
                 },
                 {
                     "use_case": "Thin tapered curved wall (surface_loft + thicken alternative)",
@@ -212,9 +212,9 @@ def _category_capabilities_response(
                     "scope": "Construct closed thin-band offsets at each Z station as solid loft sections",
                 },
                 {
-                    "use_case": "Same-part tapered transition or variable-section solid",
+                    "use_case": "Same-part tapered transition, axisymmetric spindle/cone, or variable-section solid",
                     "tool": "creo_execute_plan",
-                    "scope": "extrude(draft_angle=...) for tapered walls, or revolve(new_body=true) + extrude(new_body=true) + boolean_bodies(method='intersect')",
+                    "scope": "three-point-arc revolve(mode='add') for axisymmetric/orthogonal spindles or arm-end cones (no callback, no Blend overshoot), extrude(draft_angle=...) for tapered walls, or revolve(new_body=true) + extrude(new_body=true) + boolean_bodies(method='intersect')",
                 },
             ],
         }

@@ -1,26 +1,35 @@
-# 扫掠与薄壁放样（sweep / seed loft）
+# 扫掠、螺旋螺纹与薄壁放样（sweep / helical_sweep / seed loft）
 
-基线 0.78.0（BUG-289 / FEAT-167）。参数以 `creo_sweep` / `creo_new_loft_part` schema 为准。
+基线 0.82.0+（BUG-289 / BUG-297 / BUG-298 / FEAT-167 / FEAT-173 / FEAT-174）。参数以 `creo_sweep` / `helical_sweep` / `creo_new_loft_part` schema 为准。
 
 ## `sweep` 截面坐标系（section frame）规则
 
-`sweep` 在轨迹起点处自动构造正交局部截面系 `(origin, u, v, n)`：
+`sweep` 在轨迹起点处由 Creo 构造正交局部截面系 `(origin, u, v, n)`：
 
-- **`origin`**：轨迹草图第一条实体的起点（世界坐标）。
-- **`n`（法向）**：轨迹在起点处的单位切向量。
-- **`u_axis`**：全局 **`+X`** 投影到与 `n` 垂直的截面平面并单位化；当 `n` 与全局 `+X` 平行（`|n · X| > 0.999`）时，自动回退为全局 **`+Y`** 在截面平面上的投影。
-- **`v_axis`**：右手法则 **`v = n × u`**。
-
-### 常见典型方向速查
-
-| 轨迹起点切向 `n` | `u_axis` | `v_axis = n × u` | 截面矩形举例 |
-|---|---|---|---|
-| `+X`（如沿船长方向的艏弧起点） | `+Y`（因 `+X ∥ n`，回退 `+Y`） | `+Z` | `min:[-20, 0], max:[0, 1800]` → 向 `-Y`（船内）厚 20 mm、竖直高 1800 mm |
-| `+Y` | `+X` | `-Z` | 注意 `v` 朝 `-Z`，竖直向上为负 `v` |
-| `+Z`（竖直向上） | `+X` | `+Y` | `u, v` 与水平 XY 平面一致 |
+- **默认模式（`PRO_FRAME_NORM_ORIGIN` + `PRO_FRAME_MIN` + `PRO_FRAME_DEFAULT_START_X`）**：
+  - `origin` 为轨迹起点，`n` 为起点切向量。
+  - **重要纠正（BUG-298）**：Creo 的 `PRO_FRAME_DEFAULT_START_X` **不保证** `u_axis` 指向全局 `+X` 投影（实测在 `-Z` 切向的螺旋上给出 `u_axis≈[-1, 0, 0]` 即 `-X`，恰好反号 180°），且 `PRO_FRAME_MIN` 在 3D 非平面轨迹上会沿挠率累计扭转（螺旋约 `pitch/R` rad/圈）。
+  - **必须核对回执**：每次 `sweep` 的实际运行时框架在 `sweep_geometry.section_frame`（含 `u_axis/v_axis/normal/origin`），**0.82.0+ 在 `compact` 裁剪下强制保留**；切勿仅凭记忆假设 `u_axis` 正负号。
+- **防扭转与确定性对齐（0.82.0+，`FEAT-174`）**：
+  - 传入 `pivot_direction`（如 `{"kind":"datum_plane","axis":"y"}` 或 `datum_feature`/`datum_axis`）启用 Creo 原生 `PRO_FRAME_PIVOT_DIR` + `PRO_FRAME_CONSTANT`，截面始终平行于枢轴方向、**零累计扭转**。
+  - 传入 `profile_frame={"u_axis":[...], "v_axis":[...]}` 可让原生执行器在写草图前自动按 Creo 实际截面系做精确 2×2 正交对齐（回执见 `sweep_geometry.profile_frame_alignment`），彻底消除 `u_axis` 反号风险。
 
 - **连续折线 / 弧线轨迹**：多段首尾相接的 `polyline` / `line` + `arc` 可作为单条轨迹一次扫出 U 形圆杆（如护板 Ø60 外框，实测 `afa5d2cc…`）或曲面薄墙（实测 `e6f104df…`）。
 - **与 `extrude(thin=...)` 的选型**：等高竖直折线薄墙优先用 `extrude(thin=厚度)`（无需换算 section frame）；需要沿 3D/曲线扫出圆杆或非竖直截面时用 `sweep`。
+
+## `helical_sweep` 与真实 3D 螺纹（BUG-298 / FEAT-174）
+
+- **0.82.0+ 默认 `frame_mode="constant_axis"`（推荐）**：
+  - 底层自动绑定 `pivot_direction`（沿螺旋 `axis`）与 `profile_frame`（**`u` = 径向向外 `+radial_outward`，`v` = `+axis`**），截面在每一圈都严格处于**轴向平面**内，**零扭转**、**不反号**。
+  - **规格书轴向牙型 1:1 直接代入**：若螺旋轨迹半径为 `R_helix`，规格书轴向牙型上的点 `(r, y_offset)` 直接写成 `u = r - R_helix`（外侧为正、牙底向轴心为负）、`v = y_offset`，无需换算升角或翻转符号。
+  - **长螺纹自动分块（`auto_chunk=true`，默认）**：当 `turns * points_per_turn > 2047` 时，不再静默降采样，而是自动拆成相位严格连续的多段 `curve_from_points` + `sweep`（如 360 圈 × 16 点/圈 = 5760 段 → 3 段，× 34 点/圈 = 12240 段 → 6 段，无需拆成 360 个单圈特征）。回执中 `helical_sweep` 字段直出 `requested_points_per_turn`、`effective_points_per_turn`、`effective_segments`、`chunk_count`、`truncated` 与 `estimated_max_chord_error_mm`（应远小于牙深）。**细牙高精度建议**：默认 `points_per_turn=16` 的弦高误差约 `0.0192×R`（M6×0.25 约 0.056 mm，约占牙深 41%，体积偏差 ~−0.09%）；对细牙高精度件建议显式传 `points_per_turn=32..36`（如 34 点/圈弦高误差降至 0.0125 mm）。
+- **外螺纹 `mode="cut"` 必守规则——外缘越过圆柱表皮**：
+  - 截面外缘若与圆柱外径相切或仅超出 ~1 µm（如 r=3.0013 切 Ø6），Creo 扫掠切除易报 `unregenerated`（实测 `a014edfa…`）。
+  - **正确做法**：沿牙侧斜率（如 30° 牙型角）把外缘外延 **+0.02～0.05 mm** 越过圆柱表面（如 Ø6 杆外延到 `r=3.05`，保持 `r=3.0` 处槽口宽不变），再生稳定且不改变实际切出的槽口宽度与外径。
+- **真实螺纹验收红线（切勿只看体积 `V`）**：
+  - 若 `u` 轴反号，扫掠会在表皮底下挖出“内部螺旋空腔”——体积 `V` 恰好吻合但表面光滑无螺纹（0.81.0 复盘 `b593c35d…`）。
+  - **必须同时核对三项**：① `creo_inspect_model(section="surfaces")` 查外圆柱面残面积明显小于完整 `2πRL`（证明槽口切穿表皮）；② `native_outline_mm` 径向极值精确等于公称外径（不外凸）；③ `sweep_geometry.section_frame` 与 `profile_frame_alignment.applied=true`。
+- **旧版本（≤0.81.0）兼容说明**：无 `constant_axis` 与自动分块，默认 `normal_to_trajectory` 下 `u_axis` 可能为 `-X` 且每圈扭转约 `pitch/R` rad（M6×0.25 约 4.9°/圈），必须先读 `sweep_geometry.section_frame` 确认符号并按单圈分段。
 
 ## 薄壁放样（`creo_new_loft_part`）：U 形薄环带必须拆单舷
 
@@ -33,3 +42,9 @@
   - **多截面光滑球鼻艏配方（无回调实测）**：采用 `creo_new_loft_part(interpolation="smooth")` + `YZ` 平行截面；每个对称截面由两条闭合 `b_spline` 组成（正半曲线控制点/节点原样，负半将控制点按 Y 镜像并反序、节点按 `1-k` 反序），起终点闭合于 `Y=0`；前端收敛尖点无点截面时，用末截面微缩（如缩放 0.045）近似收口（BUG-296 起米级大坐标 B 样条自动按比例放宽容差，无需手工反复加 `geometry_tolerance_mm`；实测 job `cfa16ce…`）。
   - **双弧曲面薄墙配方（无回调实测）**：上下两缘各做 20 mm 向内偏置的单舷闭合薄带环（4 实体：外弧+艏尖封口+内弧+艉端封口），用 `creo_new_loft_part(interpolation="straight")` 建成左右舷独立零件，再在零件上切长孔并总装（实测 jobs `3ca046c4…`/`9c529cc5…` + `d4471271…`/`a9ebe792…`）。
   - **旧版本（≤0.78.0）绕行**：仅接受 XY 水平截面时，在局部 XY 坐标系按 Z 递增建好独立零件，再在总装中用 `placement="fixed"` + `rotation_matrix` 旋转对齐。
+
+## 种子放样后追加特征、轴阵列与无回调替代（BUG-297 / FEAT-173）
+
+- **单件继续追加特征（勿多余拆件）**：`creo_new_loft_part` 仅限制“不能向已有零件插入放样”，其产物仍是标准可编辑零件（`model_id`, `revision=1`）。可用 `creo_execute_plan` 继续追加 `sketch`、`extrude`（加料/切除）、`revolve`、`hole`、`datum_axis`、`axis_pattern`、`round` 等全部非放样特征，最终保持单件单实体（如桨叶放样 + 轮毂 + 中心孔 + 180° 轴阵列为 1 个零件）。
+- **对放样特征做 `axis_pattern`**：Creo 要求阵列轴在特征树中位于 `leader` 之前。**FEAT-173 起**若 `axis_pattern` 引用的独立 `datum_axis`（及其纯基准祖先）建在 `leader` 之后且不依赖 `leader`，执行器会自动将它们重排到 `leader` 之前（回执 `axis_auto_reordered=true`）；在 **≤0.81.0** 上须在 `axis_pattern` 前显式执行 `datum_axis` → `reorder_features(["axis_label"], before="loft_label")` → `axis_pattern`（实测 `f4d5810d…`）。
+- **无端点相切外鼓与回转等价替代**：`creo_new_loft_part` 底层为 Creo 普通 Solid Blend，不暴露起止相切/切线因子控制。3 截面 `smooth`（如桨叶）若因无端相切出现中段外鼓，可增加中间截面（4–8 截面）压住插值过冲；对轴对称/正交纺锤与臂端锥，优先用三点圆弧 `revolve(mode="add")` 替代放样（零外鼓且两正交体直接 `mode="add"` 自动并合）。

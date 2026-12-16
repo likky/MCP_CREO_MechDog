@@ -7,6 +7,39 @@
 #include "appearance.h"
 
 static J measured_bbox_mm(const J &state) {
+    // BUG-297: prefer the solid_face_tessellation bounding_box_mm already
+    // computed by solid_bounds::inspect() inside inspection() so
+    // before_save_geometry.bbox_mm, reloaded_geometry.bbox_mm,
+    // inspection.bounding_box_mm, and assertions.bbox_mm all share the same
+    // tight tessellation basis instead of ProSolidBodyOutlineGet slack (~0.1 mm).
+    if (state.contains("bounding_box_mm") && state["bounding_box_mm"].is_object()) {
+        const J &bbox = state["bounding_box_mm"];
+        if (bbox.contains("min") && bbox.contains("max") && bbox["min"].is_array() &&
+            bbox["max"].is_array() && bbox["min"].size() == 3 && bbox["max"].size() == 3) {
+            double lo[3] = {};
+            double hi[3] = {};
+            bool valid = true;
+            for (int axis = 0; axis < 3; axis++) {
+                if (!bbox["min"][axis].is_number() || !bbox["max"][axis].is_number()) {
+                    valid = false;
+                    break;
+                }
+                lo[axis] = bbox["min"][axis].get<double>();
+                hi[axis] = bbox["max"][axis].get<double>();
+                if (!std::isfinite(lo[axis]) || !std::isfinite(hi[axis])) {
+                    valid = false;
+                    break;
+                }
+            }
+            if (valid) {
+                return {{"available", true},
+                        {"source", state.value("bounding_box_source",
+                                               std::string("solid_face_tessellation"))},
+                        {"min", J::array({lo[0], lo[1], lo[2]})},
+                        {"max", J::array({hi[0], hi[1], hi[2]})}};
+            }
+        }
+    }
     const MillimeterScale scale = length_scale_to_mm(board, inspect_length_units(board));
     if (!scale.known)
         return {{"available", false},
@@ -44,6 +77,7 @@ static J measured_bbox_mm(const J &state) {
         !std::isfinite(high[0]) || !std::isfinite(high[1]) || !std::isfinite(high[2]))
         return {{"available", false}, {"reason", "no material body bounding box was measured"}};
     return {{"available", true},
+            {"source", "native_body_outline"},
             {"min", J::array({low[0], low[1], low[2]})},
             {"max", J::array({high[0], high[1], high[2]})}};
 }
