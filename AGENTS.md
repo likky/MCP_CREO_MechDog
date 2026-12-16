@@ -42,4 +42,4 @@
 ## 配置、许可与本机实机常设授权
 
 - `config.json`、`client-config.json`、`native/constants.inc`（由 `tools/generate_constants.py` 生成）不得提交或进入发布包；保留第三方许可，不提交 PTC SDK/许可数据（DEV-092 `references/creo13.4.0.0-sdk/` 仅作本地查证例外，见 [GOVERNANCE_HISTORY.md](docs/development/GOVERNANCE_HISTORY.md)）。
-- **本机实机常设授权（2026-11-19）**：无需逐次确认，即可新建 Toolkit 连接、启动/重启 Creo 与 nmsd、结束卡死或异常 Creo/worker 进程（先确认无残留 worker 并记录原因）、清理残留 `toolkit.lock` 与 `unknown` 保护状态、编译执行器、建模、GUI 操作及几何/保存重载验收；不得删除或改写用户模型与已发布远端产物（Git Tag / GitHub Release）。工作区主干仅保留当前次版本线的发布与验证记录，历史版本原件通过 Git 标签 `archive/pre-docs-cleanup-v0.60.1` 与对应 Release 追溯。
+- **本机实机常设授权（2026-11-19）**：无需逐次确认，即可新建 Toolkit 连接、启动/重启 Creo 与 nmsd、结束卡死或异常 Creo/worker 进程（先确认无残留 worker 并记录原因）、清理残留 `toolkit.lock` 与 `unknown` 保护状态、编译执行器、建模、GUI 操作及几何/保存重载验收；不得删除或改写用户模型与已发布远端产物（Git Tag / GitHub Release）。工作区主干仅保留当前次版本线的发布与验证记录，历史版本原件通过 Git 标签 `archive/pre-docs-cleanup-v0.82.1`（更早的 `archive/pre-docs-cleanup-v0.60.1`）与对应 Release 追溯。

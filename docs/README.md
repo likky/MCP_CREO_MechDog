@@ -16,14 +16,14 @@
 
 ## 2. 专题与门禁相关目录（受发布/单测门禁约束，勿随意改名或移动）
 
-- `release-notes/RELEASE_NOTES_<version>.md`、`releases/<version>.json`、`validation/RELEASE-<version>.md`、`development/RELEASE-POSTCHECK-2026-11-07.md`：由 `creo_mechdog.release_integrity` 与 `tests/unit/test_release_records.py` 强制校验。工作区主干仅保留当前次版本线（如 `0.60.x`）的发布记录、发布说明、交付快照与发布后核对段落。
+- `release-notes/RELEASE_NOTES_<version>.md`、`releases/<version>.json`、`validation/RELEASE-<version>.md`、`development/RELEASE-POSTCHECK-2026-11-07.md`：由 `creo_mechdog.release_integrity` 与 `tests/unit/test_release_records.py` 强制校验。工作区主干仅保留当前次版本线（如 `0.82.x`）的发布记录、发布说明、交付快照与发布后核对段落。
 - `validation/`：仅保留当前次版本线的发布与实机验证记录；受 `pyproject.toml` Ruff 排除保护。
 - `work-items/`：活跃条目工作卡（与 `BACKLOG.md` 状态同步）。
 
 ## 3. 历史版本与归档查阅
 
-- 更早版本（`v0.59.0` 及以前）的 `docs/archive/`、历史验证原件、早期 `RELEASE_NOTES_*.md`、`releases/*.json` 与发布后核对段落已从工作区主干移出，不再随源码包重复分发。
-- 完整历史原件永久保留在 Git 标签 `archive/pre-docs-cleanup-v0.60.1` 以及各版本对应的 Git Tag / GitHub Release。
+- 更早版本（`v0.81.0` 及以前）的发布说明、验收记录、历史反馈原件与发布后核对段落已从工作区主干移出，不再随源码包重复分发。旧版 `releases/*.json` 交付快照属发布元数据，待下一次正式发布时一并清理。
+- 完整历史原件永久保留在 Git 标签 `archive/pre-docs-cleanup-v0.82.1`（更早裁剪保留在 `archive/pre-docs-cleanup-v0.60.1`）以及各版本对应的 Git Tag / GitHub Release。
 
 ## 4. 防膨胀准入规范（后续开发遵守）
 

@@ -98,13 +98,13 @@ rg -n 'ProFeatureWithoptionsCreate|ProArrayFree|ProSelectionFree' native/geometr
 | 层次 | 现有位置与要核对的事 |
 | --- | --- |
 | 输入契约 | 包内 `schema.py` 及其领域模块，例如 [surface_ops.py](../../src/creo_mechdog/surface_ops.py)；参数、引用、单位、拒绝分支、旧调用兼容；根包装共享包内类型 |
-| 能力与公开工具 | [capabilities.py](../../src/creo_mechdog/capabilities.py) 是登记与限制来源；只有需要独立公开工具时在包内 [server.py](../../src/creo_mechdog/server.py) 注册工具，工具数由实际登记计算 |
+| 能力与公开工具 | [capabilities.py](../../src/creo_mechdog/capabilities.py) 是登记与限制来源；只有需要独立公开工具时才在 `server_parts/tools_*.py` 定义薄包装，由 [registry.py](../../src/creo_mechdog/server_parts/registry.py) 按固定顺序交给包内 [server.py](../../src/creo_mechdog/server.py) 注册，工具数由实际登记计算 |
 | 计划、任务与保护 | 包内 [generic_bridge.py](../../src/creo_mechdog/generic_bridge.py) 校验计划、登记模型并检查 revision；[bridge.py](../../src/creo_mechdog/bridge.py) 管理 Toolkit 通道锁。按现有入口接入，不创建第二套调度或锁 |
-| 原生执行 | `native/generic.cpp` 的操作分派、对应特征实现及 include 顺序；对照 [surface_loft.cpp](../../native/surface_loft.cpp)。几何在原生端计算，Python 不模拟 Creo |
+| 原生执行 | `native/generic_dispatch.cpp` 的操作分派（按 `op` 展开的 if/else 链）、对应领域 `.cpp` 的特征实现及 include 顺序；对照 [surface_loft.cpp](../../native/surface_loft.cpp)。几何在原生端计算，Python 不模拟 Creo |
 | 回执与查询 | 包内 [operation_results.py](../../src/creo_mechdog/operation_results.py)、[job_projection.py](../../src/creo_mechdog/job_projection.py)：成功/失败字段、原始诊断、full/compact 投影；必要测量标量不能在 compact 中丢失 |
 | 测试与文档 | 新增单元放 `tests/unit/`，集成驱动沿用 `tools/`；同步受影响的语法、能力限制和工作卡，不把离线成功写成原生成功 |
 
-本项目尚有单翻译单元文本包含：`native/worker.cpp` 包含实现，`generic.cpp` 再包含特征 `.cpp`。新增文件应先核对实际包含与分派链，不能假定放进 `native/` 就参与构建，也不能在功能任务中顺手全量拆分；迁移方向见 ARCHITECTURE。新增依赖还需核对构建指纹和源码身份覆盖。
+`native/` 下的领域 `.cpp` 各自独立编译（DEV-004），实现文件之间不得文本包含。新增 `.cpp` 要登记到 [native_build.py](../../src/creo_mechdog/bridge_parts/native_build.py) 的 `NATIVE_TUS` 和包内 `server.py` 的 `_SOURCE_NAMES`：不能假定放进 `native/` 就参与构建。`tools/check_native_layout.py` 会检查翻译单元清单、行数上限（`generic.cpp` 1500 行，其余 2000 行）和身份覆盖；文件贴近上限时按领域拆出新 `.cpp`，不在功能任务中顺手重排无关文件。布局现状见 [ARCHITECTURE](ARCHITECTURE.md)。新增依赖还需核对构建指纹和源码身份覆盖。
 
 保持现有 busy 立即拒绝、已接受任务仅轮询、revision、失败回滚与 unknown 保护。不要引入隐含队列或自动重交；详细边界引用 AGENTS 和 BUG-009。
 
