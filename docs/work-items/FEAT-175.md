@@ -44,4 +44,4 @@ v0.82.1 默认 `compact` 工具集已收窄至 20 个核心工具，但 `tools/l
   - 文档与台账门禁：`tools\check_backlog_counts.py`（`"consistent": true`，总计 475）、`tools\check_doc_links.py`（495 文件 / 1700 链接 `"consistent": true`）与 `test_doc_links.py`、`test_backlog_counts.py`、`test_bug290_package_allowlist.py`（19 项 `OK`）。
 - **未测范围**：
   - 未执行 WorkBuddy 黑盒验收（在 `compact` 20 工具下通过 `creo_capabilities(keyword=...)` 查钣金法兰与工程图并经 `creo_execute_plan` 建模）。
-  - 未启动 Creo 实机，本分支尚未合入 `main` 与发布 `v0.83.0`。
+  - 未启动 Creo 实机；本卡随 v0.83.0 发布流程交付，上述实机与 WorkBuddy 黑盒验收仍保留为后续验收项。

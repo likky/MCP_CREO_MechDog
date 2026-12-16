@@ -1,6 +1,6 @@
 # 统一开发台账
 
-最新正式版 **0.82.1**（2026-12-16 PATCH，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 [BUG-299](work-items/BUG-299.md) 与 [DEV-126](work-items/DEV-126.md)：修复 `compact_operation` / `compact_job` 在 32 KiB 预算裁剪前提前丢弃 9 项 `OUTCOME_OPERATION_KEYS` 与 `sheetmetal_planar_wall` 操作摘要、补齐 `edge_filter_matches` 真实原生字段并裁剪 `matched_edge_summaries_count`、去重 `feature_level_mirror`；新增离线 IR / 结果投影 golden 快照与预算裁剪全链路回归防线（16 份快照、29 项测试）。完整近况见 [近期动态](#近期动态)，当前分类统计见 [使用与计数](#使用与计数)，更早记录见 Git 历史与各版本发布记录。
+最新正式版 **0.83.0**（2026-12-16 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 [DEV-127](work-items/DEV-127.md) 与 [FEAT-175](work-items/FEAT-175.md)：建立声明式响应字段分级注册表（`essential` / `diagnostic` / `verbose`）并接入 `enforce_compact_budget` 的 `verbose -> diagnostic` 阶梯降级与 `creo_inspect_model` 紧凑摘要预算保护；将 compact 20 工具 `tools/list` 瘦身至 23,368 字节（≤ 40 KiB），`creo_capabilities(keyword=...)` 新增按需检索与隐藏工具路由并同步 `creo-modeling` Skill。完整近况见 [近期动态](#近期动态)，当前分类统计见 [使用与计数](#使用与计数)，更早记录见 Git 历史与各版本发布记录。
 
 ## 使用与计数
 
@@ -75,8 +75,8 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 
 | ID / 工作卡 | 优先级 | 当前状态 | 目标版本 | 简短剩余工作 / 依赖 |
 | --- | --- | --- | --- | --- |
-| [DEV-127](work-items/DEV-127.md) | P2 | 已有修复但待验收 | 0.83.0 | 声明式响应字段分级注册表（`essential`/`diagnostic`/`verbose`）替换手写白名单，接入 `enforce_compact_budget` 的 `verbose -> diagnostic` 阶梯降级与 `enforce_model_summary_budget`（永不截断 `essential`）；离线单测与全量门禁待填实测证据，未测 Creo 10/12.4 实机大放样/大装配 compact 回执与 WorkBuddy 黑盒。 |
-| [FEAT-175](work-items/FEAT-175.md) | P2 | 已有修复但待验收 | 0.83.0 | compact 20 工具 `tools/list` schema 瘦身（约 23.4 KiB，≤40 KiB）及顺序/SHA256 确定性快照门禁，扩展 `creo_capabilities(keyword=...)` 搜索与隐藏工具 `creo_execute_plan` op 路由，并同步 `creo-modeling` Skill；离线单测与全量门禁待填实测证据，未测 WorkBuddy 黑盒按需检索钣金/工程图建模。 |
+| [DEV-127](work-items/DEV-127.md) | P2 | 已有修复但待验收 | 0.83.0 | 声明式响应字段分级注册表（`essential`/`diagnostic`/`verbose`）替换手写白名单，接入 `enforce_compact_budget` 的 `verbose -> diagnostic` 阶梯降级与 `enforce_model_summary_budget`（永不截断 `essential`）；离线单测与门禁通过，未测 Creo 10/12.4 实机大放样/大装配 compact 回执与 WorkBuddy 黑盒。 |
+| [FEAT-175](work-items/FEAT-175.md) | P2 | 已有修复但待验收 | 0.83.0 | compact 20 工具 `tools/list` schema 瘦身（23,368 字节，≤40 KiB）及顺序/SHA256 确定性快照门禁，扩展 `creo_capabilities(keyword=...)` 搜索与隐藏工具 `creo_execute_plan` op 路由，并同步 `creo-modeling` Skill；离线单测与门禁通过，未测 WorkBuddy 黑盒按需检索钣金/工程图建模。 |
 | [BUG-299](work-items/BUG-299.md) | P1 | 已有修复但待验收 | 0.82.1 | 修复 `compact_operation`/`compact_job` 提前丢弃 9 项 `OUTCOME_OPERATION_KEYS` 及 `sheetmetal_planar_wall` 操作摘要、并修 `compact_edge_filter_matches` 漏保留原生 `edge_filter` 字段与 `matched_edge_summaries_count` 及去重 `feature_level_mirror`；离线全链路单测（29/29 + 全量 5,561 项）通过，未测实机与真实 native 返回体逐字段对照。 |
 | [DEV-126](work-items/DEV-126.md) | P1 | 已有修复但待验收 | 0.82.1 | 纯 Python 离线契约快照与 32 KiB 预算裁剪回归防线（16 份真实对齐 golden JSON + 29 项新增测试含 `submit` 适配链与 `compact_job` 全链路回归，全量 5,561 项通过）；未测范围：真实 Creo native 返回体逐字段实机对照。 |
 | [BUG-298](work-items/BUG-298.md) | P0 | 已有修复但待验收 | 0.82.0 | `sweep`/`helical_sweep` 新增原生 `PRO_FRAME_PIVOT_DIR`+`PRO_FRAME_CONSTANT` 零扭转框架与 `profile_frame` 确定性 2×2 对齐消除 `u_axis` 反号及多圈扭转，默认 `auto_chunk=true` 消除 2047 段静默截断，compact 强制保留 `sweep_geometry`/`helical_sweep`；单测与 Creo 10 实机 60/150 圈 M6×0.25 外螺纹（jobs `fc5911bf…`/`0cb1794c…`，外圆柱真切穿、径向 ±3.000 mm、重载 true）通过。剩：Creo 9/12.4、WorkBuddy 黑盒。 |

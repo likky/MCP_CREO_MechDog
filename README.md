@@ -1,8 +1,8 @@
-# MCP_CREO_MechDog 0.82.1
+# MCP_CREO_MechDog 0.83.0
 
-![version](https://img.shields.io/badge/version-0.82.1-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey) ![python](https://img.shields.io/badge/python-3.12%2B-blue) ![Creo](https://img.shields.io/badge/Creo-9%20%2F%2010%20%2F%2012-orange) ![MCP](https://img.shields.io/badge/MCP-stdio-purple)
+![version](https://img.shields.io/badge/version-0.83.0-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey) ![python](https://img.shields.io/badge/python-3.12%2B-blue) ![Creo](https://img.shields.io/badge/Creo-9%20%2F%2010%20%2F%2012-orange) ![MCP](https://img.shields.io/badge/MCP-stdio-purple)
 
-当前正式版 **0.82.1**（2026-12-16 PATCH，公开工具 130 / 默认 compact 20，内置种子 12 枚）。本版修复 MCP 精简链路（`compact_operation` / `compact_job`）在 32 KiB 预算裁剪前提前丢弃 9 项受保护结果字段与 `sheetmetal_planar_wall` 操作摘要的问题，修复 `edge_filter_matches` 精简回执漏保留原生 `edge_filter` 字段（保留 `kind`、`scanned_edges`、`merge_same_circle`、`exclude_tangent_edges` 等并将 `matched_edge_summaries` 裁剪为 `matched_edge_summaries_count`），并去重 `OUTCOME_OPERATION_KEYS`；同时新增离线 IR / native 输入契约、full / compact 结果投影与预算裁剪全链路 golden 防线（16 份快照 + 29 项回归测试）。[BUG-299](docs/work-items/BUG-299.md)、[DEV-126](docs/work-items/DEV-126.md) · [版本说明](docs/release-notes/RELEASE_NOTES_0.82.1.md) · [GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.82.1)
+当前正式版 **0.83.0**（2026-12-16 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。本版建立声明式响应字段分级注册表（`essential` / `diagnostic` / `verbose`），在 32 KiB 预算下实现 `verbose -> diagnostic` 阶梯裁剪并补齐 `creo_inspect_model(detail="compact")` 摘要预算保护（关键字段与失败证据永不截断）；将 `compact` 模式 20 工具 `tools/list` 体积由约 71 KiB 瘦身至 23,368 字节（≤ 40 KiB，全量 schema 与调用校验不变），并为 `creo_capabilities` 新增 `keyword` 按需检索与隐藏工具 `creo_execute_plan` 路由，同步 `creo-modeling` Skill。[DEV-127](docs/work-items/DEV-127.md)、[FEAT-175](docs/work-items/FEAT-175.md) · [版本说明](docs/release-notes/RELEASE_NOTES_0.83.0.md) · [GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.83.0)
 
 > 让 AI 客户端通过 MCP，直接在 Creo Parametric 里创建**原生可编辑的参数化特征**——不是导出死网格，也不是脚本录屏模拟。
 
