@@ -7,7 +7,7 @@
 `sweep` 在轨迹起点处由 Creo 构造正交局部截面系 `(origin, u, v, n)`：
 
 - **默认模式（`PRO_FRAME_NORM_ORIGIN` + `PRO_FRAME_MIN` + `PRO_FRAME_DEFAULT_START_X`）**：
-  - `origin` 为轨迹起点，`n` 为起点切向量。
+  - `origin` 为轨迹起点，`n` 为起点切向量，`v` 遵循右手系 `v = n × u`。
   - **重要纠正（BUG-298）**：Creo 的 `PRO_FRAME_DEFAULT_START_X` **不保证** `u_axis` 指向全局 `+X` 投影（实测在 `-Z` 切向的螺旋上给出 `u_axis≈[-1, 0, 0]` 即 `-X`，恰好反号 180°），且 `PRO_FRAME_MIN` 在 3D 非平面轨迹上会沿挠率累计扭转（螺旋约 `pitch/R` rad/圈）。
   - **必须核对回执**：每次 `sweep` 的实际运行时框架在 `sweep_geometry.section_frame`（含 `u_axis/v_axis/normal/origin`），**0.82.0+ 在 `compact` 裁剪下强制保留**；切勿仅凭记忆假设 `u_axis` 正负号。
 - **防扭转与确定性对齐（0.82.0+，`FEAT-174`）**：
