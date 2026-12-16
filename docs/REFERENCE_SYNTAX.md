@@ -566,6 +566,16 @@ Top 视图的 `v_mcp=-v_txt` 来自 2026-12-04 监视器支架实建（P13–P17
 - `both_sides=true`：等价于 `direction="symmetric"`（`depth` 为总长，两侧各 `depth/2`）；省略 `direction`，显式给 `positive`/`negative` 会拒绝，避免两个入口冲突。原生回执 `extrude_depth.depth_span_mm` 始终给出实际区间（`start`/`end`，沿草图法向，`depth_meaning="total_span"`；通孔标 `not_applicable`），所以“跨了多远”不再靠空切错误反推（MCP-P10-05）。
 - `into_material=true`（仅 `mode="cut"`）：原生在创建切除前沿草图法向测量现有实体的材料区间，自动把方向翻到有材料的一侧，并在操作结果 `cut_direction` 发布 `requested_direction`、`applied_direction` 与 `material_interval_mm`。测量用定向包围盒（排除基准与曲线），区间是保守值；无实体或无法测量时在创建前拒绝并给出查询码。它也是“在面上画草图、往零件里切”的配方；与 `both_sides`、`direction="symmetric"` 互斥。
 
+## Python 静态预检与结构化自愈回执（FEAT-176）
+
+在创建作业、占用 Toolkit 串行通道之前，Python 侧对计划/IR 做纯数学与拓扑预检（零 Creo 进程开销）。拦截到问题时返回结构化自愈回执：MCP 边界为 `CallToolResult(is_error=true, structured_content=<payload>)`（JSON 文本同 payload），payload 含 `status="rejected"`、`error_code`、`stage="python_preflight"`、`native_called=false`、`job_created=false`、`message`（人类可读旧文案）与逐条 `errors[]`/`warnings[]`；每条 issue 带 `code`、`severity`、`op_index`、`op`、`label`、`field`、`reason` 与 `suggested_fix`（`action` + 可直接照抄的修正参数）。`str(exc)` 保持旧文案，`assertRaisesRegex(ValueError, ...)` 契约不变。
+
+- 阻断类错误码：`SKETCH_OPEN_CONTOUR`、`SKETCH_NO_CLOSED_CONTOUR`、`SKETCH_BRANCHED`、`SKETCH_DUPLICATE_VERTEX`、`SKETCH_DUPLICATE_EDGE`、`SKETCH_SELF_INTERSECTION`、`SKETCH_CONTOUR_INTERSECTION`、`SKETCH_TANGENT_CONTOUR`、`SKETCH_ZERO_AREA`、`SKETCH_NEAR_TOLERANCE`（坐标模式放宽规则同旧文案）、`THIN_MULTIPLE_OPEN_CONTOURS`、`SHEETMETAL_FIRST_WALL_SECTION`、`LOFT_SECTION_NOT_CLOSED`、`REFERENCE_DEFINED_LATER`（同计划引用后定义的标签；被同名既有别名遮蔽的删除-重建计划放行）、`REFERENCE_UNRESOLVED`（仅新建模型：计划外非内置标签，`suggested_fix.close_matches` 给相近标签；已有模型仍由原生名称解析兜底）、`REFERENCE_SELF`、`PARAM_OUT_OF_RANGE`（按各操作字段自身的 schema 边界复核构造出的参数，含非有限值）。
+- 告警类（不阻断，进 `sketch_warnings` / manifest `warnings` / IR `ir_compilation.preflight_warnings`）：`BSPLINE_COLLINEAR`（控制点或插值点共线退化，阈值 `max(1e-6, 1e-9·span)` mm）、`BSPLINE_TANGENT_DIRECTION_CONFLICT`（`start_tangent`/`end_tangent` 与局部弦方向点积 < -0.2，`suggested_fix` 给翻转向量）。
+- **重复点/零长度线段一律拒绝并给修正建议，不静默过滤**：删点会改变实体名、尺寸引用与成形几何；唯一例外仍是既有的 `arc_degenerate_fallback`（见其 receipts）。草图闭合判定沿用 `analyze_profile` 与端点策略预览（`snap_endpoints`/`endpoint_policy`/micro-gap），判定口径与提交路径逐字一致。
+- IR 编译期错误：结构/schema 失败仍为 `IR_SCHEMA_VALIDATION_FAILED`（`errors[]` 逐条带 `node_id`/`label`/`field`/`suggested_fix`，不透出输入值），预检层拒绝为 `IR_PREFLIGHT_REJECTED`，既有 `IR_INVALID_*`、`IR_UNRESOLVED_NODE_REF` 码不变。`CompiledIR.warnings` 同步挂到回执 `ir_compilation.preflight_warnings`。
+- 批次内延迟磁盘重载不受影响：`verify_mode` 默认 `final_reload`（批内中间步骤仅内存再生，末步一次保存重载校验），`every_step_reload` 强制逐步落盘，单步工具行为不变（FEAT-159）。
+
 ## 选择性切除作用域（DEV-081/F08）
 
 多实体零件的 `extrude` 切除可以只作用于指定的一个或多个实体：

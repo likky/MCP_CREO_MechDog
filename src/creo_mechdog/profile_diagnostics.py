@@ -17,6 +17,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
+from creo_mechdog.validation_errors import PreflightError
+
 CLOSURE_TOLERANCE_MM = 1e-4
 EXACT_TOLERANCE_MM = 1e-9
 # BUG-159: the kernel merges an arc endpoint pair at or below this residual even
@@ -1163,23 +1165,20 @@ _CATEGORY_TEXT = {
     "no_closed_contour": "no closed contour",
 }
 
+# FEAT-176: stable self-healing codes for the structured preflight payload.
+_CATEGORY_TO_CODE = {
+    "open": "SKETCH_OPEN_CONTOUR",
+    "branched": "SKETCH_BRANCHED",
+    "self_intersecting": "SKETCH_SELF_INTERSECTION",
+    "intersecting": "SKETCH_CONTOUR_INTERSECTION",
+    "tangent": "SKETCH_TANGENT_CONTOUR",
+    "zero_area": "SKETCH_ZERO_AREA",
+    "near_tolerance": "SKETCH_NEAR_TOLERANCE",
+    "no_closed_contour": "SKETCH_NO_CLOSED_CONTOUR",
+}
 
-def validate_solid_profile(
-    entities: list[dict],
-    dimensioning: str = "auto",
-    operation: str = "extrude",
-    tolerance: float = CLOSURE_TOLERANCE_MM,
-    arc_audit: dict | None = None,
-) -> dict:
-    """Reject a solid profile only when the supplied geometry proves it invalid.
 
-    Unsupported entities (ellipse/spline) skip the verdict: their topology is
-    checked by the native solver, not guessed here. ``tolerance`` is the
-    caller's analytic closure scale; the native epsilon and solve precision are
-    never changed by it. ``arc_audit`` is the requested-endpoint audit of a
-    profile that the schema has already normalized; without it the audit is
-    derived from ``entities`` themselves when they still carry start/end.
-    """
+def _check_tolerance(tolerance) -> float:
     if (
         isinstance(tolerance, bool)
         or not isinstance(tolerance, (int, float))
@@ -1187,11 +1186,11 @@ def validate_solid_profile(
         or tolerance <= 0
     ):
         raise ValueError("closure_tolerance_mm must be a finite positive number of millimeters")
-    tolerance = float(tolerance)
-    report = analyze_profile(entities, tolerance)
-    if report["analysis"] != "complete":
-        return report
-    audit = arc_audit if isinstance(arc_audit, dict) else arc_input_audit(entities, tolerance)
+    return float(tolerance)
+
+
+def _profile_problems(report: dict, dimensioning: str, tolerance: float) -> list[str]:
+    """The fatal category names for this report (shared decision logic)."""
     fatal = ["open", "branched", "self_intersecting", "intersecting", "tangent", "zero_area"]
     near = report["categories"]["near_tolerance"]
     residual_only = bool(near["count"]) and (
@@ -1220,6 +1219,124 @@ def validate_solid_profile(
     problems = [name for name in fatal if report["categories"][name]["count"]]
     if not report["closed_contour_count"] and "no_closed_contour" not in problems:
         problems.insert(0, "no_closed_contour")
+    return problems
+
+
+def _profile_suggested_fix(name: str, item: dict) -> dict:
+    entities = [str(n) for n in (item.get("entities") or [])]
+    if name == "open":
+        gap = item.get("min_open_gap_mm")
+        move = max(float(gap), 0.001) if isinstance(gap, (int, float)) else 0.01
+        return {
+            "action": "snap_endpoints",
+            "set": {"snap_endpoints": True, "max_endpoint_move_mm": move},
+        }
+    if name == "near_tolerance":
+        fix: dict = {"action": "set_field", "field": "closure_tolerance_mm"}
+        gap = item.get("gap_mm")
+        if isinstance(gap, (int, float)):
+            fix["suggested_value"] = max(float(gap) * 2.0, CLOSURE_TOLERANCE_MM)
+        return fix
+    if name == "branched" and item.get("cause") == "duplicate_vertex":
+        return {"action": "merge_duplicate_vertex", "entities": entities}
+    if name == "branched" and item.get("cause") == "duplicate_edge":
+        return {"action": "merge_collinear_segment", "entities": entities}
+    if name in ("self_intersecting", "intersecting", "tangent"):
+        return {"action": "split_entities_or_flip_arc_dir", "entities": entities}
+    if name == "zero_area":
+        return {"action": "remove_or_resize_entity", "entities": entities}
+    return {"action": "add_closing_entities"}
+
+
+def _profile_issue_dicts(report: dict, problems: list[str]) -> list[dict]:
+    """Map fatal categories to structured issues (label/reason/suggested_fix)."""
+    issues: list[dict] = []
+    for name in problems:
+        entry = report["categories"].get(name, {"items": []})
+        items = entry.get("items") or [{}]
+        for raw in items:
+            item = raw if isinstance(raw, dict) else {}
+            code = _CATEGORY_TO_CODE[name]
+            cause = item.get("cause")
+            if name == "branched" and cause == "duplicate_vertex":
+                code = "SKETCH_DUPLICATE_VERTEX"
+            elif name == "branched" and cause == "duplicate_edge":
+                code = "SKETCH_DUPLICATE_EDGE"
+            point = item.get("point")
+            if point is None and item.get("points"):
+                point = item["points"][0]
+            reason = _CATEGORY_TEXT[name].format(closure=report["closure_tolerance_mm"])
+            if name == "near_tolerance" and "gap_mm" in item:
+                reason += (
+                    f" (gap {item['gap_mm']:.3g} mm, exact join scale {EXACT_TOLERANCE_MM:.0e} mm)"
+                )
+            if name == "branched" and cause in ("duplicate_vertex", "duplicate_edge"):
+                reason += f" [cause={cause}: {item.get('hint', '')}]"
+            issue: dict = {
+                "code": code,
+                "severity": "error",
+                "category": name,
+                "entities": [str(n) for n in (item.get("entities") or [])],
+                "reason": reason,
+                "suggested_fix": _profile_suggested_fix(name, item),
+            }
+            if point is not None:
+                issue["point"] = [float(point[0]), float(point[1])]
+            if cause:
+                issue["cause"] = cause
+            if "gap_mm" in item:
+                issue["gap_mm"] = item["gap_mm"]
+            issues.append(issue)
+    return issues
+
+
+def solid_profile_issues(
+    entities: list[dict],
+    dimensioning: str = "auto",
+    operation: str = "extrude",
+    tolerance: float = CLOSURE_TOLERANCE_MM,
+    arc_audit: dict | None = None,
+) -> list[dict]:
+    """Structured profile problems for one entity list (FEAT-176).
+
+    Returns ``[]`` when the supplied geometry does not prove the profile
+    invalid, mirroring :func:`validate_solid_profile` exactly; only the return
+    shape differs (issue dicts instead of a raised text message). The
+    ``operation``/``arc_audit`` parameters keep the call signature symmetric
+    with ``validate_solid_profile``; the verdict never depends on them.
+    """
+    tolerance = _check_tolerance(tolerance)
+    report = analyze_profile(entities, tolerance)
+    if report["analysis"] != "complete":
+        return []
+    problems = _profile_problems(report, dimensioning, tolerance)
+    if not problems:
+        return []
+    return _profile_issue_dicts(report, problems)
+
+
+def validate_solid_profile(
+    entities: list[dict],
+    dimensioning: str = "auto",
+    operation: str = "extrude",
+    tolerance: float = CLOSURE_TOLERANCE_MM,
+    arc_audit: dict | None = None,
+) -> dict:
+    """Reject a solid profile only when the supplied geometry proves it invalid.
+
+    Unsupported entities (ellipse/spline) skip the verdict: their topology is
+    checked by the native solver, not guessed here. ``tolerance`` is the
+    caller's analytic closure scale; the native epsilon and solve precision are
+    never changed by it. ``arc_audit`` is the requested-endpoint audit of a
+    profile that the schema has already normalized; without it the audit is
+    derived from ``entities`` themselves when they still carry start/end.
+    """
+    tolerance = _check_tolerance(tolerance)
+    report = analyze_profile(entities, tolerance)
+    if report["analysis"] != "complete":
+        return report
+    audit = arc_audit if isinstance(arc_audit, dict) else arc_input_audit(entities, tolerance)
+    problems = _profile_problems(report, dimensioning, tolerance)
     if not problems:
         return report
     details = []
@@ -1381,7 +1498,7 @@ def validate_solid_profile(
             " The rejected joins are input seat errors, not a closure-tolerance setting: apply "
             "the arc fix above before resubmitting."
         )
-    raise ValueError(
+    raise PreflightError(
         f"Solid {operation} profile rejected: detected "
         f"{report['closed_contour_count']} closed contour(s), "
         f"{report['open_contour_count']} open contour(s) and "
@@ -1392,7 +1509,8 @@ def validate_solid_profile(
         + major_arc_advice
         + seat_advice
         + remediation
-        + weld_advice
+        + weld_advice,
+        errors=_profile_issue_dicts(report, problems),
     )
 
 

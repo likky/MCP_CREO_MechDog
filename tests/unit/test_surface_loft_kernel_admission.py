@@ -54,6 +54,40 @@ def loft():
     return {"op": "surface_loft", "label": "loft_surface", "sections": ["loft_a", "loft_b"]}
 
 
+_SECTION_SQUARE = [
+    {"type": "line", "name": "l1", "start": [0.0, 0.0], "end": [10.0, 0.0]},
+    {"type": "line", "name": "l2", "start": [10.0, 0.0], "end": [10.0, 10.0]},
+    {"type": "line", "name": "l3", "start": [10.0, 10.0], "end": [0.0, 10.0]},
+    {"type": "line", "name": "l4", "start": [0.0, 10.0], "end": [0.0, 0.0]},
+]
+
+
+def loft_plan(**overrides):
+    """loft() with both section sketches defined in-plan.
+
+    A submitted plan resolves its references statically (FEAT-176), so a new
+    model's sections must point at earlier labels; the reference contract
+    itself is covered by tests/unit/test_feat176_static_preflight.py. This
+    file only measures kernel-admission behaviour around the loft."""
+    return [
+        {
+            "op": "sketch",
+            "label": "loft_a",
+            "plane": "XY",
+            "dimensioning": "coordinates",
+            "entities": list(_SECTION_SQUARE),
+        },
+        {
+            "op": "sketch",
+            "label": "loft_b",
+            "plane": "XY",
+            "dimensioning": "coordinates",
+            "entities": list(_SECTION_SQUARE),
+        },
+        {**loft(), **overrides},
+    ]
+
+
 class KernelAdmissionRules(unittest.TestCase):
     def test_measured_signature_is_refused(self):
         with self.assertRaisesRegex(ValueError, "refused before a job"):
@@ -256,7 +290,7 @@ class SubmissionRefusesBeforeTheChannel(unittest.TestCase):
             patch.object(bridge, "worker_build_identity", return_value=current),
             patch.object(bridge.subprocess, "Popen"),
         ):
-            self.assertEqual(general.submit([loft()])["status"], "queued")
+            self.assertEqual(general.submit(loft_plan())["status"], "queued")
             self.assertEqual(
                 bridge.surface_loft_admission_identity()["features"]["surface_loft"][
                     "kernel_completion"
@@ -283,7 +317,7 @@ class SubmissionRefusesBeforeTheChannel(unittest.TestCase):
                 ],
                 "supported",
             )
-            self.assertEqual(general.submit([loft()])["status"], "queued")
+            self.assertEqual(general.submit(loft_plan())["status"], "queued")
         self.assertNotIn("kernel_completion", raw["features"]["surface_loft"])
 
     def test_other_operations_still_reach_the_channel(self):

@@ -452,6 +452,10 @@ async def creo_execute_ir(
             "operation_count": len(compiled.operations),
             "node_to_labels": compiled.node_to_labels,
         }
+        # FEAT-176: static preflight warnings (e.g. b_spline degeneracy) ride
+        # along the compile receipt next to the node mapping.
+        if compiled.warnings:
+            result["ir_compilation"]["preflight_warnings"] = compiled.warnings
     return result
 
 

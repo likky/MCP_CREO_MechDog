@@ -31,6 +31,37 @@ def panel_op():
     }
 
 
+_PANEL_SECTION_CURVE = [{"type": "line", "name": "l1", "start": [0.0, 0.0], "end": [10.0, 0.0]}]
+
+
+def panel_plan():
+    """panel_op() with both panel-section sketches defined in-plan.
+
+    Resident-panel sections reference MCP-owned sketches holding exactly one
+    open curve (the panel route selects it and open_confirmed covers the
+    opening), and a submitted plan resolves its references statically
+    (FEAT-176). The reference contract itself is covered by
+    tests/unit/test_feat176_static_preflight.py; this file only measures the
+    session-guard behaviour around the panel submission."""
+    return [
+        {
+            "op": "sketch",
+            "label": "panel_a",
+            "plane": "XY",
+            "dimensioning": "coordinates",
+            "entities": list(_PANEL_SECTION_CURVE),
+        },
+        {
+            "op": "sketch",
+            "label": "panel_b",
+            "plane": "XY",
+            "dimensioning": "coordinates",
+            "entities": list(_PANEL_SECTION_CURVE),
+        },
+        panel_op(),
+    ]
+
+
 class GuardRecord(unittest.TestCase):
     def setUp(self):
         self._directory = tempfile.TemporaryDirectory()
@@ -231,7 +262,7 @@ class ToolkitEntriesAreGated(unittest.TestCase):
             patch.object(general, "require_panel_route", return_value=admission),
             patch.object(bridge.subprocess, "Popen") as popen,
         ):
-            accepted = general.submit([panel_op()], model_name="panel_model")
+            accepted = general.submit(panel_plan(), model_name="panel_model")
             popen.assert_called_once()
         guard = panel_session_guard.inspect(self.root)
         self.assertEqual(guard["job_id"], accepted["job_id"])
@@ -273,7 +304,7 @@ class ToolkitEntriesAreGated(unittest.TestCase):
             ),
             patch.object(bridge.subprocess, "Popen"),
         ):
-            return general.submit([panel_op()], model_name="panel_model")
+            return general.submit(panel_plan(), model_name="panel_model")
 
     def test_a_confirmed_native_exit_retires_the_guard(self):
         accepted = self.reserve_via_submit()
@@ -317,7 +348,7 @@ class ToolkitEntriesAreGated(unittest.TestCase):
             patch.object(bridge.subprocess, "Popen", side_effect=OSError("no runner")),
         ):
             with self.assertRaises(OSError):
-                general.submit([panel_op()], model_name="panel_model")
+                general.submit(panel_plan(), model_name="panel_model")
         self.assertIsNone(panel_session_guard.inspect(self.root))
 
     def test_the_guard_records_the_executor_identity(self):

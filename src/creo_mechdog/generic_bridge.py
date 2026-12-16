@@ -2029,6 +2029,21 @@ def submit(
         template = Path(bridge.config()["creo_root"]) / "Common Files/templates" / selected
         if not template.is_file():
             raise ValueError(f"Missing local model template: {selected}")
+        # FEAT-176: final static preflight on the adapted operations (after
+        # region/weld/airfoil/hole-table preparation), still before the job
+        # directory exists and before the Toolkit channel is touched, so a
+        # rejected plan costs zero Creo work. A brand-new model additionally
+        # rejects unresolved labels (only the built-in template names can
+        # pre-exist); existing models keep native name resolution authority.
+        from creo_mechdog.static_preflight import run_static_preflight
+
+        preflight = run_static_preflight(
+            operations,
+            known_labels=set(aliases),
+            check_unresolved=bool(new and template_name is None),
+            include_warnings=False,
+        )
+        preflight.raise_if_blocking()
         # BUG-100: acceptance releases the submit lock before the spawned
         # runner acquires the channel; an accepted-but-unfinished job must
         # reject here instead of letting this one queue behind it. Everything

@@ -277,7 +277,7 @@ from creo_mechdog.surface_ops import (
     SurfaceTrimOp,
     quilt_reference_problem,  # noqa: F401
 )
-from creo_mechdog.validation_errors import operation_validation_error
+from creo_mechdog.validation_errors import PreflightError, operation_validation_error
 
 VerifyMode = Literal["memory", "final_reload", "every_step_reload"]
 VERIFY_MODES: tuple[str, ...] = ("memory", "final_reload", "every_step_reload")
@@ -611,12 +611,19 @@ def validate_operations(operations: list[dict]) -> list[dict]:
         # control-polygon fairness metrics, warning when control points
         # overshoot the reference bounding box (e.g. chord-length oscillation).
         from creo_mechdog.sketch_primitives import bspline_fit_and_fairness
+        from creo_mechdog.static_preflight import bspline_preflight_warnings
 
         bspline_fits: list[dict[str, Any]] = []
         bspline_fairness_list: list[dict[str, Any]] = []
         for ent_model in entities:
             if getattr(ent_model, "type", None) != "b_spline":
                 continue
+            # FEAT-176: collinear point degeneracy and endpoint-tangent
+            # direction conflicts surface as explicit sketch warnings.
+            for preflight_warning in bspline_preflight_warnings(ent_model):
+                sketch_warnings.append(
+                    {"op_index": index, "label": operation.get("label"), **preflight_warning}
+                )
             ctrl = getattr(ent_model, "control_points", None)
             knots = getattr(ent_model, "knots", None)
             deg = getattr(ent_model, "degree", 3)
@@ -1133,74 +1140,29 @@ def validate_operations(operations: list[dict]) -> list[dict]:
         ):
             source = sketches.get(operation["sketch"])
             if source:
-                entities_to_check = source["entities"]
-                want_snap = bool(source.get("snap_endpoints"))
-                policy = source.get("endpoint_policy", "report")
-                want_weld = policy == "weld"
-                max_move = source.get("max_endpoint_move_mm")
-                if want_weld and max_move is None:
-                    max_move = 0.01
-                # BUG-272: match endpoint_welding.prepare_operations() micro_default
-                # so an inline sketch + extrude/revolve inside creo_execute_plan
-                # applies the same sub-micrometre auto-snap preview as standalone
-                # creo_create_sketch.
-                want_micro_default = (not want_snap) and policy == "report" and max_move is None
-                if want_snap or want_weld or want_micro_default:
-                    from creo_mechdog import endpoint_welding
+                # FEAT-176: the endpoint-policy preview lives in
+                # static_preflight.select_profile_check_entities so the final
+                # preflight pass judges exactly the entities this gate judges.
+                from creo_mechdog.static_preflight import select_profile_check_entities
 
-                    preview_tol = source.get("closure_tolerance_mm")
-                    if want_micro_default:
-                        # Sub-micrometre rounding gaps (e.g. 1.75e-7 mm) are
-                        # auto-closed by python_default_microgap while keeping
-                        # wider near_tolerance seams (>=1e-6 mm) rejected under
-                        # endpoint_policy='report'.
-                        preview_max_move: float | None = 5e-7
-                        preview_tol_eff = 5e-7
-                    else:
-                        preview_max_move = max_move
-                        if preview_tol is None and isinstance(max_move, (int, float)):
-                            preview_tol = max(CLOSURE_TOLERANCE_MM, 2.0 * float(max_move))
-                        preview_tol_eff = preview_tol
-                    preview = endpoint_welding.prepare_endpoint_weld(
-                        source["entities"],
-                        policy=policy,
-                        max_move_mm=preview_max_move,
-                        snap=True,
-                        cluster_tolerance_mm=preview_tol_eff,
-                    )
-                    snapped = preview.get("_snapped_entities")
-                    snap_failed = bool((preview.get("snap") or {}).get("failure_reason"))
-                    if isinstance(snapped, list) and not snap_failed:
-                        if want_snap or want_micro_default:
-                            entities_to_check = snapped
-                        else:
-                            # BUG-251: endpoint_policy='weld' without snap_endpoints
-                            # handles line-line (native) and line-arc (Python), while
-                            # arc-arc seams still require explicit snap_endpoints=true.
-                            entity_types = {
-                                str(e.get("name") or f"{e.get('type')}_{i}"): e.get("type")
-                                for i, e in enumerate(source["entities"])
-                                if isinstance(e, dict)
-                            }
-                            has_arc_arc = any(
-                                entity_types.get(p.get("entity_a")) == "arc"
-                                and entity_types.get(p.get("entity_b")) == "arc"
-                                for p in (preview.get("pairs") or [])
-                            )
-                            if not has_arc_arc:
-                                entities_to_check = snapped
+                entities_to_check, arc_audit = select_profile_check_entities(source)
                 try:
                     validate_solid_profile(
                         entities_to_check,
                         source.get("dimensioning", "auto"),
                         operation["op"],
                         source.get("closure_tolerance_mm") or CLOSURE_TOLERANCE_MM,
-                        arc_audit=(
-                            None
-                            if (source.get("arc_reseat_receipt") or {}).get("applied")
-                            else source.get("arc_input_audit")
-                        ),
+                        arc_audit=arc_audit,
                     )
+                except PreflightError as error:
+                    lbl = operation.get("label")
+                    suffix = f" [label={lbl!r}]" if isinstance(lbl, str) and lbl else ""
+                    raise error.enriched(
+                        f"operations[{index}]: {error}{suffix}",
+                        op_index=index,
+                        op=operation["op"],
+                        label=lbl,
+                    ) from error
                 except ValueError as error:
                     lbl = operation.get("label")
                     suffix = f" [label={lbl!r}]" if isinstance(lbl, str) and lbl else ""
@@ -1224,12 +1186,27 @@ def validate_operations(operations: list[dict]) -> list[dict]:
                     thin_report.get("analysis") == "complete"
                     and thin_report.get("open_contour_count", 0) > 1
                 ):
-                    raise ValueError(
+                    raise PreflightError(
                         f"operations[{index}]: THIN_MULTIPLE_OPEN_CONTOURS: Thin extrude with "
                         "open contours requires a single continuous open chain per sketch "
                         f"(detected {thin_report['open_contour_count']} open contours in sketch "
                         f"'{operation['sketch']}'). Split each disconnected chain into its own "
-                        "sketch and thin extrude operation."
+                        "sketch and thin extrude operation.",
+                        errors=[
+                            {
+                                "code": "THIN_MULTIPLE_OPEN_CONTOURS",
+                                "severity": "error",
+                                "op_index": index,
+                                "op": operation["op"],
+                                "label": operation.get("label"),
+                                "field": "sketch",
+                                "reason": (
+                                    f"sketch '{operation['sketch']}' has "
+                                    f"{thin_report['open_contour_count']} open contours"
+                                ),
+                                "suggested_fix": {"action": "split_chains_into_own_sketches"},
+                            }
+                        ],
                     )
         # DEV-051 T03 / BUG-032: the sheetmetal first wall is defined by one open
         # straight line only. A section from an earlier job is enforced by the
@@ -1239,7 +1216,34 @@ def validate_operations(operations: list[dict]) -> list[dict]:
             if source:
                 problem = first_wall_section_problem(source["entities"])
                 if problem:
-                    raise ValueError(f"operations[{index}]: {problem}")
+                    raise PreflightError(
+                        f"operations[{index}]: {problem}",
+                        errors=[
+                            {
+                                "code": "SHEETMETAL_FIRST_WALL_SECTION",
+                                "severity": "error",
+                                "op_index": index,
+                                "op": operation["op"],
+                                "label": operation.get("label"),
+                                "field": "sketch",
+                                "reason": problem,
+                                "suggested_fix": {"action": "use_one_open_straight_line_section"},
+                            }
+                        ],
+                    )
     from creo_mechdog.sketch_primitives import expand_plan_helical_sweeps
 
-    return expand_plan_helical_sweeps(dumped)
+    final_operations = expand_plan_helical_sweeps(dumped)
+    # FEAT-176: post-expansion numeric invariants (negative thickness, zero
+    # depth, ...) are rejected here so constructed operations cannot smuggle
+    # invalid parameters past the Pydantic boundary.
+    from creo_mechdog.static_preflight import collect_parameter_bound_issues
+
+    param_issues = collect_parameter_bound_issues(final_operations)
+    if param_issues:
+        raise PreflightError(
+            "Static parameter preflight rejected the plan: "
+            + "; ".join(str(issue["reason"]) for issue in param_issues[:3]),
+            errors=param_issues,
+        )
+    return final_operations

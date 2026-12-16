@@ -174,6 +174,89 @@ class DevelopmentWorkflow(unittest.TestCase):
                 self.assertFalse(report["success"])
                 self.assertEqual(report["unit_tests"], expected)
 
+    def _run_gate(self, current, unit_result=None, offline=None):
+        """DEV-129: run main() against a stubbed style/offline/unit pipeline."""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "version.py").write_text('VERSION = "fixture"\n', encoding="utf-8")
+            baseline = {
+                **self.snapshot(),
+                "python_files_checked": 1,
+                "cpp_files_checked": 0,
+                "source_sha256": "fixture",
+            }
+            dev_check.save_json(root / dev_check.BASELINE, baseline)
+            if offline is None:
+                offline = {
+                    name: {"status": "passed"} for name, _ in dev_check.OFFLINE_ACCEPTANCE_SCRIPTS
+                }
+            with (
+                patch.object(dev_check, "ROOT", root),
+                patch.object(dev_check, "git_state", return_value={}),
+                patch.object(dev_check, "collect_styles", return_value=current),
+                patch.object(dev_check, "run_offline_acceptance", return_value=offline),
+                patch.object(dev_check.subprocess, "run", return_value=unit_result),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                code = dev_check.main([])
+            report = json.loads((root / "build/development_check.json").read_text(encoding="utf-8"))
+            return code, report
+
+    def _clean_styles(self):
+        return {
+            **self.snapshot(),
+            "python_files_checked": 1,
+            "cpp_files_checked": 0,
+            "source_sha256": "fixture",
+        }
+
+    def test_style_regression_no_longer_short_circuits_offline_and_unit(self):
+        # DEV-129: the CI regression that hid every later signal - one
+        # unformatted file left unit_tests="not_run" instead of running it.
+        current = self._clean_styles()
+        current["unformatted"] = {"legacy.py": "changed-content"}
+        code, report = self._run_gate(current, subprocess.CompletedProcess(["x"], 0, "", ""))
+        self.assertEqual(code, 1)
+        self.assertFalse(report["success"])
+        self.assertTrue(report["regressions"])
+        self.assertEqual(report["unit_tests"], "passed")
+        for name, _ in dev_check.OFFLINE_ACCEPTANCE_SCRIPTS:
+            self.assertEqual(report["offline_acceptance"][name]["status"], "passed")
+        self.assertIn("style regression", report["error"])
+
+    def test_offline_failure_no_longer_short_circuits_unit_tests(self):
+        failing = {name: {"status": "passed"} for name, _ in dev_check.OFFLINE_ACCEPTANCE_SCRIPTS}
+        failing[dev_check.OFFLINE_ACCEPTANCE_SCRIPTS[0][0]] = {
+            "status": "failed",
+            "exit_code": 1,
+            "stderr_tail": "boom",
+        }
+        code, report = self._run_gate(
+            self._clean_styles(), subprocess.CompletedProcess(["x"], 0, "", ""), failing
+        )
+        self.assertEqual(code, 1)
+        self.assertFalse(report["success"])
+        self.assertEqual(report["unit_tests"], "passed")
+        self.assertIn("Offline acceptance failed", report["error"])
+
+    def test_every_stage_failure_is_aggregated_in_report_error(self):
+        current = self._clean_styles()
+        current["unformatted"] = {"legacy.py": "changed-content"}
+        failing = {name: {"status": "passed"} for name, _ in dev_check.OFFLINE_ACCEPTANCE_SCRIPTS}
+        failing[dev_check.OFFLINE_ACCEPTANCE_SCRIPTS[0][0]] = {
+            "status": "failed",
+            "exit_code": 1,
+            "stderr_tail": "boom",
+        }
+        code, report = self._run_gate(
+            current, subprocess.CompletedProcess(["x"], 3, "", ""), failing
+        )
+        self.assertEqual(code, 1)
+        self.assertEqual(report["unit_tests"], "failed")
+        self.assertIn("style regression", report["error"])
+        self.assertIn("Offline acceptance failed", report["error"])
+        self.assertIn("Unit validation failed", report["error"])
+
     def test_source_distribution_contains_governance_and_excludes_local_artifacts(self):
         root = package.ROOT
         files = {path.relative_to(root).as_posix() for path in package.source_files()}

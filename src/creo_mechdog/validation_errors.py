@@ -1,4 +1,9 @@
-"""Bounded public diagnostics for operation validation (DEV-075)."""
+"""Bounded public diagnostics for operation validation (DEV-075).
+
+FEAT-176: :class:`PreflightError` adds a structured self-healing payload to
+Python-side preflight rejections while keeping ``str(exc)`` as the human
+readable legacy text, so existing ``ValueError`` expectations stay valid.
+"""
 
 from __future__ import annotations
 
@@ -112,6 +117,78 @@ def operation_validation_error(
         lines,
         hide_input=True,
     )
+
+
+class PreflightError(ValueError):
+    """Structured Python preflight rejection (FEAT-176).
+
+    Raised before any job exists and before the serial Toolkit channel is
+    touched. ``str(exc)`` stays the human readable legacy message so existing
+    ``assertRaisesRegex(ValueError, ...)`` expectations keep matching; the
+    self-healing payload (``label`` / ``reason`` / ``suggested_fix`` per issue)
+    rides on ``.payload`` for the MCP boundary (``server.invoke`` serializes it
+    into ``structured_content`` when ``preflight_rejected`` is set).
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        errors: list[dict[str, Any]] | None = None,
+        warnings: list[dict[str, Any]] | None = None,
+        code: str = "PYTHON_PREFLIGHT_REJECTED",
+        stage: str = "python_preflight",
+    ) -> None:
+        self.code = code
+        self.stage = stage
+        self.preflight_rejected = True
+        self.errors = _bounded_issues(errors)
+        self.warnings = _bounded_issues(warnings)
+        self.payload = {
+            "status": "rejected",
+            "error_code": code,
+            "stage": stage,
+            "native_called": False,
+            "job_created": False,
+            "message": message,
+            "errors": self.errors,
+            "warnings": self.warnings,
+        }
+        if len(errors or ()) > _MAX_PREFLIGHT_ISSUES:
+            self.payload["errors_truncated"] = True
+        super().__init__(message)
+
+    def enriched(self, message: str | None = None, **context: Any) -> "PreflightError":
+        """Copy with op context (op_index/label/op/node_id) filled into issues."""
+        out = PreflightError(
+            message if message is not None else str(self),
+            errors=[_fill_context(issue, context) for issue in self.errors],
+            warnings=[_fill_context(issue, context) for issue in self.warnings],
+            code=self.code,
+            stage=self.stage,
+        )
+        return out
+
+
+_MAX_PREFLIGHT_ISSUES = 20
+
+
+def _bounded_issues(issues: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for issue in issues or ():
+        if isinstance(issue, dict):
+            out.append(dict(issue))
+        if len(out) >= _MAX_PREFLIGHT_ISSUES:
+            break
+    return out
+
+
+def _fill_context(issue: dict[str, Any], context: dict[str, Any]) -> dict[str, Any]:
+    merged = dict(issue)
+    for key, value in context.items():
+        if value is not None and not merged.get(key):
+            merged[key] = value
+    return merged
 
 
 class ValidationMCPServer(MCPServer):

@@ -14,6 +14,7 @@ from mcp.client.stdio import StdioServerParameters
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from creo_mechdog import inspection_refs, model_registry
 from tools.test_multisection_blend import plane_boundary, stl_vertices
 from version import VERSION
 
@@ -134,6 +135,66 @@ specs = [
 ]
 
 
+async def fetch_section(client, job_id, section):
+    """Every record of one detail='full' job section (BUG-088 paging)."""
+    records, cursor = [], None
+    while True:
+        args = {"job_id": job_id, "detail": "full", "section": section, "limit": 200}
+        if cursor:
+            args["cursor"] = cursor
+        response = await client.call_tool("creo_get_job", args)
+        assert not response.is_error, str(response)
+        page = response.structured_content
+        records.extend(page.get("data", {}).get(section) or [])
+        cursor = page.get("next_cursor")
+        if not cursor:
+            return records
+
+
+async def with_result(client, p):
+    """Return the polled job payload with ``result`` in the old inline shape.
+
+    ``detail='full'`` pages large jobs through fixed sections (BUG-088) and
+    keeps the full aliases/inspection payloads behind verified sidecar refs
+    (BUG-077), so the assertions below no longer find them inline: reassemble
+    the pages and resolve the refs back into ``result``.
+    """
+    inline = p.get("result")
+    if isinstance(inline, dict) and inline:
+        result = dict(inline)
+    else:
+        entries = {
+            record["path"]: record["value"]
+            for record in await fetch_section(client, p["job_id"], "result_entries")
+            if isinstance(record, dict) and not record.get("oversize")
+        }
+        result = {
+            "operations": [
+                record
+                for record in await fetch_section(client, p["job_id"], "operations_result")
+                if isinstance(record, dict)
+            ]
+        }
+        for key in ("saved_file_reloaded_and_verified", "rollback_succeeded"):
+            value = entries.get(f"result.{key}", p.get(key))
+            if value is not None:
+                result[key] = value
+        for key in ("aliases", "inspection"):
+            ref = {
+                part: entries.get(f"result.{key}_ref.{part}")
+                for part in ("file", "sha256", "bytes")
+            }
+            if all(ref.values()):
+                result[f"{key}_ref"] = ref
+    if "aliases" not in result and result.get("aliases_ref") is not None:
+        result["aliases"] = model_registry.aliases_of(result)
+    if "inspection" not in result:
+        inspection = inspection_refs.full_inspection(result)
+        if inspection is not None:
+            result["inspection"] = inspection
+    return {**p, "result": result}
+
+
 def summary(p):
     result = p["result"]
     assert result["saved_file_reloaded_and_verified"]
@@ -250,6 +311,7 @@ async def main():
                     raise RuntimeError("Inspect pending job, never resubmit")
                 await asyncio.sleep(0.7)
             assert p["status"] == ("failed" if failure else "succeeded"), p.get("message")
+            p = await with_result(client, p)
             if failure:
                 assert p["result"]["rollback_succeeded"]
             return p
@@ -287,45 +349,66 @@ async def main():
             row["initial"]["boundary"] = boundary(initial, kind, entities, angle, shift, 1, 1)
             save()
             ids = initial["result"]["aliases"]["profile"]["dimension_ids"]
-            f = next(
-                x
-                for x in initial["result"]["inspection"]["features"]
-                if x["id"] == row["initial"]["sketch_feature_id"]
-            )
-            values = {d["id"]: d["value"] for d in f["sketch_dimensions"]}
             factor = 1.02 if kind in ("polygon", "rectangle") else 1.01
-            edits = {
-                key: values[dim] * factor
-                for key, dim in ids.items()
-                if (
-                    key.endswith("_x")
-                    if kind in ("polygon", "rectangle")
-                    else not key.endswith("_angle")
+            if ids:
+                f = next(
+                    x
+                    for x in initial["result"]["inspection"]["features"]
+                    if x["id"] == row["initial"]["sketch_feature_id"]
                 )
-            }
-            assert edits
-            edited = await job(
-                name + "_edit",
-                "creo_execute_plan",
-                {
-                    "model_id": initial["model_id"],
-                    "expected_revision": initial["revision"],
-                    "operations": [
-                        dict(op="set_sketch_dimensions", sketch="profile", values=edits),
-                        dict(op="export", format="stl"),
-                    ],
-                    "assertions": {
-                        "require_solid": True,
-                        "volume_mm3": square
-                        * 100
-                        * (factor if kind in ("polygon", "rectangle") else factor**2),
-                        "volume_tolerance": max(1, square * 100 * 1e-8),
+                values = {d["id"]: d["value"] for d in f["sketch_dimensions"]}
+                edits = {
+                    key: values[dim] * factor
+                    for key, dim in ids.items()
+                    if (
+                        key.endswith("_x")
+                        if kind in ("polygon", "rectangle")
+                        else not key.endswith("_angle")
+                    )
+                }
+                assert edits
+                edited = await job(
+                    name + "_edit",
+                    "creo_execute_plan",
+                    {
+                        "model_id": initial["model_id"],
+                        "expected_revision": initial["revision"],
+                        "operations": [
+                            dict(op="set_sketch_dimensions", sketch="profile", values=edits),
+                            dict(op="export", format="stl"),
+                        ],
+                        "assertions": {
+                            "require_solid": True,
+                            "volume_mm3": square
+                            * 100
+                            * (factor if kind in ("polygon", "rectangle") else factor**2),
+                            "volume_tolerance": max(1, square * 100 * 1e-8),
+                        },
                     },
-                },
-            )
+                )
+                edited_view = edited
+            else:
+                # Rigid-solved arc/b_spline profiles carry no driving dimensions
+                # by design (BUG-242/244); the supported edit channel is a
+                # geometry update, exported separately for the boundary check.
+                edited = await job(
+                    name + "_edit",
+                    "creo_update_sketch_geometry",
+                    {
+                        "model_id": initial["model_id"],
+                        "expected_revision": initial["revision"],
+                        "sketch": "profile",
+                        "entities": scaled_geometry(entities, factor, factor),
+                    },
+                )
+                edited_view = await job(
+                    name + "_edit_export",
+                    "creo_export_model",
+                    {"model_id": edited["model_id"], "format": "stl"},
+                )
             row["edited"] = summary(edited)
             row["edited"]["boundary"] = boundary(
-                edited,
+                edited_view,
                 kind,
                 entities,
                 angle,
@@ -333,6 +416,10 @@ async def main():
                 factor,
                 1 if kind in ("polygon", "rectangle") else factor,
             )
+            if not ids:
+                assert abs(row["edited"]["volume_mm3"] - square * 100 * factor**2) < max(
+                    1, square * 100 * 1e-8
+                )
             for k in ("sketch_feature_id", "solid_feature_id"):
                 assert row["initial"][k] == row["edited"][k]
             save()
@@ -363,20 +450,30 @@ async def main():
                 for k in ("sketch_feature_id", "solid_feature_id"):
                     assert row["geometry_edit"][k] == row["initial"][k]
                 save()
-                key = next(
-                    k
-                    for k in geometry["result"]["aliases"]["profile"]["dimension_ids"]
-                    if k.endswith("_x")
-                )
+                ids = geometry["result"]["aliases"]["profile"]["dimension_ids"]
+                if ids:
+                    key = next(k for k in ids if k.endswith("_x"))
+                    rollback_op = dict(
+                        op="set_sketch_dimensions", sketch="profile", values={key: 20000}
+                    )
+                else:
+                    # A rigid-solved profile has no dimension to break
+                    # (BUG-242/244); a probe sketch still mutates the model, so
+                    # the failing volume assertion proves the rollback path.
+                    rollback_op = dict(
+                        op="sketch",
+                        label="rollback_probe",
+                        plane=plane,
+                        offset=offset,
+                        entities=[dict(type="circle", name="probe", center=[0, 0], radius=1)],
+                    )
                 await job(
                     name + "_rollback",
                     "creo_execute_plan",
                     {
                         "model_id": geometry["model_id"],
                         "expected_revision": geometry["revision"],
-                        "operations": [
-                            dict(op="set_sketch_dimensions", sketch="profile", values={key: 20000})
-                        ],
+                        "operations": [rollback_op],
                         "assertions": {"volume_mm3": 0},
                     },
                     True,

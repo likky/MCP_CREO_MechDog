@@ -286,6 +286,9 @@ class ExtrudeToolSchemaTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIsNone(schema["properties"][field].get("default"))
 
 
+TEMPLATE_NAME = "mmns_part_solid_abs.prt"
+
+
 @contextmanager
 def offline_submission_root():
     """A data root where admission succeeds but no runner/Creo work starts.
@@ -295,7 +298,7 @@ def offline_submission_root():
     channel claim would keep blocking the next submit, so each caller clears it.
     """
     root = Path(tempfile.mkdtemp(prefix="r04_submit_"))
-    template = root / "Common Files/templates/mmns_part_solid_abs.prt"
+    template = root / "Common Files/templates" / TEMPLATE_NAME
     template.parent.mkdir(parents=True)
     template.touch()
     real_root, real_jobs, real_models = bridge.ROOT, bridge.JOBS, general.MODELS
@@ -312,7 +315,11 @@ def offline_submission_root():
 
 
 def submit_offline(operations: list[dict]) -> dict:
-    manifest = general.submit(operations)
+    # The receipt fixtures hand in placeholder plans whose sketch/feature names
+    # ("profile") come from the named template, so the plan keeps its
+    # external-name authority (FEAT-176 reference preflight). The reference
+    # contract itself is covered by tests/unit/test_feat176_static_preflight.py.
+    manifest = general.submit(operations, template_name=TEMPLATE_NAME)
     bridge.clear_channel_claim(manifest["job_id"])
     return manifest
 

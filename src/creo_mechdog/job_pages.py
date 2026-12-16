@@ -6,7 +6,9 @@ before. Larger jobs page through fixed sections with the project's standard
 query cursor (``model_queries.encode_cursor``/``decode_cursor``), so the
 request input echo is never returned unbounded and a missing page can be
 fetched later: terminal job manifests are immutable, so their cursors stay
-valid while a running job's manifest change correctly invalidates them.
+valid (BUG-300: the per-read view decorations ``native_progress`` and friends
+are excluded from the snapshot identity) while a running job's manifest change
+correctly invalidates them.
 
 Sections in stream order:
 
@@ -46,6 +48,29 @@ PAGE_LIMIT_MAX = 200
 ENTRY_BUDGET = RESPONSE_BUDGET - 2048
 _INDEXED_OP_SECTION = re.compile(r"^(operations_result|operations_input)\[(\d+)\]$")
 _ENTRIES_SECTIONS = ("operations_result_entries", "operations_input_entries")
+
+#: BUG-300: read-time view decorations that ``bridge.get_job`` synthesizes on
+#: every call from external state (log bytes, wall clock, process liveness and
+#: the recovery scan). They are not part of the persisted job record: a cursor
+#: snapshot must not be invalidated by their drift. Without this exclusion each
+#: read of a failed or unknown-outcome job carries a fresh
+#: ``native_progress.log_age_seconds``/``idle_seconds``, so the page-2 cursor of
+#: a large job could never validate and the rest of the result was unreachable.
+VIEW_DECORATION_KEYS = (
+    "native_progress",
+    "native_log_tail",
+    "owner_liveness",
+    "recovery",
+    "model_evidence_error",
+)
+
+
+def snapshot_fingerprint(manifest: dict[str, Any]) -> str:
+    """The paging snapshot identity: the persisted job record only (BUG-300)."""
+    return fingerprint(
+        {key: value for key, value in manifest.items() if key not in VIEW_DECORATION_KEYS}
+    )
+
 
 #: Outcome scalars carried on every page so a page alone still identifies the
 #: job terminal state (failure reason and revision included).
@@ -284,7 +309,7 @@ def job_page(
     token = decode_cursor(cursor)
     identity = {
         "job_id": manifest.get("job_id"),
-        "snapshot_hash": fingerprint(manifest),
+        "snapshot_hash": snapshot_fingerprint(manifest),
         "section": section,
     }
     if token is not None and any(token.get(key) != value for key, value in identity.items()):

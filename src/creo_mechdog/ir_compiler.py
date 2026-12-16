@@ -11,9 +11,11 @@ from __future__ import annotations
 import json
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from pydantic import ValidationError
 
 from creo_mechdog.geometry_selectors import (
     SEMANTIC_REF_KIND,
@@ -21,6 +23,7 @@ from creo_mechdog.geometry_selectors import (
     validate_semantic_ref,
 )
 from creo_mechdog.schema import validate_operations
+from creo_mechdog.validation_errors import PreflightError
 
 CONTRACT_PATH = Path(__file__).resolve().parent / "contracts" / "creo-feature-ir.schema.json"
 ACCEPTED_SCHEMA_VERSIONS = frozenset({"creo-ir/1.0"})
@@ -94,6 +97,101 @@ class IRValidationError(ValueError):
         super().__init__(json.dumps(self.payload, ensure_ascii=False))
 
 
+def _attach_node_ids(
+    issues: list[dict[str, Any]], operation_nodes: list[str] | None
+) -> list[dict[str, Any]]:
+    """Map op_index-based issues onto their IR node ids (FEAT-176)."""
+    out: list[dict[str, Any]] = []
+    for issue in issues:
+        entry = dict(issue)
+        index = entry.get("op_index")
+        if (
+            operation_nodes is not None
+            and isinstance(index, int)
+            and 0 <= index < len(operation_nodes)
+        ):
+            entry.setdefault("node_id", operation_nodes[index])
+        out.append(entry)
+    return out
+
+
+def _validation_error_issues(
+    exc: ValidationError,
+    operations: list[dict[str, Any]],
+    operation_nodes: list[str] | None,
+) -> list[dict[str, Any]]:
+    """Bounded, input-free structured issues from a Pydantic validation error."""
+    issues: list[dict[str, Any]] = []
+    for item in exc.errors(include_url=False, include_input=False):
+        loc = list(item.get("loc") or ())
+        # OperationValidationError convention: the discriminated-union branch
+        # name sits right after the op index and is internal, not a field.
+        if (
+            len(loc) >= 3
+            and loc[0] == "operations"
+            and isinstance(loc[1], int)
+            and isinstance(loc[2], str)
+        ):
+            loc = [loc[0], loc[1], *loc[3:]]
+        elif len(loc) >= 2 and isinstance(loc[0], int) and isinstance(loc[1], str):
+            loc = [loc[0], *loc[2:]]
+        op_index: int | None = None
+        if len(loc) >= 2 and loc[0] == "operations" and isinstance(loc[1], int):
+            op_index = loc[1]
+            field_parts = loc[2:]
+        elif loc and isinstance(loc[0], int):
+            op_index = loc[0]
+            field_parts = loc[1:]
+        else:
+            field_parts = loc
+        field_path = ".".join(str(part) for part in field_parts)
+        entry: dict[str, Any] = {
+            "code": "IR_SCHEMA_VALIDATION_FAILED",
+            "severity": "error",
+            "type": item.get("type"),
+            "reason": str(item.get("msg", "")).removeprefix("Value error, "),
+        }
+        if field_path:
+            entry["field"] = field_path
+        if op_index is not None and 0 <= op_index < len(operations):
+            entry["op_index"] = op_index
+            entry["label"] = operations[op_index].get("label")
+        if isinstance(item.get("type"), str) and field_path:
+            ctx = item.get("ctx") or {}
+            fix: dict[str, Any] | None = None
+            if item["type"] == "greater_than" and isinstance(ctx.get("gt"), (int, float)):
+                bound = float(ctx["gt"])
+                fix = {
+                    "action": "set_field",
+                    "field": field_path,
+                    "suggested_value": bound + 1.0,
+                }
+            elif item["type"] == "greater_than_equal" and isinstance(ctx.get("ge"), (int, float)):
+                fix = {
+                    "action": "set_field",
+                    "field": field_path,
+                    "suggested_value": float(ctx["ge"]),
+                }
+            elif item["type"] == "less_than" and isinstance(ctx.get("lt"), (int, float)):
+                fix = {
+                    "action": "set_field",
+                    "field": field_path,
+                    "suggested_value": float(ctx["lt"]) - 1.0,
+                }
+            elif item["type"] == "less_than_equal" and isinstance(ctx.get("le"), (int, float)):
+                fix = {
+                    "action": "set_field",
+                    "field": field_path,
+                    "suggested_value": float(ctx["le"]),
+                }
+            if fix:
+                entry["suggested_fix"] = fix
+        issues.append(entry)
+        if len(issues) >= 20:
+            break
+    return _attach_node_ids(issues, operation_nodes)
+
+
 @dataclass(frozen=True)
 class CompiledIR:
     schema_version: str
@@ -103,6 +201,8 @@ class CompiledIR:
     assertions: dict[str, Any] | None
     operations: list[dict[str, Any]]
     node_to_labels: dict[str, list[str]]
+    # FEAT-176: static preflight warnings (b_spline degeneracy, ...).
+    warnings: list[dict[str, Any]] = field(default_factory=list)
 
 
 def load_ir_contract() -> dict[str, Any]:
@@ -289,6 +389,7 @@ def compile_ir(
         raise IRValidationError("IR requires a non-empty 'nodes' array", code="IR_EMPTY_NODES")
 
     operations: list[dict[str, Any]] = []
+    operation_nodes: list[str] = []
     seen_ids: set[str] = set()
     seen_labels: set[str] = set()
     node_to_labels: dict[str, list[str]] = {}
@@ -330,6 +431,7 @@ def compile_ir(
                     )
                 seen_labels.add(lbl)
             operations.extend(lowered_ops)
+            operation_nodes.extend([node_id] * len(lowered_ops))
             node_to_labels[node_id] = produced
             continue
 
@@ -383,17 +485,54 @@ def compile_ir(
             )
 
         operations.append(op_dict)
+        operation_nodes.append(node_id)
         seen_labels.add(node_id)
         node_to_labels[node_id] = [node_id]
 
     # Run the existing native operation schema validator offline as final gate.
     try:
         validated_ops = validate_operations(operations)
+    except PreflightError as exc:
+        raise IRValidationError(
+            f"Lowered operation validation failed: {exc}",
+            code="IR_PREFLIGHT_REJECTED",
+            errors=_attach_node_ids(exc.errors, operation_nodes),
+        ) from exc
+    except ValidationError as exc:
+        raise IRValidationError(
+            f"Lowered operation validation failed: {exc}",
+            code="IR_SCHEMA_VALIDATION_FAILED",
+            errors=_validation_error_issues(exc, operations, operation_nodes),
+        ) from exc
     except Exception as exc:  # noqa: BLE001
         raise IRValidationError(
             f"Lowered operation validation failed: {exc}",
             code="IR_SCHEMA_VALIDATION_FAILED",
         ) from exc
+
+    # FEAT-176: static preflight runs on the final lowered operations. With
+    # allow_external_refs the external model may legitimately own labels this
+    # IR never defines (known_labels=None skips the unresolved check), but a
+    # reference to a node defined *later* in this IR is always a defect.
+    from creo_mechdog.static_preflight import run_static_preflight
+
+    report = run_static_preflight(
+        validated_ops,
+        known_labels=None,
+        operation_nodes=operation_nodes,
+        check_unresolved=not allow_external_refs,
+        include_warnings=True,
+    )
+    if report.errors:
+        issues = _attach_node_ids(report.errors, operation_nodes)
+        first = issues[0]
+        raise IRValidationError(
+            "IR preflight rejected the lowered plan: "
+            + "; ".join(str(issue.get("reason") or issue.get("code")) for issue in issues[:3]),
+            code="IR_PREFLIGHT_REJECTED",
+            node_id=first.get("node_id"),
+            errors=issues,
+        )
 
     return CompiledIR(
         schema_version=schema_version,
@@ -403,6 +542,7 @@ def compile_ir(
         assertions=assertions,
         operations=validated_ops,
         node_to_labels=node_to_labels,
+        warnings=list(report.warnings),
     )
 
 

@@ -265,6 +265,12 @@ def main(argv: list[str] | None = None) -> int:
         "unit_test_timeout_seconds": args.unit_timeout_seconds,
         "success": False,
     }
+    # DEV-129: a failing stage is recorded, never a short-circuit. Style
+    # regressions or an offline-acceptance failure used to raise before the
+    # unit stage, leaving unit_tests="not_run" on CI so one style regression
+    # hid every later signal. Every stage runs and report["error"] aggregates
+    # all stage verdicts; any failure keeps the exit code at 1.
+    stage_errors: list[str] = []
     try:
         current = collect_styles(ROOT)
         report["style_summary"] = {
@@ -287,7 +293,7 @@ def main(argv: list[str] | None = None) -> int:
             report["baseline_written"] = True
         elif args.strict:
             if current["lint"] or current["unformatted"]:
-                raise RuntimeError(
+                stage_errors.append(
                     "Strict style checks failed; see style_summary for remaining debt"
                 )
         else:
@@ -295,7 +301,7 @@ def main(argv: list[str] | None = None) -> int:
             errors = regressions(current, baseline)
             if errors:
                 report["regressions"] = errors
-                raise RuntimeError(
+                stage_errors.append(
                     f"{len(errors)} style regression(s); see build/development_check.json"
                 )
         # Offline gate (BUG-138): independent acceptance scripts run without Creo
@@ -309,30 +315,34 @@ def main(argv: list[str] | None = None) -> int:
         ]
         if failed:
             detail = report["offline_acceptance"][failed[0]]
-            raise RuntimeError(
+            stage_errors.append(
                 f"Offline acceptance failed for {', '.join(failed)}; "
                 f"see build/development_check.json. stderr tail: "
                 f"{detail.get('stderr_tail', '')}"
             )
         if not args.skip_unit:
             if os.name != "nt":
-                raise RuntimeError("Run unit validation on Windows; --skip-unit is styles only")
-            report["unit_tests"] = "running"
-            try:
-                result = subprocess.run(
-                    [sys.executable, str(ROOT / "tools/test_unit.py")],
-                    cwd=ROOT,
-                    timeout=args.unit_timeout_seconds,
-                )
-            except subprocess.TimeoutExpired:
-                report["unit_tests"] = "timed_out"
-                raise
-            report["unit_tests"] = "passed" if result.returncode == 0 else "failed"
-            if result.returncode:
-                raise RuntimeError("Unit validation failed")
-        report["success"] = True
+                stage_errors.append("Run unit validation on Windows; --skip-unit is styles only")
+            else:
+                report["unit_tests"] = "running"
+                try:
+                    result = subprocess.run(
+                        [sys.executable, str(ROOT / "tools/test_unit.py")],
+                        cwd=ROOT,
+                        timeout=args.unit_timeout_seconds,
+                    )
+                except subprocess.TimeoutExpired:
+                    report["unit_tests"] = "timed_out"
+                    stage_errors.append("Unit validation timed out")
+                else:
+                    report["unit_tests"] = "passed" if result.returncode == 0 else "failed"
+                    if result.returncode:
+                        stage_errors.append("Unit validation failed")
+        report["success"] = not stage_errors
     except (OSError, ValueError, RuntimeError, ImportError, subprocess.SubprocessError) as exc:
-        report["error"] = str(exc)
+        stage_errors.append(str(exc))
+    if stage_errors:
+        report["error"] = "; ".join(stage_errors)
     save_json(ROOT / "build/development_check.json", report)
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if report["success"] else 1

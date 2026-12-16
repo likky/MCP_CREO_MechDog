@@ -415,10 +415,21 @@ async def invoke(fn, *args, **kwargs):
         # A structured payload (e.g. AdoptionMetadataBudgetExceeded) keeps the
         # same JSON text and structuredContent contract as busy errors.
         payload = getattr(exc, "payload", None)
-        if isinstance(payload, dict) and str(exc) == json.dumps(payload, ensure_ascii=False):
+        if isinstance(payload, dict) and (
+            getattr(exc, "preflight_rejected", False)
+            or str(exc) == json.dumps(payload, ensure_ascii=False)
+        ):
+            # FEAT-176: PreflightError keeps its human text on str(exc) while
+            # the payload carries per-issue label/reason/suggested_fix, so the
+            # JSON text is published for both channels alike.
+            text = (
+                json.dumps(payload, ensure_ascii=False)
+                if getattr(exc, "preflight_rejected", False)
+                else str(exc)
+            )
             return CallToolResult(
                 is_error=True,
-                content=[TextContent(type="text", text=str(exc))],
+                content=[TextContent(type="text", text=text)],
                 structured_content=payload,
             )
         raise ToolError(str(exc)) from None

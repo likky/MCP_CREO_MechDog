@@ -121,8 +121,8 @@ J solve_profile(ProSection section, const J &op) {
                     }
                     return is_csys;
                 };
-                bool deny = (type == PRO_CONSTRAINT_TANGENT_ENTS ||
-                             type == PRO_CONSTRAINT_COLLINEAR_LINES);
+                bool deny =
+                    (type == PRO_CONSTRAINT_TANGENT_ENTS || type == PRO_CONSTRAINT_COLLINEAR_LINES);
                 if (!deny &&
                     (type == PRO_CONSTRAINT_HORIZONTAL_ENT ||
                      type == PRO_CONSTRAINT_VERTICAL_ENT) &&
