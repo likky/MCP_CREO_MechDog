@@ -8,13 +8,13 @@
 
 诊断交付不等于根因修复；部分交付不关整卡；缺其他版本证据不自动判未修。观察项等自然新现场，不制造故障。已完成且无保留范围的行移入 [完成档案](BACKLOG_COMPLETED.md#已完成事项)。原进展/证据保留日期，不再回填第二份待办。小修复沿用卡与证据，复杂跨模块任务才另建完整计划。
 
-当前唯一 ID **473**（BUG **245**、FEAT **171**、DEV **57**）；2026-11-07整理时移入完成档案23项（含DEV-073、DEV-075），该句为历史时点，归档项不计入当前行数。DEV-077起运行 `python tools/check_backlog_counts.py` 自检声明行、表行与分类表三方计数，不一致exit 1；该脚本只校验计数，不替代逐ID人工核对。
+当前唯一 ID **475**（BUG **245**、FEAT **172**、DEV **58**）；2026-11-07整理时移入完成档案23项（含DEV-073、DEV-075），该句为历史时点，归档项不计入当前行数。DEV-077起运行 `python tools/check_backlog_counts.py` 自检声明行、表行与分类表三方计数，不一致exit 1；该脚本只校验计数，不替代逐ID人工核对。
 
 | 当前分类 | 唯一 ID 数 |
 | --- | --- |
 | 仍需修复 | 3 |
 | 待复现/待核实 | 32 |
-| 已有修复但待验收 | 266 |
+| 已有修复但待验收 | 268 |
 | 观察中 | 5 |
 | 其它 agent 处理范围 | 20 |
 | 开发中 | 0 |
@@ -75,6 +75,8 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 
 | ID / 工作卡 | 优先级 | 当前状态 | 目标版本 | 简短剩余工作 / 依赖 |
 | --- | --- | --- | --- | --- |
+| [DEV-127](work-items/DEV-127.md) | P2 | 已有修复但待验收 | 0.83.0 | 声明式响应字段分级注册表（`essential`/`diagnostic`/`verbose`）替换手写白名单，接入 `enforce_compact_budget` 的 `verbose -> diagnostic` 阶梯降级与 `enforce_model_summary_budget`（永不截断 `essential`）；离线单测与全量门禁待填实测证据，未测 Creo 10/12.4 实机大放样/大装配 compact 回执与 WorkBuddy 黑盒。 |
+| [FEAT-175](work-items/FEAT-175.md) | P2 | 已有修复但待验收 | 0.83.0 | compact 20 工具 `tools/list` schema 瘦身（约 23.4 KiB，≤40 KiB）及顺序/SHA256 确定性快照门禁，扩展 `creo_capabilities(keyword=...)` 搜索与隐藏工具 `creo_execute_plan` op 路由，并同步 `creo-modeling` Skill；离线单测与全量门禁待填实测证据，未测 WorkBuddy 黑盒按需检索钣金/工程图建模。 |
 | [BUG-299](work-items/BUG-299.md) | P1 | 已有修复但待验收 | 0.82.1 | 修复 `compact_operation`/`compact_job` 提前丢弃 9 项 `OUTCOME_OPERATION_KEYS` 及 `sheetmetal_planar_wall` 操作摘要、并修 `compact_edge_filter_matches` 漏保留原生 `edge_filter` 字段与 `matched_edge_summaries_count` 及去重 `feature_level_mirror`；离线全链路单测（29/29 + 全量 5,561 项）通过，未测实机与真实 native 返回体逐字段对照。 |
 | [DEV-126](work-items/DEV-126.md) | P1 | 已有修复但待验收 | 0.82.1 | 纯 Python 离线契约快照与 32 KiB 预算裁剪回归防线（16 份真实对齐 golden JSON + 29 项新增测试含 `submit` 适配链与 `compact_job` 全链路回归，全量 5,561 项通过）；未测范围：真实 Creo native 返回体逐字段实机对照。 |
 | [BUG-298](work-items/BUG-298.md) | P0 | 已有修复但待验收 | 0.82.0 | `sweep`/`helical_sweep` 新增原生 `PRO_FRAME_PIVOT_DIR`+`PRO_FRAME_CONSTANT` 零扭转框架与 `profile_frame` 确定性 2×2 对齐消除 `u_axis` 反号及多圈扭转，默认 `auto_chunk=true` 消除 2047 段静默截断，compact 强制保留 `sweep_geometry`/`helical_sweep`；单测与 Creo 10 实机 60/150 圈 M6×0.25 外螺纹（jobs `fc5911bf…`/`0cb1794c…`，外圆柱真切穿、径向 ±3.000 mm、重载 true）通过。剩：Creo 9/12.4、WorkBuddy 黑盒。 |

@@ -1,6 +1,6 @@
 # 读 job 结果
 
-基线 0.82.0（含 BUG-293 / BUG-297 / BUG-298 / FEAT-173 / FEAT-174）。字段以 `creo_get_job` schema 为准。
+基线 0.83.0（含 DEV-127 / FEAT-175；0.82.1 含 BUG-299 / DEV-126）。字段以 `creo_get_job` schema 为准。
 
 ## 读法选择
 
@@ -13,7 +13,10 @@
 | 装配逐组件包围盒/圆柱轴 | `creo_inspect_model(detail="full", section="component_bounds"\|"component_cylindrical_axes")` 读顶层 `data.<section>`（带 `label`/`source_model_id`/`feature_id`/`bounding_box_mm`），或 `creo_get_job(detail="compact", sections=["component_bounds"])` |
 
 - `sections` 只配 compact/poll；`section`/`cursor` 只配 full。写错块名会被拒并列出全部可用名。
-- compact 有 32 KiB 预算，可能出现 `detail_truncated: true`（**0.70.0 起**同时输出 `truncated_fields` 与 `truncation_warning`）；**此时 `operations_status_counts` 仍在，别误当完整回执**。**BUG-293 起**即使触发 32 KiB 裁剪，仍保底保留 `round/chamfer` 的 `precheck` 摘要（`non_tangent_edge_count`/`tangent_edge_count`/`estimated_material_delta_mm3`/`half_thickness_warning`）、`edge_filter_matches[].matched_count`、`degenerate_full_round`、`sketch` 的 `section_area_agreement` 与切料 `material_removed_mm3`/`cut_interval_mm`。
+- compact 有 32 KiB 预算，可能出现 `detail_truncated: true`（**0.70.0 起**同时输出 `truncated_fields` 与 `truncation_warning`，**DEV-127 起**同时输出 `truncated_tiers`）；**此时 `operations_status_counts` 仍在，别误当完整回执**：
+  - `truncated_tiers: ["verbose"]`：仅省略了网格、`metadata`、`parameters`、原始坐标表等冗余大块，所有关键结果标量与诊断明细仍在；
+  - `truncated_tiers: ["verbose", "diagnostic"]`（或 `["diagnostic"]`）：警告明细或采样诊断也被省略以保预算，如需完整诊断按 `drill_down` / `creo_get_job(detail="full", section="operations_result[i]")` 读出；
+  - **`essential` 字段永不截断**（状态、修订号 `revision`、体积/面积/ΔV、`saved_file_reloaded_and_verified`、回滚与失败证据及 `round/chamfer` `precheck` 摘要、`edge_filter_matches[].matched_count`、`degenerate_full_round`、`sketch` `section_area_agreement`、`material_removed_mm3`/`cut_interval_mm`）；若出现 `result_budget.exceeded=true`，表示仅保底关键证据本身已超 32 KiB 并已完整保留。
 
 ## 每次必看字段
 

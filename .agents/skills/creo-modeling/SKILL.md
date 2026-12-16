@@ -5,7 +5,7 @@ description: 调用 MCP_CREO_MechDog 工具在 Creo 中建模、改模、装配�
 
 # Creo 调用端建模
 
-面向**调用方**：只通过 MCP 工具建模，不读、不改 MCP 源码。基线版本 **0.82.0**（含 BUG-294–298 / FEAT-170–174）；版本不同时先 `creo_server_info` 核对，参数以工具 schema、`creo_capabilities` 与 `creo_get_recipe` 为准，本 skill 只给决策顺序与经验。
+面向**调用方**：只通过 MCP 工具建模，不读、不改 MCP 源码。基线版本 **0.83.0**（含 DEV-127 / FEAT-175；此前 0.82.1 含 BUG-299 / DEV-126）；版本不同时先 `creo_server_info` 核对，参数以工具 schema、`creo_capabilities` 与 `creo_get_recipe` 为准，本 skill 只给决策顺序与经验。
 
 ## 先分模式
 
@@ -16,7 +16,7 @@ description: 调用 MCP_CREO_MechDog 工具在 Creo 中建模、改模、装配�
 
 1. **锚点表前置**：动手前把每个零件、每道工序的目标列成表——该工序 ΔV、累计体积、面积、质心、包络——并标明每个数是**实测值**还是**估算值**。估算值不能当验收值（规格书里“按平均料厚估算”的数可能差 30%）。
 2. **几何机读化（按复杂度选路）**：简单规则轮廓（如 < 8–10 段、无多段圆弧换算）**直接写 JSON 提交**，不要强行写脚本（`circle` 支持 `radius` 或 `diameter`）。仅当来自 TXT/点表、单草图 ≥ 8–10 段、或含多段需由圆心+半径换算圆弧时，才写轻量幂等脚本：弧一律写成**三点弧并取劣弧**（不信文字里的“顺/逆”），**相邻两弧求精确交点/相切归一化**，过点样条优先用 `b_spline` + `through_points`（<4 点省略 `degree` 或传 `start_tangent`/`end_tangent` 做三次插值，**保持 `dimensioning="auto"` 或 `"coordinates"`，切勿传 `"autodim"`**）或在需要时改 Sagitta 自适应折线并控单草图 ≤ 25–30 实体，本地自检打印 `max_gap` 与实体数，保持脚本极简、不过度封装（详见 [sketch](references/sketch.md)）。
-3. **查配方与放样回调决策**：`creo_get_recipe()` 列主题，相关的读全文。涉及放样/自由曲面时先调 `creo_callback_status`（查看 `readiness`、源码漂移时的 `probe_readiness`/`loft_admittable_now`，以及通道忙时的 `last_verified_readiness`/`last_verified_age_seconds`）：回调未就绪（`not_loaded` 需人工在 Creo Auxiliary Applications 点 Start 或设 `allow_resident_callback_autostart=true` 后重启 Creo）时，直建 `loft`/`surface_loft(resident_panel)` 不可使用，必须改用 `creo_new_loft_part` 或 `creo_capabilities(category="surface")` 顶部的 `callback_free_alternatives`：
+3. **按需检索低频能力、配方与放样回调决策**：`compact` 模式默认只暴露 20 个核心工具；遇到钣金、工程图、翼型、高级曲面、特征重排序等低频操作时，先调用 `creo_capabilities(category=..., keyword=...)`（如 `keyword="flange"`、`keyword="drawing"`、`keyword="airfoil"`）查出 `matching_operations` 的精确 op 名与必填字段，及 `matching_tools[].route` 指向的 `creo_execute_plan` 计划操作再提交。`creo_get_recipe()` 列主题，相关的读全文。涉及放样/自由曲面时先调 `creo_callback_status`（查看 `readiness`、源码漂移时的 `probe_readiness`/`loft_admittable_now`，以及通道忙时的 `last_verified_readiness`/`last_verified_age_seconds`）：回调未就绪（`not_loaded` 需人工在 Creo Auxiliary Applications 点 Start 或设 `allow_resident_callback_autostart=true` 后重启 Creo）时，直建 `loft`/`surface_loft(resident_panel)` 不可使用，必须改用 `creo_new_loft_part` 或 `creo_capabilities(category="surface")` 顶部的 `callback_free_alternatives`：
    - **`creo_new_loft_part` 可继续追加非放样特征保持单件**：它不能向已有零件插入放样，但**生成的新零件是普通可编辑零件**（带 `model_id`、`revision=1`），可直接再用 `creo_execute_plan` 追加 `sketch`/`extrude`/`revolve`/`hole`/`datum_axis`/`axis_pattern`/`round` 等特征并保持单件单实体，无需把轮毂/孔/阵列拆成多零件总装；只有“同一零件内有多个独立放样体”时才拆件总装。同名试错默认传 `replace_if_exists=true`。
    - **无端相切外凸与回转替代**：`creo_new_loft_part` 支持同族平行主平面 `XY` 沿 Z / `YZ` 沿 X / `XZ` 沿 Y 严格递增偏移，但不暴露端点相切/切线因子控制（3 截面 `smooth` 易中段外鼓，可补中间过渡截面压住外凸）；轴对称/正交纺锤与臂端锥优先用三点圆弧 `revolve(mode="add")` 等价替代（正交相交体直接 `mode="add"` 自动并合，勿绕 `boolean_bodies(union)`）。薄壁 U 形绕尖环带须拆成单舷独立放样件（自交截面会在准入前直接拦截，见 [sweep](references/sweep.md)）。
 4. **合并提交与 `plan_file`**：每次提交都有固定的保存→重载→检查开销（约 40–90 s）。同一零件的低风险特征尽量放进一个 `creo_execute_plan`；对称特征在同一 plan 里用镜像展开（见 [cut](references/cut.md)）。大模型/多阶段计划或大截面放样优先写本地 JSON 数组文件，通过 `plan_file` 提交（`creo_execute_plan` 与 `creo_new_loft_part` 均支持 `plan_file`、`replace_if_exists`、`wait_seconds`），避免内联大载荷。
@@ -29,6 +29,7 @@ description: 调用 MCP_CREO_MechDog 工具在 Creo 中建模、改模、装配�
 
 - **同一假设失败 2 次必须换策略**：停下来读诊断字段、跑 `dry_run`、查 references，不要微调参数再交第 3 次。
 - **严禁在同一助手回合内并行调用多个 MCP 工具**（包括多个只读 `creo_export_model` 预览或 `creo_execute_plan`）：Creo Toolkit 为严格单通道，并行发起的后继请求会被立即拒绝返回 `toolkit_busy`（FEAT-172 起回执带 `same_client_process=true` 与 `blocking_job_id`）；务必串行等待前一次返回后再发下一次。
+- **严禁尝试直接调用 `tools/list` 中未列出的独立工具**：`compact` 模式下未暴露的工具（如 `creo_sheetmetal_*`、`creo_drawing_*`、`creo_adopt_*`）请先查 `creo_capabilities(keyword=...)` 的 `matching_tools[].route`——若返回 `plan_op` 则改走 `creo_execute_plan(operations=[{"op": ...}])`，若标注 `requires_tool_profile="full"` 则明确提示用户将环境变量 `CREO_MCP_TOOL_PROFILE=full` 开启后重连。
 - 修改已有模型必须带最新 `expected_revision`；返回 `busy` 时不要循环重提，只轮询已接受的 job。
 - `creo_execute_plan` 没有 `mode` 参数；它返回 job，之后用 `creo_get_job` 轮询。
 - **装配传位姿必须用 `placement="fixed"`（或 `"packaged"`）**：`placement="default"` 固定对齐装配原点，BUG-288 起传入非零 `translation` 或非单位 `rotation`/`rotation_matrix` 会被准入拒绝（0.76.0 及更早版本曾静默丢弃位姿）。
