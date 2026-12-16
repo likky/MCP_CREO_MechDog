@@ -252,26 +252,55 @@ def _enforce_capabilities_query_budget(result: dict[str, Any]) -> dict[str, Any]
     if serialized_size(result) <= RESPONSE_BUDGET:
         return result
 
+    # Stage 1: trim verbose family prose and per-entry summaries first so
+    # ``matching_operations[*]["fields"]`` (the requested parameter syntax) survives.
+    families = result.get("matching_families")
+    if isinstance(families, dict):
+        compact_family_keys = (
+            "enabled",
+            "usable_now",
+            "tool",
+            "tools",
+            "op",
+            "actions",
+            "operations",
+        )
+        for fam_name, fam in list(families.items()):
+            if not isinstance(fam, dict):
+                continue
+            slim_fam = {k: fam[k] for k in compact_family_keys if k in fam}
+            if "scope" in fam:
+                slim_fam["scope"] = _one_line_summary(str(fam["scope"]), limit=220)
+            families[fam_name] = slim_fam
     ops = result.get("matching_operations")
     if isinstance(ops, dict):
         for entry in ops.values():
             if isinstance(entry, dict):
-                entry.pop("fields", None)
-    families = result.get("matching_families")
-    if isinstance(families, dict):
-        for fam in families.values():
-            if isinstance(fam, dict):
-                fam.pop("limits", None)
-                fam.pop("native_test", None)
+                entry.pop("summary", None)
+    tools_list = result.get("matching_tools")
+    if isinstance(tools_list, list):
+        for item in tools_list:
+            if isinstance(item, dict):
+                item.pop("summary", None)
     result["truncated"] = True
+    result["truncation_note"] = (
+        "Query trimmed verbose family/tool summaries to fit the 32 KiB budget."
+    )
+    if serialized_size(result) <= RESPONSE_BUDGET:
+        return result
+
+    # Stage 2: drop full ``fields`` maps from matching_operations (keep ``required_fields``).
+    if isinstance(ops, dict):
+        for entry in ops.values():
+            if isinstance(entry, dict):
+                entry.pop("fields", None)
     result["truncation_note"] = (
         "Query exceeded 32 KiB budget; pass a narrower category or keyword for full field details."
     )
     if serialized_size(result) <= RESPONSE_BUDGET:
         return result
 
-    # Stage 2: cap list/dict item counts deterministically until within 32 KiB.
-    tools_list = result.get("matching_tools")
+    # Stage 3: cap list/dict item counts deterministically until within 32 KiB.
     if isinstance(tools_list, list):
         total_tools = len(tools_list)
         while tools_list and serialized_size(result) > RESPONSE_BUDGET:
