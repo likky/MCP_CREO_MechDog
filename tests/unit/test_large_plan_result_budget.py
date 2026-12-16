@@ -398,12 +398,16 @@ class CompactBudgetTests(unittest.TestCase):
         manifest = build_manifest(result, 6)
         self.assertGreater(utf8_bytes(manifest), RESPONSE_BUDGET)
         compact = bridge.compact_job(copy.deepcopy(manifest))
+        self.assert_within_budget(compact)
+        self.assertTrue(
+            any(op.get("detail_truncated") for op in compact["result"]["operations"][:5])
+        )
         records = [
             item for item in compact["result"]["operations"] if item.get("op") == "surface_loft"
         ]
         self.assertEqual(len(records), 1)
         record = records[0]
-        self.assertTrue(record["detail_truncated"])
+        self.assertNotIn("detail_truncated", record)
         self.assertEqual(record["surface_area_mm2"], 1599.9999999999995)
         self.assertEqual(record["surface_area_status"], "measured")
         self.assertEqual(record["guide_count"], 2)
@@ -412,6 +416,23 @@ class CompactBudgetTests(unittest.TestCase):
         self.assertEqual(record["quilt_count"], 1)
         self.assertEqual(record["quilt_closed_native"], "open")
         self.assertFalse(record["has_solid"])
+
+        # Also verify surface_loft itself preserves all measurements when its own
+        # bulky surface_group is trimmed by Stage 2a.
+        manifest["result"]["operations"][-1]["surface_group"] = {
+            "faces": [{"id": i, "blob": "g" * 200} for i in range(250)],
+        }
+        compact_loft_trimmed = bridge.compact_job(copy.deepcopy(manifest))
+        self.assert_within_budget(compact_loft_trimmed)
+        loft_kept = [
+            item
+            for item in compact_loft_trimmed["result"]["operations"]
+            if item.get("op") == "surface_loft"
+        ][0]
+        self.assertTrue(loft_kept["detail_truncated"])
+        self.assertNotIn("surface_group", loft_kept)
+        self.assertEqual(loft_kept["surface_area_mm2"], 1599.9999999999995)
+        self.assertEqual(loft_kept["guide_curve_ids"], [901, 902])
 
     def test_protected_outcome_evidence_is_never_cut(self):
         manifest = build_manifest(build_result(120, failed=True), 120)

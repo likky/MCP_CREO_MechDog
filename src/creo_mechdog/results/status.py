@@ -6,17 +6,28 @@ from __future__ import annotations
 
 from typing import Any
 
+from creo_mechdog.results.field_tiers import (
+    TRUNCATION_MARKER_KEYS,
+    derive_keys,
+    effective_tier,
+)
 from creo_mechdog.results.limits import (
     EFFECT_STATUSES,
     EXECUTION_STATUSES,
     EXTERNAL_OUTPUT_OPS,
-    FAILED_EVIDENCE_KEYS,
-    OUTCOME_OPERATION_KEYS,
-    PROTECTED_OPERATION_KEYS,
     SAMPLE_LIMIT,
     SURFACE_GROUP_OUTCOME_KEYS,
     compact_edge_filter_matches,
     compact_precheck,
+)
+
+_SKETCH_PROFILE_KEYS = derive_keys("sketch_profile", strip_prefix="profile.")
+_SKETCH_NATIVE_SECTION_KEYS = derive_keys("sketch_native_section", strip_prefix="native_section.")
+_SKETCH_GEOM_DEV_KEYS = derive_keys("sketch_geometry_deviation", strip_prefix="geometry_deviation.")
+_TRUNCATION_WARNING = (
+    "Compact view omitted large detail fields to stay within the 32 KiB budget; "
+    "fetch full operation fields via creo_get_job(detail='full', section='operations_result') "
+    "or section='operations_result[i]'."
 )
 
 
@@ -30,137 +41,180 @@ def _execution_counts(operations: list) -> dict[str, int]:
     return counts
 
 
-def _status_core(record: dict[str, Any], *, failed: bool) -> dict[str, Any]:
-    keys = (
-        PROTECTED_OPERATION_KEYS
-        + OUTCOME_OPERATION_KEYS
-        # FEAT-101 3A / BUG-293: the precheck verdict is part of a surface_loft or
-        # round/chamfer dry-run outcome, so keep the trimmed block even under 32 KiB
-        # budget trimming; failure evidence stays failed-only.
-        + (("precheck",) if record.get("op") in ("surface_loft", "round", "chamfer") else ())
-        + (FAILED_EVIDENCE_KEYS if failed else ())
-    )
-    core = {key: record[key] for key in keys if key in record}
-    if isinstance(core.get("precheck"), dict):
-        core["precheck"] = compact_precheck(core["precheck"], op=record.get("op"))
-    if "edge_filter_matches" in core:
-        core["edge_filter_matches"] = compact_edge_filter_matches(core["edge_filter_matches"])
-    if failed and "add_volume_check" in record:
-        for key in (
-            "volume_before_mm3",
-            "volume_after_mm3",
-            "material_delta_mm3",
-            "material_measurement",
-        ):
-            if key in record:
-                core[key] = record[key]
-    placement = record.get("constraint_placement")
+def _project_nested_blocks(out: dict[str, Any], *, op: str | None, failed: bool) -> list[str]:
+    """Strip bulky nested fields in-place on ``out`` and return shrank block names."""
+    shrank: list[str] = []
+    if isinstance(out.get("precheck"), dict):
+        compacted = compact_precheck(out["precheck"], op=op)
+        if compacted != out["precheck"]:
+            shrank.append("precheck")
+        out["precheck"] = compacted
+    if "edge_filter_matches" in out:
+        compacted = compact_edge_filter_matches(out["edge_filter_matches"])
+        if compacted != out["edge_filter_matches"]:
+            shrank.append("edge_filter_matches")
+        out["edge_filter_matches"] = compacted
+    placement = out.get("constraint_placement")
     if isinstance(placement, dict):
-        core["constraint_placement"] = {
+        compacted = {
             key: value for key, value in placement.items() if key not in ("transform", "residuals")
         }
-    group = record.get("group")
-    if record.get("op") == "surface_group_measure" and isinstance(group, dict):
-        # FEAT-065 T1b: the measurement lives in the nested group block, which
-        # the top-level key sets cannot name; keep its scalars, drop the lists.
-        core["group"] = {key: group[key] for key in SURFACE_GROUP_OUTCOME_KEYS if key in group}
-    if record.get("op") == "sketch":
+        if len(compacted) < len(placement):
+            shrank.append("constraint_placement")
+        out["constraint_placement"] = compacted
+    group = out.get("group")
+    if op == "surface_group_measure" and isinstance(group, dict):
+        # FEAT-065 T1b: the measurement lives in the nested group block; keep
+        # its scalars and drop faces/overlap/open_edge_records lists.
+        compacted = {key: group[key] for key in SURFACE_GROUP_OUTCOME_KEYS if key in group}
+        if len(compacted) < len(group):
+            shrank.append("group")
+        out["group"] = compacted
+    if op == "sketch":
         for field, scalars in (
-            (
-                "profile",
-                (
-                    "analysis",
-                    "area_status",
-                    "closed_contour_count",
-                    "material_area_mm2",
-                    "material_area_basis",
-                ),
-            ),
-            (
-                "native_section",
-                (
-                    "available",
-                    "closed_contours",
-                    "open_ends",
-                    "b_spline_entities",
-                    "solved_section_area_mm2",
-                ),
-            ),
-            (
-                "geometry_deviation",
-                (
-                    "available",
-                    "max_deviation_mm",
-                    "warning_threshold_mm",
-                    "exceeds_warning",
-                    "enforced",
-                    "tolerance_source",
-                ),
-            ),
+            ("profile", _SKETCH_PROFILE_KEYS),
+            ("native_section", _SKETCH_NATIVE_SECTION_KEYS),
+            ("geometry_deviation", _SKETCH_GEOM_DEV_KEYS),
         ):
-            block = record.get(field)
-            if isinstance(block, dict):
-                core[field] = {key: block[key] for key in scalars if key in block}
-                if field == "geometry_deviation":
-                    from creo_mechdog.geometry_deviation import (
-                        COMPACT_STAGE_KEYS,
-                        displaced_sample,
-                    )
+            block = out.get(field)
+            if not isinstance(block, dict):
+                continue
+            if field == "geometry_deviation" and failed:
+                continue
+            compacted = {key: block[key] for key in scalars if key in block}
+            if field == "geometry_deviation":
+                from creo_mechdog.geometry_deviation import COMPACT_STAGE_KEYS, displaced_sample
 
-                    stages = block.get("stages")
-                    if isinstance(stages, dict) and stages:
-                        # BUG-241: the per-stage scalars (including the parse and
-                        # profile-check stages) are what makes a compact record
-                        # say which stage moved the geometry.
-                        core[field]["stages"] = {
-                            name: {key: stage[key] for key in COMPACT_STAGE_KEYS if key in stage}
-                            for name, stage in stages.items()
-                            if isinstance(stage, dict)
-                        }
-                    if block.get("exceeds_warning") is True:
-                        moved_items = displaced_sample(block.get("sample"), 5)
-                        if moved_items:
-                            core[field]["displaced_sample"] = moved_items
-        if isinstance(record.get("b_spline_cut_risk"), dict):
-            core["b_spline_cut_risk"] = record["b_spline_cut_risk"]
-    if failed and isinstance(record.get("geometry_deviation"), dict):
+                stages = block.get("stages")
+                if isinstance(stages, dict) and stages:
+                    # BUG-241: the per-stage scalars are what makes a compact
+                    # record say which stage moved the geometry.
+                    compacted["stages"] = {
+                        name: {key: stage[key] for key in COMPACT_STAGE_KEYS if key in stage}
+                        for name, stage in stages.items()
+                        if isinstance(stage, dict)
+                    }
+                if block.get("exceeds_warning") is True:
+                    moved_items = displaced_sample(block.get("sample"), 5)
+                    if moved_items:
+                        compacted["displaced_sample"] = moved_items
+            if compacted != block:
+                shrank.append(field)
+            out[field] = compacted
+    if failed and isinstance(out.get("geometry_deviation"), dict):
         # BUG-241: a refused record keeps its measured deviation, including the
         # per-stage verdicts, so the compact failure result says which stage
         # refused the geometry and by how much.
         from creo_mechdog.geometry_deviation import compact_geometry_deviation
 
-        core["geometry_deviation"] = compact_geometry_deviation(record["geometry_deviation"])
-    dropped_fields = sorted(k for k in record if k not in core and k != "detail_truncated")
-    core["detail_truncated"] = True
-    if dropped_fields:
-        core["truncated_fields"] = dropped_fields[:20]
-    core["truncation_warning"] = (
-        "Compact view omitted large detail fields to stay within the 32 KiB budget; "
-        "fetch full operation fields via creo_get_job(detail='full', section='operations_result') "
-        "or section='operations_result[i]'."
+        compacted = compact_geometry_deviation(out["geometry_deviation"])
+        if compacted != out["geometry_deviation"]:
+            shrank.append("geometry_deviation")
+        out["geometry_deviation"] = compacted
+    return shrank
+
+
+def _apply_truncation_markers(
+    target: dict[str, Any],
+    dropped_fields: list[str],
+    tiers: list[str],
+) -> None:
+    unique_dropped = sorted(dict.fromkeys(dropped_fields))
+    target["detail_truncated"] = True
+    target["truncated_tiers"] = list(tiers)
+    if unique_dropped:
+        target["truncated_fields"] = unique_dropped[:20]
+    target["truncation_warning"] = _TRUNCATION_WARNING
+
+
+def _drop_verbose(record: dict[str, Any], *, failed: bool) -> tuple[dict[str, Any], list[str]]:
+    """Stage 2a: drop ``verbose`` top-level keys and compact nested bulky sub-blocks."""
+    op = record.get("op")
+    kept: dict[str, Any] = {}
+    dropped: list[str] = []
+    for key, value in record.items():
+        if key in TRUNCATION_MARKER_KEYS:
+            continue
+        if effective_tier(key, op=op, failed=failed) == "verbose":
+            dropped.append(key)
+        else:
+            kept[key] = value
+    shrank = _project_nested_blocks(kept, op=op, failed=failed)
+    dropped.extend(shrank)
+    if not dropped:
+        return record, []
+    _apply_truncation_markers(kept, dropped, ["verbose"])
+    return kept, sorted(dict.fromkeys(dropped))
+
+
+def _status_core(
+    record: dict[str, Any],
+    *,
+    failed: bool,
+    prior_dropped: list[str] | None = None,
+    tiers: list[str] | None = None,
+) -> dict[str, Any]:
+    """Stage 2b: keep ``essential`` fields only (including failed-only evidence)."""
+    op = record.get("op")
+    core: dict[str, Any] = {}
+    dropped: list[str] = list(prior_dropped or ())
+    for key, value in record.items():
+        if key in TRUNCATION_MARKER_KEYS:
+            continue
+        if effective_tier(key, op=op, failed=failed) == "essential":
+            core[key] = value
+        else:
+            dropped.append(key)
+    shrank = _project_nested_blocks(core, op=op, failed=failed)
+    dropped.extend(shrank)
+    active_tiers = (
+        list(tiers)
+        if tiers is not None
+        else (["verbose", "diagnostic"] if prior_dropped is None else ["diagnostic"])
     )
+    _apply_truncation_markers(core, dropped, active_tiers)
     return core
+
+
+def _trim_order(
+    keep: list[Any], operations: list[Any], failed_index: int | None
+) -> list[tuple[int, bool]]:
+    """Return ``(position, is_failed)`` with non-failed reversed first, failed reversed last."""
+    non_failed: list[tuple[int, bool]] = []
+    failed_positions: list[tuple[int, bool]] = []
+    for position in range(len(keep) - 1, -1, -1):
+        record = keep[position]
+        if not isinstance(record, dict):
+            continue
+        is_failed = (failed_index is not None and operations[failed_index] is record) or record.get(
+            "execution_status"
+        ) == "failed"
+        if is_failed:
+            failed_positions.append((position, True))
+        else:
+            non_failed.append((position, False))
+    return non_failed + failed_positions
 
 
 def enforce_compact_budget(summary: dict[str, Any], *, budget: int | None = None) -> dict[str, Any]:
     """Bound one compact job summary to the shared response budget.
 
     A summary that already fits is returned untouched. Over budget the
-    optional detail is removed in stages and every cut carries its markers:
+    optional detail is removed in declared tier order (``verbose`` ->
+    ``diagnostic``) and every cut carries its markers:
 
     1. the operation records are capped at ``SAMPLE_LIMIT`` plus one failed
        record outside that window (``operations_total`` /
        ``operations_truncated`` / ``operations_status_counts`` record the
        population), so a failure at the end of a long plan keeps its evidence;
-    2. optional detail fields are dropped from the kept records, the failed
-       record last (``detail_truncated`` marks each stripped record).
+    2. Stage 2a drops ``verbose`` fields (and bulky nested blocks) across kept
+       records, non-failed reversed first and failed records last;
+    3. Stage 2b drops ``diagnostic`` fields if still over budget, keeping
+       all ``essential`` fields intact (and failed evidence promoted to
+       ``essential`` on failed records).
 
-    Failure reasons, revision, rollback, save/reload evidence and the measured
-    outcome scalars in ``OUTCOME_OPERATION_KEYS`` (area, closure, counts, ids)
-    are never cut: they are small, and without them a trimmed surface receipt
-    says nothing but ``detail_truncated``. If that evidence alone still exceeds
-    the budget the summary reports the real sizes in ``result_budget`` instead
-    of hiding it.
+    If ``essential`` evidence alone still exceeds the budget the summary
+    keeps it whole and reports real sizes in ``result_budget``.
     """
     from creo_mechdog.model_queries import RESPONSE_BUDGET, serialized_size
 
@@ -232,20 +286,42 @@ def enforce_compact_budget(summary: dict[str, Any], *, budget: int | None = None
     result["operations"] = keep
     if serialized_size(summary) <= limit:
         return summary
-    # Stage 2: drop optional detail from the kept records, failed records last.
-    for position in range(len(keep) - 1, -1, -1):
+
+    order = _trim_order(keep, operations, failed_index)
+    prior_dropped_by_pos: dict[int, list[str]] = {}
+
+    # Stage 2a: drop verbose fields first, non-failed records first, failed last.
+    for position, is_failed in order:
         record = keep[position]
-        if not isinstance(record, dict):
+        trimmed, dropped = _drop_verbose(record, failed=is_failed)
+        if dropped:
+            keep[position] = trimmed
+            prior_dropped_by_pos[position] = dropped
+            if serialized_size(summary) <= limit:
+                return summary
+
+    # Stage 2b: drop diagnostic fields if still over budget; essential stays intact.
+    for position, is_failed in order:
+        record = keep[position]
+        op = record.get("op")
+        if not any(
+            key not in TRUNCATION_MARKER_KEYS
+            and effective_tier(key, op=op, failed=is_failed) != "essential"
+            for key in record
+        ):
             continue
-        if all(key in PROTECTED_OPERATION_KEYS for key in record):
-            continue
-        is_failed = (failed_index is not None and operations[failed_index] is record) or record.get(
-            "execution_status"
-        ) == "failed"
-        keep[position] = _status_core(record, failed=is_failed)
+        prior = prior_dropped_by_pos.get(position)
+        tiers = ["verbose", "diagnostic"] if prior else ["diagnostic"]
+        keep[position] = _status_core(
+            record,
+            failed=is_failed,
+            prior_dropped=prior or [],
+            tiers=tiers,
+        )
         if serialized_size(summary) <= limit:
             return summary
-    # Stage 3: protected evidence alone exceeds the budget. Keep it whole.
+
+    # Stage 3: essential evidence alone exceeds the budget. Keep it whole.
     result["result_budget"] = {
         "budget_bytes": limit,
         "serialized_bytes": serialized_size(summary),

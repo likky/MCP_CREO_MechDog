@@ -59,6 +59,121 @@ def serialized_size(value: Any) -> int:
     return len(json.dumps(value, ensure_ascii=True, indent=2).encode("utf-8"))
 
 
+def enforce_model_summary_budget(
+    response: dict[str, Any], *, budget: int = RESPONSE_BUDGET
+) -> dict[str, Any]:
+    """Bound a compact ``creo_inspect_model`` summary by tier (DEV-127).
+
+    Returns ``response`` untouched when it already fits within ``budget``.
+    Otherwise drops ``verbose`` fields first (inventory items, feature-state
+    maps, prose notes) and ``diagnostic`` blocks second (extremes, outline
+    diff, inventory summary, reconciliation), while keeping ``essential`` model
+    identity, revision, and core geometry scalars intact. If essential fields
+    alone still exceed ``budget``, reports ``result_budget.exceeded=True``.
+    """
+    if serialized_size(response) <= budget:
+        return response
+
+    from creo_mechdog.results.field_tiers import MODEL_SUMMARY_FIELD_TIERS, TRUNCATION_MARKER_KEYS
+
+    out = dict(response)
+    insp = dict(out["inspection"]) if isinstance(out.get("inspection"), dict) else None
+    if insp is not None:
+        out["inspection"] = insp
+    fs = dict(out["feature_state"]) if isinstance(out.get("feature_state"), dict) else None
+    if fs is not None:
+        out["feature_state"] = fs
+
+    dropped_verbose: list[str] = []
+    # Drop any unregistered top-level key (defaults to verbose).
+    known_containers = {"inspection", "feature_state"}
+    for key in list(out):
+        if key in TRUNCATION_MARKER_KEYS or key in known_containers:
+            continue
+        if MODEL_SUMMARY_FIELD_TIERS.get(key, "verbose") == "verbose":
+            out.pop(key, None)
+            dropped_verbose.append(key)
+
+    if insp is not None:
+        inv = insp.get("round_chamfer_inventory")
+        if isinstance(inv, dict) and "items" in inv:
+            inv_copy = dict(inv)
+            inv_copy.pop("items", None)
+            inv_copy["truncated"] = True
+            inv_copy["returned_count"] = 0
+            insp["round_chamfer_inventory"] = inv_copy
+            dropped_verbose.append("inspection.round_chamfer_inventory.items")
+        for note_key in ("topology_normalization", "counts_convention", "envelope_basis_note"):
+            if note_key in insp:
+                insp.pop(note_key, None)
+                dropped_verbose.append(f"inspection.{note_key}")
+        for audit_key in ("component_bounds", "component_cylindrical_axes"):
+            audit = insp.get(audit_key)
+            if isinstance(audit, dict) and "items_hint" in audit:
+                audit_copy = dict(audit)
+                audit_copy.pop("items_hint", None)
+                insp[audit_key] = audit_copy
+                dropped_verbose.append(f"inspection.{audit_key}.items_hint")
+
+    if fs is not None:
+        for fs_key in ("tombstones", "suppressed"):
+            val = fs.get(fs_key)
+            if isinstance(val, dict) and val:
+                fs[fs_key] = {}
+                fs["entries_truncated"] = True
+                dropped_verbose.append(f"feature_state.{fs_key}")
+
+    if dropped_verbose:
+        out["detail_truncated"] = True
+        out["truncated_tiers"] = ["verbose"]
+        out["truncated_fields"] = sorted(dict.fromkeys(dropped_verbose))[:20]
+        out["truncation_warning"] = (
+            "Compact model summary omitted large detail fields to stay within the 32 KiB budget; "
+            "use creo_inspect_model(detail='full', section=...) to paginate full blocks."
+        )
+        if serialized_size(out) <= budget:
+            return out
+
+    dropped_diagnostic: list[str] = []
+    if MODEL_SUMMARY_FIELD_TIERS.get("reconciliation") == "diagnostic" and "reconciliation" in out:
+        out.pop("reconciliation", None)
+        dropped_diagnostic.append("reconciliation")
+    if insp is not None:
+        for diag_key in (
+            "round_chamfer_inventory",
+            "bounding_box_extremes",
+            "outline_vs_tessellation",
+            "component_bounds",
+            "component_cylindrical_axes",
+        ):
+            if diag_key in insp:
+                insp.pop(diag_key, None)
+                dropped_diagnostic.append(f"inspection.{diag_key}")
+
+    if dropped_diagnostic:
+        all_dropped = sorted(dict.fromkeys([*dropped_verbose, *dropped_diagnostic]))
+        out["detail_truncated"] = True
+        out["truncated_tiers"] = ["verbose", "diagnostic"] if dropped_verbose else ["diagnostic"]
+        out["truncated_fields"] = all_dropped[:20]
+        out["truncation_warning"] = (
+            "Compact model summary omitted diagnostic detail blocks to stay within the 32 KiB budget; "
+            "use creo_inspect_model(detail='full', section=...) to paginate full blocks."
+        )
+        if serialized_size(out) <= budget:
+            return out
+
+    out["result_budget"] = {
+        "budget_bytes": budget,
+        "serialized_bytes": serialized_size(out),
+        "exceeded": True,
+        "note": (
+            "protected essential model summary evidence kept in full; "
+            "use detail=full sections for the rest"
+        ),
+    }
+    return out
+
+
 def summary_of_model(model: dict[str, Any]) -> dict[str, Any]:
     # Deferred import: inspection_refs reads this module for the summary shape.
     from creo_mechdog.inspection_refs import summary_of
@@ -1587,9 +1702,7 @@ def inspect_page(
             )
     response.update(detail=detail, sections_available=list(SECTIONS), complete=detail == "compact")
     if detail == "compact":
-        if serialized_size(response) > RESPONSE_BUDGET:
-            raise ValueError("Model summary exceeds response budget")
-        return response
+        return enforce_model_summary_budget(response, budget=RESPONSE_BUDGET)
     token = decode_cursor(cursor)
     identity: dict[str, Any] = {
         "model_id": model["model_id"],
