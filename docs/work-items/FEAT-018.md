@@ -60,16 +60,6 @@ BUG-001 现版本复现确认阻断（判定 a），以下实测事实作为选�
 
 0.3.3构建反馈只是另一环境的构建/回调来源，不替代本项恢复矩阵。G0已确认的三类处置对象应先进入选型：保存后未交付、有基线但会话偏离、无检查点而残留会话状态；原始复现记录保持原样，本轮只引用并同步状态，不将其写成修复验收。
 
-## 2026-10-17：0.3.4 外部恢复调用与 token 体验补录
-
-外部 Creo 9 / 0.3.4 报告称 inspect 正确区分无基线模型、owner、可用动作和 600 秒 evidence_token；MCP apply 与直接 Python 的差异另登记 BUG-055，本项仍验收中，不把 Python 绕行成功算成 MCP 恢复通过。
-
-新增时效体验建议：明确剩余有效期/过期原因与重新 inspect 的指引，评估按动作确定时效或刷新证据。刷新前须重新核对 revision、pending_job、所有者与可用动作，并由操作者复核；不能自动续用旧 token、绕过 stale 校验或把过期 apply 自动执行。本次未修改 600 秒、令牌或协调实现，未知结果保护保持。
-
-## 2026-10-21 0.4.7 黑盒inspect正例
-
-本轮用户报告对新受管圆盘A执行reconcile inspect/live=false：baseline verified、owners stopped、restore_baseline资格为true、其余动作按证据条件拒绝，未执行任何apply。仅补公开只读协调证据；不能据此关闭四动作、恢复中断或实际回滚矩阵。
-
 ## 2026-11-10 B 批：`completion_review` 只读证据摘要
 
 来源：0.19.3 第一批反馈（MAPPING A-P3）。报告方在 25 分钟被判 `unknown_outcome` 后，要分别翻原生结果、checkpoint、保存文件才能判断「是否其实已经做完」，reconcile 也没有任何「疑似已完成」的提示。
@@ -82,3 +72,5 @@ BUG-001 现版本复现确认阻断（判定 a），以下实测事实作为选�
 - 判定优先级：runner 仍存活 → `still_running`；原生明确失败 → `not_completed`；成功且已保存重载且 runner 已停 → `likely_completed`；成功但无重载证据 → `partially_confirmed`；无记录 → `insufficient_evidence`。缺少 runner 身份记录时不会升级为 `likely_completed`。
 
 未验证：没有在真实 `unknown_outcome` 作业上跑过一次完整流程（需要实机与当次确认）；`accept_live` 的动作条件、证据令牌与四动作矩阵均未改动，本卡验收状态不变。
+
+按日期追加的验收/证据记录与历史登记已归档，原文见 `git show c7cb797a:docs/work-items/FEAT-018.md`。

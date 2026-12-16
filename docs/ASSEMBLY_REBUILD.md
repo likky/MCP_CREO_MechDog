@@ -201,11 +201,4 @@ creo_plan_assembly_rebuild(snapshot_id, component_mapping, reference_mapping)
 
 ## 开发者实机验收状态（2026-10-26）
 
-矩阵、批量收养与管线三驱动已于 2026-10-25/26 在本机 Creo 12.4 真实会话通过
-开发者 MCP 实机验收（非 WorkBuddy）：矩阵 38 父作业（37 成功 + 1 故意普通
-失败成功回滚）、4 次真实改变位姿 rev 36→40；收养两批 2+1 成功、3+2 拒绝、
-0 unknown；最终管线 10 父作业全成功（快照刷新新唯一 label，12384→12984、
-装配 rev 3→4）。raw 报告关键值与文件 SHA256 见已归档的批次验收记录（Git 标签
-`archive/pre-docs-cleanup-v0.60.1` 下的 `docs/archive/development/BATCH2-LIVE-ACCEPTANCE-2026-10-26.md`）。
-WorkBuddy 黑盒经用户 2026-10-26 决定取消本批（未执行、不记通过）；上述配套已随 0.6.0 交付；并发、unknown 自然分支、
-其他 Creo 版本未实机。
+矩阵、批量收养与管线三驱动已随 0.6.0 交付（矩阵 38 父作业、收养两批 2+1 成功 / 3+2 拒绝、管线 10 父作业全成功）；WorkBuddy 黑盒经用户 2026-10-26 决定取消（未执行、不记通过）。按日期追加的验收明细已归档，原文见 `git show ff572042:docs/ASSEMBLY_REBUILD.md`。

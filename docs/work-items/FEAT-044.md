@@ -60,19 +60,8 @@
 - **关键发现**：`ProMdlFiletypeLoad` 对缺件装配不报错（组件静默缺失）；已补组件完整性核对（`ProSolidFeatVisit`+`ProAsmcompMdlGet`），缺件时 `RETRIEVE_INCOMPLETE` 明确失败并报告残留与 unknown 缺件计数。
 - 剩余：`asm_mx.asm.16` 原环境复验、显示失败注入、unknown/并发、钣金件打开、`.asm` 数字版本选择、WorkBuddy 公开黑盒复验待执行（提示词）。
 
-## 2026-10-21 补验收：钣金件、显式 .asm.N 与窗口目视
-
-按完善计划第 3 节补齐（stdio 直连驱动 `build/dev044_openfile.py`，wbopen_* 白名单素材）：
-
-- **钣金件打开**：受管钣金 `wbopen_sm01.prt.5` → succeeded、model_id=null、adopted=false、model_type=sheetmetal、displayed=true。
-- **显式 `.asm.N`**：`wbopen_asmv.asm.4`=2 组件、`.asm.6`=3 组件，均 succeeded/displayed=true/origin_matches_selected_file=true，打开前后副本 SHA 不变。
-- **窗口目视**：PrintWindow 只读截图，窗口标题 "WBOPEN_ASMV (启用的) - Creo Parametric 12"，图存 `build/dev044_visual_final.bmp`。
-- 残留：SM_FLANGE1 两个 section 对象（失败 plan 遗留，非 PART/ASM 不阻塞）；`asm_mx.asm.16` 原环境、显示失败注入、unknown/并发维持未测。详见验证记录。
-
 ### 2026-10-21 loaded_session_models 摘要
 
 按0.4.3 反馈完善计划实施（分支 `codex/dev-043-ledger-simplification`，实施记录）：`creo_open_file` 成功结果新增 `open_file.loaded_session_models`（会话模型数、本次装配打开的组件实例数及统计口径、有界 20 条页、has_more 与 `creo_list_session_models` 详情入口），显示成功后一次全量枚举生成；`SESSION_NAME_CONFLICT` 消息补充装配依赖加载来源提示。既有测试通过；剩余实机装配打开观察与原环境验收。
 
-## 2026-10-23 外部 Creo 9 证据补录（第八轮，2026-10-25 归档登记）
-
-- 外部第八轮：`creo_open_file` 同名冲突正确拒绝（`SESSION_NAME_CONFLICT`，文件未打开）；成功路径返回 display_name/displayed/loaded、opened_session_model、源文件 identity_before/identity_after 与 source_file_changed_during_open；`model_id: null`、不创建受管模型——符合只读检索承诺。归档见 feedback-0.5.0-0.5.1-2026-10-23。
+按日期追加的验收/证据记录与历史登记已归档，原文见 `git show c7cb797a:docs/work-items/FEAT-044.md`。
