@@ -1,6 +1,6 @@
 # 产品规则（FEAT-063，只读规划器）
 
-2026-11-06：只读规划器软件已完成，开发分支未发布，原生模板未验。
+只读规划器软件已完成并通过回归；原生模板未验。
 
 MCP 调用：`creo_plan_product_variant(template_id="box_frame", parameters={})`。
 接口只有 template_id 和 parameters；能力快照由服务的 REGISTERED_OPERATIONS 扣除
@@ -55,7 +55,7 @@ expected_geometry 是预期解析值：体积 LWH-(L-2t)(W-2t)(H-t)，包络 [0,
 run_checks 不调用外部程序；CLI 只读 Git 记录 commit/dirty，无法读取时显式记录未知。
 report.json 使用独占创建；已有同名报告时拒绝，保留原证据。
 
-MCP 工具已注册；开发分支工具总数 101，原生操作数量不变。实现和固定 JSON 已纳入 server
+MCP 工具已注册；原生操作数量不变。实现和固定 JSON 已纳入 server
 源码身份；递归源码分发白名单已包含二者。回归从独立源码副本导入并运行默认规划，
 证明资源定位独立于原工作树；尚未进行全新环境安装或原生模板验收。
 见 验收记录。

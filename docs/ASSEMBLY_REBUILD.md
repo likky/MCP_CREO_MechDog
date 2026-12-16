@@ -1,4 +1,4 @@
-# 装配重建官方管线（0.5.0 反馈第二批）
+# 装配重建官方管线
 
 适用范围：单层装配，健康、毫米单位、无外部依赖的独立零件/钣金源件。嵌套
 子装配与显式源件更新未开放（见 [FEAT-012](work-items/FEAT-012.md)）。
@@ -178,7 +178,7 @@ creo_plan_assembly_rebuild(snapshot_id, component_mapping, reference_mapping)
 - guard 实机入口（PowerShell 单行，可直接运行；参数是 `--run`，不是 `--`）：
 
   ```powershell
-  .\.venv\Scripts\python.exe tools\guarded_live_run.py --guard-root E:\Projects\MCP_CREO_MechDog --run ".venv\Scripts\python.exe tools\test_assembly_matrix.py --session-health-verified" --run ".venv\Scripts\python.exe tools\test_assembly_pipeline.py --session-health-verified"
+  .\.venv\Scripts\python.exe tools\guarded_live_run.py --guard-root <当前检出目录> --run ".venv\Scripts\python.exe tools\test_assembly_matrix.py --session-health-verified" --run ".venv\Scripts\python.exe tools\test_assembly_pipeline.py --session-health-verified"
   ```
 
   先持主工作树**真实字节锁**再顺序运行 md050 子进程；锁忙即停止（exit 2）。
@@ -206,6 +206,5 @@ creo_plan_assembly_rebuild(snapshot_id, component_mapping, reference_mapping)
 0 unknown；最终管线 10 父作业全成功（快照刷新新唯一 label，12384→12984、
 装配 rev 3→4）。raw 报告关键值与文件 SHA256 见
 development/BATCH2-LIVE-ACCEPTANCE-2026-10-26.md。
-WorkBuddy 黑盒经用户 2026-10-26 决定取消本批（未执行、不记通过）；上述配套随
-0.6.0 交付，见发布记录；并发、unknown 自然分支、
+WorkBuddy 黑盒经用户 2026-10-26 决定取消本批（未执行、不记通过）；上述配套已交付，见发布记录；并发、unknown 自然分支、
 其他 Creo 版本未实机。

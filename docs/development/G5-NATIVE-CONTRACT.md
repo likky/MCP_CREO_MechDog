@@ -9,8 +9,8 @@
 | 项 | 内容 |
 | --- | --- |
 | 调查对象 | 0.10.0 晚间包 02_G5 曲面能力方案（**仅作来源，逐项核实，未照抄其数值 ID 与树形**） |
-| 本机 SDK | `C:\Program Files\PTC\Creo 12.4.0.0\Common Files\protoolkit\includes`（430 个头文件），Creo 12.4.0.0 / Toolkit x86e_win64 |
-| 本机来源 | 主 checkout `E:\Projects\MCP_CREO_MechDog\config.json` 的 `creo_root`（只读）；`native/constants.inc` 为本机生成物，**本任务不复制、不入库、不修改** |
+| 本机 SDK | 本机 Creo 12.4.0.0 安装目录下的 `Common Files/protoolkit/includes`（430 个头文件），Toolkit x86e_win64 |
+| 本机来源 | 当前签出目录 `config.json` 的 `creo_root`（只读）；`native/constants.inc` 为本机生成物，**本任务不复制、不入库、不修改** |
 | 原生实测 | **本任务未执行任何实机探针**（不连 Creo、不编译、不占 Toolkit 通道）。所有"实际原生元素树"均为**待实机验证的候选项**，见 §7 探针清单 |
 | 常量来源规则 | 元素 ID 与枚举值一律**由 `tools/generate_constants.py` 机制按 SDK 头文件符号名解析**；本文件只写符号名，不写数值 |
 
@@ -147,7 +147,7 @@
 | `PRO_SURF_TRIM_USE_CRV` / `PRO_SURF_TRIM_USE_QLT` / `PRO_TRIM_MATL_SIDE_*` / `PRO_TRIM_PRIM_QLT_SIDE_*` / `PRO_TRIM_STD_QUILT_SIDE_*` / `PRO_KEEP_TRIM_SURF_OPT_*` | **否** | 定义在 `ProTrim.h`（**不在** `HEADERS` 内） |
 | `PRO_SEC_SKETCH` / `PRO_SEC_SELECT` | **否** | 定义在 `ProStdSection.h`（**不在** `HEADERS` 内） |
 | `PRO_SRF_MRG_JOIN` / `PRO_SRF_MRG_INTSCT` / `PRO_SRF_MRG_QLT_SIDE_*` | **否** | 定义在 `ProMerge.h`（**不在** `HEADERS` 内） |
-| `PRO_E_BNDRY*` | 只有 `PRO_E_BNDRY_CONTRS`(171) 一条 | 0.3.5 反馈所称"已导出 21 条"**在本机 SDK 不成立** |
+| `PRO_E_BNDRY*` | 只有 `PRO_E_BNDRY_CONTRS`(171) 一条 | 早期反馈所称"已导出 21 条"**在本机 SDK 不成立** |
 
 **结论（写给 Q08–Q10 的硬规则）**：
 

@@ -29,7 +29,7 @@
 
 **兼容口径（逐字引用）**：外部 Creo 9 已报告受测种子 -16；另有 Creo 10 三截面成功历史；当前会话/其他种子未验证。
 
-- 外部环境为 Windows 10 / Creo 9.0.0.0（release 41）/ 服务 0.5.0、0.5.1：`creo_new_airfoil_blade` 与 `creo_new_loft_part`（种子放样）均报 `ProMdlFiletypeLoad failed with code -16 during connect`。`-16` 本身不足以唯一归因为版本不兼容，也不写未经证实的最低 Creo 要求或笼统的“Creo 10+ 已验证”。
+- 历史外部环境记录（当时服务 0.5.0、0.5.1）：Windows 10 / Creo 9.0.0.0（release 41），`creo_new_airfoil_blade` 与 `creo_new_loft_part`（种子放样）均报 `ProMdlFiletypeLoad failed with code -16 during connect`。`-16` 本身不足以唯一归因为版本不兼容，也不写未经证实的最低 Creo 要求或笼统的“Creo 10+ 已验证”。
 - `available` 只表示**文件字节与 SHA256 有效**，不代表当前 Creo 可加载。`creo_list_seeds` / `creo_validate_seed` 不建立 Toolkit 连接、不隐式试载（返回 `native_load_probe = not_performed`），`native_compatibility.status` 恒为 `not_verified_for_current_session`。
 - `seed_build_version` 只接受**可追溯生成记录**（`docs/seed_manifest.json` 中与该种子 SHA256 绑定的条目）或**可靠原生证据**（`build/seed_provenance/<sha256>/` 下由原生会话写下的记录），两者都必须与**实际种子 SHA256** 绑定。当前十二个已发布种子没有可追溯的生成记录，因此 `seed_build_version` 保持 null。UGC 头中的 `PART 2128 …` 等数值只作为诊断线索（`seed_file_diagnostic.ugc_part_version_token`）保留，没有已证明的版本对应关系，不建立 2128=12.4 之类映射，也永不用于填 `seed_build_version`。
 - 种子库重生成是另列的环境受阻子项：本机无匹配旧版生成/验收环境时不承诺完成，也不新增双版本发布门槛。

@@ -83,7 +83,7 @@ SDK 依据：本机 `ProChamfer.h` 声明 `PRO_CHM_D1_X_D2 = 603`，该 schema �
 
 **两种平面形式的取舍（BUG-116，0.19.3 反馈）**：`{kind:"plane",normal,offset}` 按几何位置在**面集合**里找面，`{kind:"datum_plane",axis,offset}` 只在**基准面集合**里找。真实模型同一高度常有多张平行基准面（草图支撑面会被自动创建为 `no_name` 基准面），此时 `datum_plane` 形式会被拒绝。拔模 `neutral_plane` 等"取某个高度的平面"场景优先用几何形式，或直接用巡检返回的 `plane`/`surface` ID；被拒绝时回执会给出匹配到的候选数、候选 ID 列表，并用 `failed_reference field=...` 指名是哪个参数解析失败。
 
-## 加料体积保护与实体包围盒（0.45.0）
+## 加料体积保护与实体包围盒
 
 `extrude`、`revolve`、`sweep`、`loft` 的 `mode="add"` 会在再生后、保存前核对总体积。允许零净增量。下降超过 `max(1e-6 mm³, 加料前体积 × 1e-12)` 时返回 `add_reduced_volume`，可靠测量无法建立时返回 `add_volume_unverified`。写作业按原检查点整单回滚。`volume_before_mm3`、`volume_after_mm3`、`material_delta_mm3` 和 `add_volume_check` 提供测量和判据。 [BUG-191](work-items/BUG-191.md)
 
@@ -91,7 +91,7 @@ SDK 依据：本机 `ProChamfer.h` 声明 `PRO_CHM_D1_X_D2 = 603`，该 schema �
 
 装配另外发布几何审计块（零件不发布）：`component_bounds` 给出每个实例的世界包围盒（`feature_id`/`path`/`depth`/`state`/`cylindrical_axis_count`/`bounding_box_mm`，上界 1024 个实例，超出只截断列表并标记 `truncated`）；`bounding_box_extremes` 按轴给出 `min`/`max` 的 `value_mm`、`point_mm`（产生该极值的网格顶点）、`feature_id`、`surface_id` 与 `path`，即"极值点 → 实例 → 面"反查；`component_cylindrical_axes` 给出逐实例世界坐标圆柱面轴（`surface_id`/`radius_mm`/`axis_world` 单位向量/`origin_mm`/`span_mm`/`start_mm`/`end_mm`，每实例 64、全装配 512 条上限）；`envelope_consistency` 比较已发布包络与组件盒并集（`state`=`consistent`/`mismatch`、`max_delta_mm`）；`native_outline_mm` 是内核再生轮廓，`outline_vs_tessellation` 给出它与 tessellated 包络的 `state`/`max_delta_mm`/`tolerance_mm`，用于三口径对照。圆柱面不等于孔，`span_mm` 是该面沿轴的跨距。`creo_inspect_model` 摘要只带 `component_bounds` 与 `component_cylindrical_axes` 的计数与 `items_hint`，逐实例明细用 `detail="full"` 读取。 [FEAT-120](work-items/FEAT-120.md)
 
-## 启动未就绪与持续不可达（0.45.0）
+## 启动未就绪与持续不可达
 
 自动发现会话时，已观察到 Creo 进程且 Toolkit 返回 `-4`（`PRO_TK_E_NOT_FOUND`），`waiting_for_connection` 与 `diagnosis=session_not_ready` 表示协调器会在原连接截止时间内再查。`probe_attempts` 统计已经返回的连接探针。现有进程在原预算内持续查询失败时，`timeout` 附 `stale_session_needs_restart` 和 `last_lookup_failure`。探针自身超时通过 `native.connection_state=probe_timeout` 表示。 [BUG-170](work-items/BUG-170.md)
 
@@ -108,9 +108,9 @@ Creo 10.0.0.0 实测，默认 `flip=false`，`RIGHT` 面起始法向为 `(1, 0, 
 
 需要通过 `(−5.090109, −7.005933, 0)` 的平面时，先绕 `+Z` 转 `+54°`，再用第二个 `datum_plane` 沿旋转后的法向偏移 `−8.65981 mm`。把第一步角度换为 `−54°` 并使用相同偏移，得到镜像点 `(−5.090109, +7.005933, 0)`。
 
-0.9.0 外部报告用 `−54°` 得到正 Y 法向，原报告也记录该轴实测方向为 `−Z`。0.44.0 外部报告用 `+54°` 得到相同法向。本机在 Creo 10 已用 `−Z` 和 `+Z` 分别复现两种结果。轴方向足以解释这组差异，同一有向轴下两个 MCP 历史版本是否存在行为差异尚未对跑。 [BUG-094 实机与历史记录](work-items/BUG-094.md#2026-11-25-基准面角度与位置复核)
+外部报告曾用 `−54°` 得到正 Y 法向（原报告也记录该轴实测方向为 `−Z`），另有报告用 `+54°` 得到相同法向；本机在 Creo 10 已用 `−Z` 和 `+Z` 分别复现两种结果。轴方向足以解释这组差异，同一有向轴下两个 MCP 历史版本是否存在行为差异尚未对跑。 [BUG-094 实机与历史记录](work-items/BUG-094.md#2026-11-25-基准面角度与位置复核)
 
-## 扫描（sweep）截面坐标系与偏差校验（2026-12-03 S5）
+## 扫描（sweep）截面坐标系与偏差校验
 
 `sweep` 使用 Creo 恒定截面扫描帧（`PRO_FRAME_NORM_ORIGIN` + `PRO_FRAME_MIN` + `PRO_FRAME_DEFAULT_START_X`）：
 
@@ -121,7 +121,7 @@ Creo 10.0.0.0 实测，默认 `flip=false`，`RIGHT` 面起始法向为 `(1, 0, 
 
 例如 Creo 10 实测沿 `+Y` 方向的直线轨迹：`normal = (0, 1, 0)`，`u_axis = (-1, 0, 0)`，`v_axis = (0, 0, 1)`。实际运行时由 Creo 返回的真实截面坐标系与顶点偏差校验结果会记录在操作回执的 `sweep_geometry`（包含 `section_frame`、`max_vertex_deviation_mm`、`post_check_passed`）中；未加显式尺寸/约束且求解顶点偏离请求轮廓超过容差时，返回 `SWEEP_PROFILE_DEVIATION` 并回滚，避免静默生成翻转轮廓。
 
-## 圆角/倒角多边集合链与装配实例副本口径（2026-12-03）
+## 圆角/倒角多边集合链与装配实例副本口径
 
 - **单次 `round` / `chamfer` 的多边集合求解**：在同一次 `round` 或 `chamfer` 操作中传入的多条相邻边会作为一个连续边集合联合求解（回执 `solving_mode="single_set_chain"`，`reference_count=N`），角部自动做球面/扫掠过渡；若拆成 N 条独立操作顺序求解，角部拓扑与总表面积会不同。
 - **特征级镜像配方**：
@@ -370,7 +370,7 @@ python -m creo_mechdog.loft_chain_preflight examples/loft_preflight/cover_missed
 
 ### 创建放样曲面
 
-`creo_surface_loft`（`surface_loft`）自 0.18.3 起公开，**取代**了「多截面放样未发布」的旧说法：2—32 个截面草图按提交顺序建一张边界混合曲面，两截面为直纹（`interpolation="straight"`），三截面及以上由内核拟合成一张光滑面，必须显式 `interpolation="smooth"`。`guides` 是可选第二方向：2—8 个草图、每条恰好一条非复合曲线、不得与截面重复；只给一条导线在校验层直接拒绝（实测单条 2DIR 曲线能建特征但不再生）。导线是否穿过截面由内核判定，不穿过就再生失败而不是被忽略。`creo_loft` 本身仍只接受 `mode="add"`，`mode="surface"`、`cut` 与 `new_body=true` 都在入队前拒绝，实体放样与曲面放样是两条独立路线。
+`creo_surface_loft`（`surface_loft`）已公开：2—32 个截面草图按提交顺序建一张边界混合曲面，两截面为直纹（`interpolation="straight"`），三截面及以上由内核拟合成一张光滑面，必须显式 `interpolation="smooth"`。`guides` 是可选第二方向：2—8 个草图、每条恰好一条非复合曲线、不得与截面重复；只给一条导线在校验层直接拒绝（实测单条 2DIR 曲线能建特征但不再生）。导线是否穿过截面由内核判定，不穿过就再生失败而不是被忽略。`creo_loft` 本身仍只接受 `mode="add"`，`mode="surface"`、`cut` 与 `new_body=true` 都在入队前拒绝，实体放样与曲面放样是两条独立路线。
 
 **`creation_route`（BUG-120）**：省略或传 `element_tree` 时保持上面的 2—32 截面、2—8 导线与边界条件语义。`resident_panel` 是 Creo 10 / release 42 的独立后端。0.28.0 的认证 profile 是 `creo10-bbl-candidate-2`（仅第一方向 2—8 个草图标签）；2026-11-19 起公开认证 profile 为 `creo10-bbl-candidate-3`（candidate-2 的超集，后者保留为独立认证记录）：第一方向 **2—8 个 MCP 自有草图标签**（每个标签一条开放非复合曲线），或把一个只在首/末的收敛点 `{"kind":"datum_point_feature","label":"..."}` 作为端点（每个放样最多一个）；可选第二方向 **2—8 条导线**；单次最多 **11 个位置**（7 曲线 + 1 点 + 3 导线的上限；已分别验收 7 曲线 + 3 导线 = 10 与 7 曲线 + 1 点 = 8）；2 截面直纹，3 截面及以上需 `interpolation="smooth"`；不接受边界条件或模板。**点与导线不能同时出现在一个特征里**：Creo 10 在该组合上选择成功后再生失败，所以点收敛段要作为共享末截面的第二个放样提交（两段式球鼻艏实例见 [BUG-120](work-items/BUG-120.md) T-D）。它需要已部署并注册的 panel callback（protocol 4 / loader ABI 2），缺 profile、部署不匹配或形式超出认证范围时在**提交前**拒绝（profile 没有 `second_direction_macro` 时，带 `guides` 的请求不会建作业），**不回退** `element_tree`。`creo10-bbl-candidate-1` 仍是未认证录制件，仅供开发驱动 `CREO_MECHDOG_PANEL_CANDIDATE` 使用。
 
@@ -533,7 +533,7 @@ CLI 也可读取保存的质量回执或单接缝 `native_result.json`。输入�
 | YZ | `[offset, 0, 0]` | `[1, 0, 0]` | `+Y` | `+Z` | X |
 | XZ | `[0, offset, 0]` | `[0, -1, 0]` | `+X` | `+Z` | Y（negative Y，`direction="negative"` 向 +Y） |
 
-### 0.41.0 新增几何选择、巡检与可用性约定（BUG-176 / FEAT-078 / FEAT-079 / BUG-177 / BUG-178）
+### 几何选择、巡检与可用性约定（BUG-176 / FEAT-078 / FEAT-079 / BUG-177 / BUG-178）
 
 - **整圆棱边选择（BUG-176）**：Creo 将整圆拆分为两段半圆弧。在圆形边选择器（`center_mm` + `radius_mm` + 可选 `axis`）上设 `"full_circle": true` 可确定性选中该圆的最小边 ID（`round`/`chamfer` 会自动沿整圆传播）；若携带 `point_mm` 且点落在两段半圆弧的公共接缝/象限极值点上，同样确定性取最小边 ID（诊断输出 `seam_point_resolved=true`）；仅传 `point_mm` 的单点边选择器同时匹配有限直边与圆弧边。
 - **边的近点排序（FEAT-096）**：`creo_inspect_model(detail="full", section="edges", near=[x,y,z])` 按毫米边距排序。保存快照里的非直线、非圆弧实体边用 64 段折线算近点，结果标为 `curve_polyline`。每份快照最多采样 1024 条这类边。旧快照可用 `creo_refresh_model(write_back_snapshot=true)` 补采，再提交查询。`near_filter.skipped_edge_ids` 按快照顺序列出最多 512 条未计距边，`skipped_edge_ids_truncated=true` 表示还有 ID，`skipped_total` 仍是全部未计距条数。折线误差取决于曲率和采样分布，紧公差下可结合邻面与长度筛选。需要精确值时用 `creo_measure_edge_nearest(model_id, point, edges=None, limit=8, max_distance_mm=None, samples=64, local_minima_limit=4)`：它提交一个只读单通道作业，由 Toolkit 在边上按 `samples` 段均匀采样距离，对采样到的每个局部极小夹逼精化（每边最多列出 `local_minima_limit` 个）。搜索只对采样到的极小精确：复杂曲线上若更近的窄谷落在两个单调下降的采样点之间，会被漏掉，`local_minima` 只列找到的极小，不是“没有更近点”的保证；波动大的边提高 `samples`（上限 512）。`edges` 只接受 `{kind:'edge',id:N}`（裸整数或 `{id:N}` 提升为该形状），其它种类、小数/字符串/布尔 ID 或多余键在提交前拒绝，不会改写成别的边引用。回执每边给出 `distance_mm`、`nearest_point_mm`、`parameter`、`method`、`polyline_distance_mm` 与带符号的 `polyline_overestimate_mm`，以及 `kernel_param_eval` 内核对照；样条凹侧折线会低估（Creo 10 夹具实测约 0.005 mm），不能把快照折线值当作紧公差依据。[FEAT-096 实机记录](work-items/FEAT-096.md)
@@ -549,7 +549,7 @@ XZ 的法向是 negative Y，因此 `direction="positive"` 会让实体向更小
 
 实现与当前验收范围见 BUG-006 和 本次证据。
 
-### TXT/SolidWorks 视图 → MCP 草图框架（0.58.0 反馈 7.5）
+### TXT/SolidWorks 视图 → MCP 草图框架
 
 跨软件 TXT 常用 SolidWorks 的 Top/Front/Right 视图描述草图，而 MCP 主平面有自己的 u/v 与法向。换算助手 `python -m creo_mechdog.sketch_frame_mapping [top|front|right]` 输出下表（`src/creo_mechdog/sketch_frame_mapping.py`）；`map_point()` 与 `extrude_direction()` 给出同一换算，未验证的视图不会被标成实测。
 
@@ -649,9 +649,9 @@ label 永远不是身份：同名 label 可以存在于不同模型，删除重�
 2. 在客户端 `tools/list` 或 `creo_capabilities` 的 tools 分节核对 schema：`creo_round` 输入为 `radius`（无 `size`），`creo_chamfer` 以 `distance`（或 `size`）表示等距，并在 FEAT-071 之后同时接受 `chamfer_type`/`angle_deg`/`angle_reference` 与 `distance_1`/`distance_2`/`reference_surface`（见「两距离不等距倒角」），`creo_execute_plan` 的 round/chamfer 操作含 `size` 与别名字段。
 3. 实测一条最小请求：任一入口提交成功后，提交返回与终态均出现 `operations[].size` 且数值等于输入；给 round 同时传 `size` 与 `radius`（或给 round 传 `distance`）应被明确拒绝。
 
-外部 0.3.1/0.3.4/0.3.5 的参数名差异反馈来自别名引入前的部署；在核对真实请求与受测部署身份之前，不把这些旧反馈计为当前实现的回归。
+早期反馈中的参数名差异来自别名引入前的部署；在核对真实请求与受测部署身份之前，不把这些旧反馈计为当前实现的回归。
 
-## 产品规则只读规划（FEAT-063，开发分支未发布）
+## 产品规则只读规划（FEAT-063）
 
 `creo_plan_product_variant(template_id="box_frame", parameters={})` 使用 READ 注解。
 参数仅 length_mm/width_mm/height_mm/wall_mm，默认 100/60/40/2 mm；前三项范围
@@ -782,7 +782,7 @@ Creo 10 的部分闭合 B 样条轮廓会生成切除特征但量测去料为零
 `open_ends=0`、端点偏差 2.84e-14 mm；其 `profile` 因 `b_spline` 不受支持而是
 `partial`，计数不能用来反驳——见上文 b_spline 一节。
 
-## 装配位姿矩阵与约束组（DEV-092 / BUG-133，开发分支）
+## 装配位姿矩阵与约束组（DEV-092 / BUG-133）
 
 `assemble_component` 与 `component_placement` 共用同一份位姿契约：
 
