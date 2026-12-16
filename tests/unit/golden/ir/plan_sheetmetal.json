@@ -1,0 +1,21 @@
+{
+  "assertions": null,
+  "entry": "creo_execute_plan",
+  "model_name": "golden_sheetmetal",
+  "model_type": "sheetmetal",
+  "operations": [
+    {
+      "direction": "positive",
+      "label": "base_wall",
+      "length": 120.0,
+      "op": "sheetmetal_planar_wall",
+      "origin": [
+        0.0,
+        0.0
+      ],
+      "plane": "XY",
+      "thickness": 2.0,
+      "width": 80.0
+    }
+  ]
+}

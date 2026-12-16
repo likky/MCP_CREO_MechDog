@@ -1,0 +1,219 @@
+{
+  "created_at": "<VOLATILE>",
+  "detail": "compact",
+  "finished_at": "<VOLATILE>",
+  "full_detail_hint": "Compact omits raw logs and unnamed blocks. Use creo_get_job(job_id, detail=\"full\", section=\"operations_result\", limit=50, cursor=<next_cursor>) for every operation record; omit section for the whole view, or use section=operations_input/result_entries for the other pages.",
+  "full_result_available": true,
+  "job_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "kind": "generic",
+  "message": "Native PRT saved, reloaded and verified",
+  "model_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "operation_count": 3,
+  "readonly": false,
+  "result": {
+    "code": 0,
+    "expected_volume_mm3": 95057.522204,
+    "extrude_count": 1,
+    "hole_count": 1,
+    "inspection": {
+      "body_counts": null,
+      "counts": {
+        "bodies": null,
+        "components": null,
+        "edges": null,
+        "features": 0,
+        "native_feature_nodes": 0,
+        "pattern_instances": 0,
+        "quilts": null,
+        "surfaces": null
+      },
+      "has_solid": true,
+      "healthy": true,
+      "inspection_available": true,
+      "round_chamfer_inventory": {
+        "aggregate_by_size_mm": null,
+        "aggregate_scope": "active_features_only",
+        "applicability": "part_only",
+        "feature_count": 0,
+        "hint": "length unit scale unknown; sizes listed in model units (*_model_units) and aggregate_by_size_mm omitted",
+        "items": [],
+        "returned_count": 0,
+        "sizes_state": "model_units_only",
+        "source": "inspection_features",
+        "truncated": false,
+        "unit_scale_to_mm": null
+      },
+      "surface_areas_available": null,
+      "surface_areas_state": "unknown",
+      "units": "mm"
+    },
+    "inspection_source": "saved_reloaded",
+    "message": "Native PRT saved, reloaded and verified",
+    "operations": [
+      {
+        "effect_status": "committed",
+        "execution_status": "succeeded",
+        "feature_id": 41,
+        "geometry_deviation": {
+          "accepted_by_request": null,
+          "accepted_rigid": null,
+          "available": false,
+          "enforced": null,
+          "exceeds_warning": null,
+          "max_deviation_mm": null,
+          "measurement_scope": null,
+          "residual_mm": null,
+          "rigid": null,
+          "sample": [],
+          "shape_deviation_mm": null,
+          "shift_detected": null,
+          "stages": {
+            "python_profile_check": {
+              "available": true,
+              "max_deviation_mm": 0.0,
+              "sample": [
+                {
+                  "deviation_mm": 0.0,
+                  "entity": "rect_0/rect_1",
+                  "kind": "contour",
+                  "measurement": "max_join_gap",
+                  "reason": "closed contour"
+                }
+              ],
+              "total": 1,
+              "truncated": false,
+              "unavailable_reason": null
+            }
+          },
+          "tolerance_source": null,
+          "total": null,
+          "translation_mm": null,
+          "truncated": false,
+          "unavailable_reason": "the executor reported no geometry deviation for this operation",
+          "warning_threshold_mm": null
+        },
+        "index": 0,
+        "label": "base_sk",
+        "native_section": {
+          "available": true,
+          "b_spline_entities": 0,
+          "closed_contours": 1,
+          "open_ends": 0,
+          "solved_section_area_mm2": 4800.0
+        },
+        "op": "sketch",
+        "profile": {
+          "analysis": "complete",
+          "arc_geometry": [],
+          "area_status": "complete",
+          "area_unavailable_reason": null,
+          "categories": {
+            "branched": 0,
+            "intersecting": 0,
+            "near_tolerance": 0,
+            "open": 0,
+            "self_intersecting": 0,
+            "tangent": 0,
+            "unsupported": 0,
+            "zero_area": 0
+          },
+          "closed_contour_count": 1,
+          "closure_tolerance_mm": 0.0001,
+          "contour_count": 1,
+          "entity_count": 4,
+          "input_entity_count": 1,
+          "material_area_basis": "closed_region",
+          "material_area_mm2": 4800.0,
+          "max_endpoint_gap_mm": 0.0,
+          "method": "analytic-input",
+          "near_tolerance_pairs": {
+            "sample": [],
+            "total": 0,
+            "truncated": false
+          },
+          "open_contour_count": 0,
+          "sampled_segment_count": 4,
+          "source": "input",
+          "unsupported_entities": [],
+          "weldability": {
+            "available": true,
+            "exceeding_pairs": {
+              "sample": [],
+              "total": 0,
+              "truncated": false
+            },
+            "guarantee_scope": "endpoint_risk_flag",
+            "kernel_snap_risk": false,
+            "max_endpoint_gap_mm": 0.0,
+            "note": "max endpoint gap 0 mm is within the 1e-09 mm weld tolerance (endpoint welding only; the feature can still fail for other reasons)",
+            "tolerance_source": "measured_constant",
+            "weld_tolerance_mm": 0.0,
+            "weldable": true
+          }
+        },
+        "section_area_agreement": {
+          "analytic_mm2": 4800.0,
+          "delta_mm2": 0.0,
+          "delta_pct": 0.0,
+          "kernel_mm2": 4800.0,
+          "status": "ok",
+          "threshold_pct": 0.5
+        },
+        "succeeded": true
+      },
+      {
+        "effect_status": "committed",
+        "execution_status": "succeeded",
+        "extrude_depth": {
+          "defaulted_fields": [],
+          "effective_depth_mm": 20.0,
+          "effective_depth_type": "blind",
+          "query_code": 0,
+          "requested_depth_mm": 20.0,
+          "requested_depth_type": "blind",
+          "source": "feature_tree"
+        },
+        "extrude_direction": "positive",
+        "feature_id": 42,
+        "index": 1,
+        "label": "base_block",
+        "material_delta_mm3": 96000.0,
+        "material_effect": "added",
+        "op": "extrude",
+        "succeeded": true,
+        "volume_after_mm3": 96000.0,
+        "volume_before_mm3": 0.0
+      },
+      {
+        "cut_interval_mm": {
+          "max": 20.0,
+          "min": 8.0
+        },
+        "effect_status": "committed",
+        "execution_status": "succeeded",
+        "feature_id": 43,
+        "index": 2,
+        "label": "mount_hole",
+        "material_delta_mm3": -942.477796,
+        "material_effect": "removed",
+        "material_removed_mm3": 942.477796,
+        "op": "hole",
+        "succeeded": true,
+        "volume_after_mm3": 95057.522204,
+        "volume_before_mm3": 96000.0
+      }
+    ],
+    "operations_total": 3,
+    "operations_truncated": false,
+    "part_file": "models/golden/base_block.prt.1",
+    "saved_file_reloaded_and_verified": true,
+    "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "success": true,
+    "toolkit_code": 0,
+    "verify_mode": "final_reload",
+    "volume_mm3": 95057.522204
+  },
+  "revision": 1,
+  "stage": "verified",
+  "status": "succeeded"
+}

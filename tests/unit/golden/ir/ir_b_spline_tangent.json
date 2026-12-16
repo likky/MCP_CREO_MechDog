@@ -1,0 +1,99 @@
+{
+  "assertions": null,
+  "entry": "creo_execute_ir",
+  "model_name": "golden_bspline_tangent",
+  "model_type": "part",
+  "operations": [
+    {
+      "arc_reseat": "off",
+      "bspline_fairness": [
+        {
+          "bbox_overshoot_mm": 3.200964,
+          "curve_overshoot_mm": 0.004735,
+          "entity": "cam_curve",
+          "max_control_polygon_excursion_mm": 3.200964,
+          "overshoot_warning": false,
+          "reference_span_mm": 53.288775,
+          "sign_changes": 1
+        }
+      ],
+      "constraints": [],
+      "dimensioning": "coordinates",
+      "dimensions": [],
+      "endpoint_policy": "report",
+      "entities": [
+        {
+          "construction": false,
+          "control_points": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              9.084891,
+              0.0
+            ],
+            [
+              13.04643,
+              21.63174
+            ],
+            [
+              50.0,
+              19.38638
+            ],
+            [
+              50.0,
+              10.0
+            ]
+          ],
+          "degree": 3,
+          "knots": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.491839,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "name": "cam_curve",
+          "type": "b_spline"
+        },
+        {
+          "construction": false,
+          "end": [
+            50.0,
+            0.0
+          ],
+          "name": "close_right",
+          "start": [
+            50.0,
+            10.0
+          ],
+          "type": "line"
+        },
+        {
+          "construction": false,
+          "end": [
+            0.0,
+            0.0
+          ],
+          "name": "close_bottom",
+          "start": [
+            50.0,
+            0.0
+          ],
+          "type": "line"
+        }
+      ],
+      "input_precision_tolerance_mm": 0.0005,
+      "label": "spline_sk",
+      "offset": 0.0,
+      "op": "sketch",
+      "plane": "XY",
+      "snap_endpoints": false
+    }
+  ]
+}

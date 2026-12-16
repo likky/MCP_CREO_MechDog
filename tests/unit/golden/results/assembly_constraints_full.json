@@ -1,0 +1,64 @@
+{
+  "code": 0,
+  "message": "Assembly saved, reloaded and verified",
+  "operations": [
+    {
+      "constraint_placement": {
+        "constraint_count": 1,
+        "status": "solved",
+        "transform": [
+          [
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            10
+          ],
+          [
+            0,
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "effect_status": "committed",
+      "execution_status": "succeeded",
+      "feature_id": 15,
+      "index": 0,
+      "label": "comp_a",
+      "op": "assemble_component",
+      "succeeded": true
+    },
+    {
+      "effect_status": "committed",
+      "exact_check_available": true,
+      "execution_status": "succeeded",
+      "has_interference": false,
+      "index": 1,
+      "interference_count": 0,
+      "label": null,
+      "method": "exact",
+      "op": "check_interference",
+      "pro_fit_code": 0,
+      "succeeded": true,
+      "total_interference_volume_mm3": 0.0
+    }
+  ],
+  "part_file": "models/golden/top_asm.asm.1",
+  "saved_file_reloaded_and_verified": true,
+  "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  "success": true,
+  "toolkit_code": 0
+}

@@ -1,0 +1,145 @@
+{
+  "created_at": "<VOLATILE>",
+  "detail": "compact",
+  "finished_at": "<VOLATILE>",
+  "full_detail_hint": "Compact omits raw logs and unnamed blocks. Use creo_get_job(job_id, detail=\"full\", section=\"operations_result\", limit=50, cursor=<next_cursor>) for every operation record; omit section for the whole view, or use section=operations_input/result_entries for the other pages.",
+  "full_result_available": true,
+  "job_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "kind": "generic",
+  "message": "Dry-run preview completed without model changes",
+  "model_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "operation_count": 2,
+  "readonly": true,
+  "result": {
+    "code": 0,
+    "inspection": {
+      "body_counts": null,
+      "counts": {
+        "bodies": null,
+        "components": null,
+        "edges": null,
+        "features": null,
+        "quilts": null,
+        "surfaces": null
+      },
+      "inspection_available": false,
+      "surface_areas_available": null,
+      "surface_areas_state": "unknown"
+    },
+    "message": "Dry-run preview completed without model changes",
+    "operations": [
+      {
+        "degenerate_full_round": {
+          "detected": true,
+          "pair_count": 1,
+          "pairs": [
+            {
+              "edge_a": 101,
+              "edge_b": 102,
+              "wall_width_mm": 2.0
+            }
+          ]
+        },
+        "dry_run": true,
+        "edge_filter_matches": [
+          {
+            "excluded_coplanar_count": 0,
+            "excluded_tangent_count": 2,
+            "expected_count": 25,
+            "expected_count_mode": "exact",
+            "matched_count": 25,
+            "matched_edge_ids": {
+              "sample": [
+                101,
+                102,
+                103,
+                104,
+                105,
+                106,
+                107,
+                108,
+                109,
+                110,
+                111,
+                112,
+                113,
+                114,
+                115,
+                116,
+                117,
+                118,
+                119,
+                120
+              ],
+              "total": 25,
+              "truncated": true
+            },
+            "reference_index": 0
+          }
+        ],
+        "effect_status": "no_effect",
+        "execution_status": "succeeded",
+        "index": 0,
+        "label": "dry_top",
+        "op": "round",
+        "precheck": {
+          "estimated_material_delta_mm3": -12.345,
+          "half_thickness_note": "Split twin edges across separate features.",
+          "half_thickness_warning": true,
+          "half_thickness_warning_source": "adjacent_wall_span",
+          "min_adjacent_wall_width_mm": 2.0,
+          "non_tangent_edge_count": 23,
+          "non_tangent_total_length_mm": 120.5,
+          "suggested_expected_material_delta_mm3": {
+            "max": -8.5,
+            "min": -16.0
+          },
+          "suggested_group_sizes": [
+            2,
+            2
+          ],
+          "suggested_groups_count": 2,
+          "tangent_edge_count": 2,
+          "tangent_edge_ids": [
+            120,
+            121
+          ],
+          "thin_wall_edge_count": 2,
+          "thin_wall_edge_ids": [
+            101,
+            102
+          ],
+          "twin_pair_count": 1
+        },
+        "resolved_count": 25,
+        "succeeded": true
+      },
+      {
+        "dry_run": true,
+        "effect_status": "no_effect",
+        "execution_status": "succeeded",
+        "index": 1,
+        "label": "dry_chamfer",
+        "op": "chamfer",
+        "precheck": {
+          "estimated_material_delta_mm3": -5.0,
+          "half_thickness_warning": false,
+          "non_tangent_edge_count": 1,
+          "non_tangent_total_length_mm": 40.0,
+          "tangent_edge_count": 0,
+          "tangent_edge_ids": []
+        },
+        "resolved_count": 1,
+        "succeeded": true
+      }
+    ],
+    "operations_total": 2,
+    "operations_truncated": false,
+    "saved_file_reloaded_and_verified": false,
+    "success": true,
+    "toolkit_code": 0
+  },
+  "revision": 1,
+  "stage": "verified",
+  "status": "succeeded"
+}

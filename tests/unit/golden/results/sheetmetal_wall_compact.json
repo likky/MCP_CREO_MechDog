@@ -1,0 +1,67 @@
+{
+  "created_at": "<VOLATILE>",
+  "detail": "compact",
+  "finished_at": "<VOLATILE>",
+  "full_detail_hint": "Compact omits raw logs and unnamed blocks. Use creo_get_job(job_id, detail=\"full\", section=\"operations_result\", limit=50, cursor=<next_cursor>) for every operation record; omit section for the whole view, or use section=operations_input/result_entries for the other pages.",
+  "full_result_available": true,
+  "job_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "kind": "generic",
+  "message": "Sheetmetal planar wall saved, reloaded and verified",
+  "model_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "operation_count": 1,
+  "readonly": false,
+  "result": {
+    "code": 0,
+    "expected_volume_mm3": 19200.0,
+    "inspection": {
+      "body_counts": null,
+      "counts": {
+        "bodies": null,
+        "components": null,
+        "edges": null,
+        "features": null,
+        "quilts": null,
+        "surfaces": null
+      },
+      "inspection_available": false,
+      "surface_areas_available": null,
+      "surface_areas_state": "unknown"
+    },
+    "message": "Sheetmetal planar wall saved, reloaded and verified",
+    "operations": [
+      {
+        "effect_status": "committed",
+        "execution_status": "succeeded",
+        "feature_id": 7,
+        "index": 0,
+        "label": "base_wall",
+        "op": "sheetmetal_planar_wall",
+        "succeeded": true
+      }
+    ],
+    "operations_total": 1,
+    "operations_truncated": false,
+    "part_file": "models/golden/sheetmetal_wall.prt.1",
+    "planar_wall": {
+      "direction": "positive",
+      "length": 120.0,
+      "origin": [
+        0.0,
+        0.0
+      ],
+      "profile": false,
+      "profile_area_mm2": null,
+      "sketch": "base_wall_sk",
+      "thickness": 2.0,
+      "width": 80.0
+    },
+    "saved_file_reloaded_and_verified": true,
+    "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "success": true,
+    "toolkit_code": 0,
+    "volume_mm3": 19200.0
+  },
+  "revision": 1,
+  "stage": "verified",
+  "status": "succeeded"
+}

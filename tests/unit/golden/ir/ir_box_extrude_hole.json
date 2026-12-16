@@ -1,0 +1,74 @@
+{
+  "assertions": {
+    "require_solid": true
+  },
+  "entry": "creo_execute_ir",
+  "model_name": "golden_block_hole",
+  "model_type": "part",
+  "operations": [
+    {
+      "arc_reseat": "off",
+      "constraints": [],
+      "dimensioning": "coordinates",
+      "dimensions": [],
+      "endpoint_policy": "report",
+      "entities": [
+        {
+          "construction": false,
+          "max": [
+            40.0,
+            30.0
+          ],
+          "min": [
+            -40.0,
+            -30.0
+          ],
+          "name": "rect",
+          "type": "rectangle"
+        }
+      ],
+      "input_precision_tolerance_mm": 0.0005,
+      "label": "base_block_sk",
+      "offset": 0.0,
+      "op": "sketch",
+      "plane": "XY",
+      "snap_endpoints": false
+    },
+    {
+      "both_sides": false,
+      "cut_side": "inside",
+      "depth": 20.0,
+      "depth_type": "blind",
+      "direction": "positive",
+      "into_material": false,
+      "label": "base_block",
+      "mode": "add",
+      "new_body": false,
+      "op": "extrude",
+      "sketch": "base_block_sk",
+      "thin_side": "both"
+    },
+    {
+      "depth": 12.0,
+      "diameter": 10.0,
+      "flip": false,
+      "label": "mount_hole",
+      "offset1": 15.0,
+      "offset2": -10.0,
+      "op": "hole",
+      "placement": {
+        "face": "top",
+        "feature": "base_block",
+        "kind": "feature_face"
+      },
+      "reference1": {
+        "axis": "x",
+        "kind": "datum_plane"
+      },
+      "reference2": {
+        "axis": "y",
+        "kind": "datum_plane"
+      }
+    }
+  ]
+}

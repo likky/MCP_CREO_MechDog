@@ -1,0 +1,84 @@
+{
+  "assertions": null,
+  "entry": "creo_execute_plan",
+  "model_name": "golden_assembly",
+  "model_type": "assembly",
+  "operations": [
+    {
+      "constraints": [],
+      "label": "base_part",
+      "op": "assemble_component",
+      "placement": "fixed",
+      "rotation": [
+        0.0,
+        0.0,
+        90.0
+      ],
+      "source_model_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "translation": [
+        10.0,
+        20.0,
+        0.0
+      ]
+    },
+    {
+      "constraints": [
+        {
+          "assembly_component": "base_part",
+          "assembly_reference": {
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "kind": "geometry_selector",
+            "points_mm": [
+              [
+                0.0,
+                0.0,
+                10.0
+              ]
+            ],
+            "target": "surface",
+            "tolerance_mm": 0.01
+          },
+          "assembly_side": "yellow",
+          "component_reference": {
+            "axis": [
+              0.0,
+              0.0,
+              -1.0
+            ],
+            "kind": "geometry_selector",
+            "points_mm": [
+              [
+                0.0,
+                0.0,
+                0.0
+              ]
+            ],
+            "target": "surface",
+            "tolerance_mm": 0.01
+          },
+          "component_side": "yellow",
+          "offset": 0.0,
+          "type": "mate"
+        }
+      ],
+      "label": "top_part",
+      "op": "assemble_component",
+      "placement": "constraints",
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "source_model_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ]
+}

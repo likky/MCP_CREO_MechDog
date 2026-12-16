@@ -1,0 +1,40 @@
+{
+  "code": 0,
+  "expected_volume_mm3": 19200.0,
+  "message": "Sheetmetal planar wall saved, reloaded and verified",
+  "operations": [
+    {
+      "direction": "positive",
+      "effect_status": "committed",
+      "execution_status": "succeeded",
+      "feature_id": 7,
+      "index": 0,
+      "label": "base_wall",
+      "length": 120.0,
+      "op": "sheetmetal_planar_wall",
+      "succeeded": true,
+      "thickness": 2.0,
+      "volume_mm3": 19200.0,
+      "width": 80.0
+    }
+  ],
+  "part_file": "models/golden/sheetmetal_wall.prt.1",
+  "planar_wall": {
+    "direction": "positive",
+    "length": 120.0,
+    "origin": [
+      0.0,
+      0.0
+    ],
+    "profile": false,
+    "profile_area_mm2": null,
+    "sketch": "base_wall_sk",
+    "thickness": 2.0,
+    "width": 80.0
+  },
+  "saved_file_reloaded_and_verified": true,
+  "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "success": true,
+  "toolkit_code": 0,
+  "volume_mm3": 19200.0
+}

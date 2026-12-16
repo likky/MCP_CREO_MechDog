@@ -1,0 +1,114 @@
+{
+  "assertions": null,
+  "entry": "creo_execute_ir",
+  "model_name": "golden_dressup_dry_run",
+  "model_type": "part",
+  "operations": [
+    {
+      "arc_reseat": "off",
+      "constraints": [],
+      "dimensioning": "coordinates",
+      "dimensions": [],
+      "endpoint_policy": "report",
+      "entities": [
+        {
+          "construction": false,
+          "max": [
+            40.0,
+            25.0
+          ],
+          "min": [
+            -40.0,
+            -25.0
+          ],
+          "name": "rect",
+          "type": "rectangle"
+        }
+      ],
+      "input_precision_tolerance_mm": 0.0005,
+      "label": "base_block_sk",
+      "offset": 0.0,
+      "op": "sketch",
+      "plane": "XY",
+      "snap_endpoints": false
+    },
+    {
+      "both_sides": false,
+      "cut_side": "inside",
+      "depth": 20.0,
+      "depth_type": "blind",
+      "direction": "positive",
+      "into_material": false,
+      "label": "base_block",
+      "mode": "add",
+      "new_body": false,
+      "op": "extrude",
+      "sketch": "base_block_sk",
+      "thin_side": "both"
+    },
+    {
+      "dry_run": true,
+      "label": "top_fillet",
+      "op": "round",
+      "references": [
+        {
+          "edge": {
+            "exclude_tangent_edges": true,
+            "kind": "edge_filter",
+            "on_face": {
+              "kind": "plane",
+              "normal": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "offset": 20.0
+            }
+          }
+        }
+      ],
+      "size": 2.0
+    },
+    {
+      "dry_run": true,
+      "label": "front_chamfer",
+      "op": "chamfer",
+      "references": [
+        {
+          "edge": {
+            "adjacent_normals": [
+              [
+                0.0,
+                0.0,
+                1.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0
+              ]
+            ],
+            "bbox_mm": {
+              "max": [
+                41.0,
+                26.0,
+                21.0
+              ],
+              "min": [
+                -41.0,
+                24.0,
+                19.0
+              ]
+            },
+            "kind": "semantic_ref",
+            "length_mm": 80.0,
+            "length_tolerance_mm": 0.1,
+            "target": "edge",
+            "tolerance_mm": 0.05
+          }
+        }
+      ],
+      "size": 1.5
+    }
+  ]
+}
