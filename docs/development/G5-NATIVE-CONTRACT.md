@@ -4,6 +4,8 @@
 
 本文件是 Q08–Q10 的唯一接口依据。**未经本文件冻结的原生元素树、引用形态、测量字段和单位语义，三个任务都不得自行实现**；需要改动时先改本文件，再改代码。
 
+2026-12-16 整理：§0.2–0.4、§7、§9 的过程记录已压缩为结论表，完整原文见 `git show c7cb797a:docs/development/G5-NATIVE-CONTRACT.md`；§1、§3–§6 的契约正文未改动。
+
 ## 0. 范围与证据边界
 
 | 项 | 内容 |
@@ -31,31 +33,18 @@
 
 ### 0.2 S02/S03 实施状态（2026-11-04）
 
-- `surface_trim`（S02）与 `quilt_merge`（S03）的 schema、原生模块、驱动离线用例已完成并编译通过；两者都**已注册但列入 `UNAVAILABLE_OPERATIONS`**：`server.py` 把对应工具从 MCP 面移除，`require_available` 在提交前拒绝。**因此它们对客户端仍不可用，不构成已公开能力。**
-- 未验证项保持不变：§2.3/§2.4 的树在实机再生结果、§4.4.2 的真实面积/位置、§4.5 的 `keep_side` 法向绑定（P3）、修剪/合并结果保存重载后能否被 `thicken` 消费、失败回滚表现。
-- §4.4.2 的质心字段（`target_centroid`/`kept_centroid`/`signed_offset_mm`）在本机没有可依据的 quilt 质心查询，实现**一律返回 null 并附原因**，不用外框中心估算；P3 回填前也不做"方向矛盾即失败"的强制判定。
+- `surface_trim`（S02）与 `quilt_merge`（S03）的 schema、原生模块和离线用例当日完成；实施时两者均列入 `UNAVAILABLE_OPERATIONS`。其后 `surface_trim` 随 P3 回填解除（§0.3），`quilt_merge` 的现状见 §2.4 与 §3.4。
 
 ### 0.3 S02 P3 实机回填（2026-11-04）
 
-环境：本机 Windows x64 / Creo 12.4.0.0 / 匹配 SDK，单会话串行。
-
-- **`keep_side` 绑定已实测**（§4.5）：`one` 保留工具法向正侧、`two` 保留负侧；决定性元素是 `PRO_E_MATERIAL_SIDE`，`PRO_E_PRIMARY_QLTSIDE` 单独不改变保留区域。`surface_trim` 已从 `UNAVAILABLE_OPERATIONS` 移除，成为公开算子；`quilt_merge` 仍在门禁内。
-- **基准面引用写法事故（已修）**：`{kind:'datum_plane',label:'RIGHT'}` 被几何解析分支接受但**丢弃 label**，默认轴过滤（axis z、offset 0）选中 TOP，修剪平面落在别处并停在 `PRO_FEAT_UNREGENERATED`（status 6）。现在 Python 契约与原生 `resolve()` 都拒绝几何类引用上的 label，只允许 `{kind:'datum_feature',label:...}` 携带标签。
-- **修剪失败可诊断**：再生失败分支回写 `regeneration`（`feature_status`、`feature_id`、`target_quilt_id`、`tool_kind`、两侧枚举值、结果特征的 quilt 访问码），失败消息带同一组数值；`area_before/after`、`kept_quilt_*` 等测量字段在失败记录里保持可见。
-- **仍未验证**：修剪结果在保存重载后被 `thicken` 消费、质心判据（本机无 quilt 质心查询）、失败回滚的实机表现、`quilt_merge` 全套实机项。证据：`build/live_trim_report.json`、`build/surface_chain/20261104-094447-635200/report.json`（jobs `247f76de…`、`7ae993e6…`）。
+- Creo 12.4.0.0 实测 `keep_side` 绑定（§4.5）：`one` 保留工具法向正侧、`two` 保留负侧，决定性元素是 `PRO_E_MATERIAL_SIDE`；`surface_trim` 由此解除门禁。
+- 修复了一处引用事故：几何类引用（如 `{kind:'datum_plane',label:'RIGHT'}`）上的 `label` 曾被解析分支丢弃，导致修剪面落错位置并停在 `PRO_FEAT_UNREGENERATED`；现在只允许 `{kind:'datum_feature',label:...}` 携带标签。
+- 再生失败分支回写 `regeneration` 诊断（`feature_status`、`feature_id`、`target_quilt_id`、`tool_kind`、两侧枚举值、quilt 访问码）。
 
 ### 0.4 H06 保留侧测量回填（2026-11-07，DEV-074）
 
-- §4.5 的 `target_centroid`/`kept_centroid` 不再因为“`ProQuilt` 没有质心查询”而恒为 null：
-  `ProQuiltSurfaceVisit` 暴露成员面，`ProSurfaceTessellationGet`（`ProSurface.h:701`）返回**修剪后**面的三角网格，
-  据此可算面片面积加权质心、轴对齐 bbox 与绕向对齐的平均法向。实现唯一归属
-  `native/surface_measure.h` 的 `RegionGeometry`/`quilt_region_geometry`（§4.7 的扩展由集成人在 H06 收取）。
-- `surface_trim` 新增字段：`centroid_delta_mm`、`target_bbox_mm`/`kept_bbox_mm`、`target_direction`/`kept_direction`
-  及各自的 `*_status`。非平面区域 `target_direction`/`kept_direction` 为 null，`reason="region_not_planar"`；
-  单位比例未知时质心/bbox 保持 null（`scale_to_mm_known=false`），不填 0。
-- `tool_normal` 对平面 quilt 工具给出实测面法向，`tool_normal_source` 区分 `datum_plane_axis` 与
-  `tool_quilt_face_normal`；只有符号可锚定的基准面工具发布 `signed_offset_mm`，其余保持 null 并给原因。
-- §4.5 的“矛盾即失败”在 `tool_normal` 可锚定且两侧质心可读时生效；实测 `one`→正、`two`→负。
+- `target_centroid`/`kept_centroid` 不再恒为 null：`ProQuiltSurfaceVisit` 加 `ProSurfaceTessellationGet`（修剪后三角网格）给出面积加权质心、轴对齐 bbox 与平均法向，实现在 `native/surface_measure.h` 的 `RegionGeometry`/`quilt_region_geometry`。
+- `surface_trim` 新增 `centroid_delta_mm`、`target_bbox_mm`/`kept_bbox_mm`、`target_direction`/`kept_direction` 及配套 `*_status`；非平面区域方向为 null（`region_not_planar`），单位比例未知时质心/bbox 为 null。`tool_normal_source` 区分 `datum_plane_axis` 与 `tool_quilt_face_normal`。
 
 ---
 
@@ -226,7 +215,7 @@
 
 **实现状态（2026-11-07）：** 本节边界已按原样交付为 `surface_loft` / `creo_surface_loft`，Creo 12.4 实机验收见 §9.4；上表"首版明确拒绝"的各参数在 schema 层直接拒绝，不走原生降级。
 
-**2026-11-11 更正（FEAT-065）：** 上表「截面数恰好 2 条、≥3 拒绝」「插值只取 straight、smooth 拒绝」「截面来源一条曲线」三行是 0.21.0 之前的首版口径，已被 [FEAT-065](../work-items/FEAT-065.md) 取代，原文保留不改：M1（0.21.0）放开为 2—32 截面，两截面直纹（`straight`），三截面以上是一张通过全部截面的光滑面，必须写 `smooth`（两截面也接受 `smooth`）；M2（0.21.0）增加 2—8 条第二方向导线；草图截面可以是两条曲线组成的一个闭合轮廓。M3（开发分支，Creo 12.4 实机未验收）允许截面/导线引用已有曲线或边、首末截面为收敛点。连续性一行仍然成立：M4 的 `boundary_conditions` 字段已登记但在提交前被门禁拒绝，见 §2.1a。**同日实机后再更正**：M3 四种来源已在 Creo 12.4.0.0 实机验收；M4 开放首/末截面上的 `tangent`（边来源），曲率、法向和导线边界仍拒绝，见 §2.1a 的 T2b 实测回填。
+**2026-11-11 更正（FEAT-065）：** 上表前三行是 0.21.0 之前的首版口径，已被 [FEAT-065](../work-items/FEAT-065.md) 取代，原文保留不改。现行规则：`sections` 2—32 张，两截面直纹（`straight`），三截面以上是一张光滑面并写 `smooth`；可带 2—8 条第二方向导线；草图截面可以是两条曲线组成的一个闭合轮廓，也可引用已有曲线、边或首末收敛点（Creo 12.4.0.0 已实机验收）；只开放首/末截面的 `tangent`，曲率、法向和导线边界仍拒绝，见 §2.1a。
 
 ### 3.2 project_curve
 
@@ -684,88 +673,15 @@ joined 缝 ⇒ `closed`；无任何成员缝 ⇒ `open` + `no_member_seam_candid
 
 ## 7. 实机原生探针清单（供集成人在获批串行窗口执行）
 
-**本任务未执行下列任何探针。** 探针必须串行、单个模型、单次连接执行；每次探针独立记录结论"**可行** / **路线不成立** / **未验证**"，并把原始证据（元素树抽取、几何读数、原始错误码）写入报告。
+三个探针已于 2026-11-01 至 11-07 在 Creo 12.4.0.0 执行完毕，结果与交付路线见 §9 和 §2；这里只保留每个探针的目标与判定口径，供日后换 SDK 版本复跑时对照。
 
-### P1 — surface_loft 元素树探针（目标：边界混合树）
+| 探针 | 目标 | 构造与候选树 | 通过判据 | 失败时只阻断 |
+| --- | --- | --- | --- | --- |
+| P1 surface_loft | 判定 `Probbl.h` 边界混合树能否用两个平行直线截面创建并读出面积（O1） | z=0 / z=20 两条 40 mm 直线草图；`PRO_FEAT_DATUM_SURF` + `PRO_USE_SURFS` + `PRO_E_DTM_SRF_TYPE_BND_BLEND`，每截面一个 chain holder | 面积 800.0 mm²（±0.5）；特征为 datum surface 且恰有 1 个 quilt 几何项；抽取树（`ProFeatureElemtreeExtract`）与 §2.1 骨架的差异清单 | Q08 |
+| P2 project_curve | 判定 COPYTRIM 族（`PRO_E_COPYTRIM_QUILT` 等）能否构成可创建的特征树，并确定 `side` 的物理含义 | 圆柱面 quilt + 沿 Z 的 30 mm 源线；`PRO_FEAT_CURVE` + `PRO_E_COPYTRIM_CURVE_DATA`；失败时记录原始 `ProError`/`ProErrorlist` 后再试 `PRO_CURVE_TYPE_INTSRF` / `PRO_CURVE_TYPE_TWO_PROJ` 变体 | 长度 30.0 mm（±0.5）；产出曲线不是源曲线的回显；两次 `side` 端点不同 | Q09（含"投影曲线作 trim 工具"子路径）；不得用 body 布尔或曲面求交冒充投影 |
+| P3 surface_trim | 判定 use-quilt 变体能否成功，并确定 `one`/`two` 与工具法向的绑定 | 40×20 `surface_fill` + 过 x=20 的基准面；`PRO_FEAT_CUT` + `PRO_E_SRF_TRIM_TYPE` = `PRO_SURF_TRIM_USE_QLT`，两次分别取 `PRO_TRIM_PRIM_QLT_SIDE_ONE` / `_TWO` | `area_before_mm2`=800.0，两次 `area_after_mm2` 各 400.0（±0.5）且守恒；`signed_offset_mm` 符号相反 | Q10；绑定回填前不得公开 `keep_side` |
 
-- **探针目标**：判定 `Probbl.h` 的边界混合树能否用两个直线截面在执行器内直接 `ProFeatureCreate` 成功，并读出面积。
-- **创建什么**：
-  1. 新建 part（`creo_new_part`）。
-  2. 两个**独立直线草图**（非闭合）：`S0` 在 z=0，`S1` 在 z=20，两线平行且各长 40（O1 构造）。
-  3. 用候选树（§2.1）尝试创建 `PRO_FEAT_DATUM_SURF` + `PRO_USE_SURFS` + `PRO_E_DTM_SRF_TYPE=PRO_E_DTM_SRF_TYPE_BND_BLEND`，`PRO_E_BNBLN_1DIR/PRO_E_BNBLN_DIR_CURVES` 内放两个 chain holder，每个装一条曲线。
-- **抽取什么**：
-  - 成功后 `ProFeatureElemtreeExtract` 抽取**实际创建出来的元素树**，逐节点与 §2.1 骨架对照，记录实际出现/缺失/多出的元素 ID（**按符号名记录**）。
-  - `ProSurfaceAreaEval` / `ProContourAreaEval` 读面积；`ProFeatureTypeGet` 读特征类型；`ProFeatureGeomitemVisit` 读 quilt 几何项数量。
-- **比较什么**：
-  - 面积 == 800.0 mm²（±0.5）。
-  - 特征类型 == `PRO_FEAT_DATUM_SURF`；quilt 几何项恰好 1 个。
-  - 抽取树与 §2.1 骨架的差异清单。
-  - `PRO_E_BLEND_TYPE` 的实际取值（回填 §2.1）。
-- **结论判定**：
-  - **可行** → 回填 §2.1 实际树，回填 §3.1 的 straight 语义；Q08 可开工。
-  - **路线不成立** → 只阻断 surface_loft（Q08）；Q09/Q10 不受阻。
-  - **未验证** → 不得据此开工，也不得据此宣布不可行。
-
-### P2 — project_curve 元素树探针（目标：COPYTRIM 族可用性）
-
-- **探针目标**：判定 COPYTRIM 族（`PRO_E_COPYTRIM_*`）能否构成可创建的特征树，并确定 `side` 的物理含义。
-- **创建什么**：
-  1. 新建 part；用 `extrude{mode:"surface"}` 造出圆柱面 quilt（O2 构造）。
-  2. 造出源直线曲线（沿 Z，长 30，x=15）。
-  3. 用候选树（§2.2）尝试创建 `PRO_FEAT_CURVE` + `PRO_E_COPYTRIM_CURVE_DATA`（含 `PRO_E_COPYTRIM_QUILT` 与 `PRO_E_COPYTRIM_CURVE_TBL`/`PRO_E_COPYTRIM_CURVE`）。
-  4. 若第 3 步失败：**记录原始 `ProError` 与 `ProErrorlist` 逐项 element/type/error**（`native/geometry.cpp` 的 `errors()`），再尝试 `ProDtmCrv.h` 的 `PRO_CURVE_TYPE_INTSRF` / `PRO_CURVE_TYPE_TWO_PROJ` 变体，并**明确记录该变体语义不同**。
-- **抽取什么**：
-  - 实际元素树（`ProFeatureElemtreeExtract`）+ 原始错误码。
-  - 产出曲线几何 ID、`ProCurveLengthEval` 长度、`ProCurveXyzdataEval` 端点。
-  - `side="positive"` 与 `side="negative"` 两次的端点差异（用于回填 §4.3 的方向绑定）。
-- **比较什么**：
-  - 长度 == 30.0 mm（±0.5）；端点 z 差 == 30.0（±0.5）；端点径向距离 == 10.0（±0.5）。
-  - **产出曲线与源曲线不同**（端点径向距离 10 ≠ 15）——否则判定"没有真正投影"。
-  - 两次 `side` 的端点必须分处圆柱两侧（若相同，说明 `side` 未生效）。
-- **结论判定**：
-  - **可行** → 回填 §2.2 实际树与 §4.3 的 `side` 绑定；Q09 可开工。
-  - **路线不成立** → **只阻断 Q09（project_curve）**；Q10 的 trim 仍可开工，但"投影曲线作为 trim 工具"的子路径一并阻断；**不得用 body 布尔或曲面求交冒充投影曲线**。
-
-#### P2 实测结论（2026-11-04，S04）
-
-- COPYTRIM 族：三个候选树全部被 `ProFeatureWithoptionsCreate` 拒绝（-1）；PROJ_CRV 族四个候选树同样全部拒绝。
-  `ProCurveType` 无投影类型值，`PRO_PROJ_*` 只存在于 `ProElemId.h`。**COPYTRIM/PROJECT 路线不成立**（明细见 §2.2.1）。
-- 替代路线：`ProDtmCrv.h` INTERSECT 树本身可用（`REF_TYPE` 取 `PRO_CURVE_TYPE_INTSRF`），配合"源草图沿方向
-  扫掠出的辅助面"构成真正的投影（明细见 §2.2.2）。这不是用曲面求交冒充投影：扫掠面由源曲线本身产生，
-  交线逐点等于源曲线沿该方向的投影。
-- 实机结果（`build/_live_project_probe2.py`，模型 `e7aadca24d66462c83d4139744b735bf` 等）：
-  源直线 (5,10,10)-(35,10,10)、方向 -Z、目标 z=0 平面 quilt → 曲线长度 **30.000 mm**，
-  端点 **(5,10,0)/(35,10,0)**，作业 `saved_file_reloaded_and_verified=true`；
-  源圆弧（半径 8，圆心 (20,10,10)，0°→180°）→ 长度 **25.133 mm**（π·8），端点 **(12,10,0)/(28,10,0)**；
-  `side="positive"`（方向 +Z，目标在背侧）被拒，消息含 `target quilt lies behind the source curve`。
-- **未实测**：多分支拒绝、非平面目标、方向与草图法向不平行的拒绝、圆柱面目标（O2b 仍待定义）。
-
-### P3 — surface_trim 元素树探针（目标：keep_side 物理语义）
-
-- **探针目标**：判定 `ProTrim.h` 的 use-quilt 变体能否成功，并确定 `one`/`two` 与工具法向的绑定。
-- **创建什么**：
-  1. 新建 part；`surface_fill` 一个 40 × 20 平面矩形（O3 构造）。
-  2. 建一张过 x=20、法向 +X 的基准面作工具。
-  3. 用候选树（§2.3）创建 `PRO_FEAT_CUT` + `PRO_USE_SURFS` + `PRO_E_SRF_TRIM_TYPE`/`PRO_E_SURF_TRIM_TYPE` = `PRO_SURF_TRIM_USE_QLT`，`PRO_E_TRIM_QUILT` = 目标 quilt，`PRO_E_STD_USEQLT_QLT` = 基准面，`PRO_E_MATERIAL_SIDE` = `PRO_TRIM_MATL_SIDE_ONE`，`PRO_E_PRIMARY_QLTSIDE` = `PRO_TRIM_PRIM_QLT_SIDE_ONE`，`PRO_E_KEEP_TRIM_SURF_OPT` = `PRO_KEEP_TRIM_SURF_OPT_NO`。
-  4. 重复一次，`PRO_E_PRIMARY_QLTSIDE` = `PRO_TRIM_PRIM_QLT_SIDE_TWO`。
-- **抽取什么**：
-  - 实际元素树 + 原始错误码。
-  - 两次结果的保留 quilt 几何 ID、面积（`ProContourAreaEval`）、工具法向、目标/保留区域质心。
-- **比较什么**：
-  - `area_before_mm2` == 800.0（±0.5）；两次 `area_after_mm2` 均 == 400.0（±0.5）；两者之和 == `area_before_mm2`（±1.0）。
-  - 两次 `kept_quilt_id` **不同**。
-  - 两次 `signed_offset_mm` **符号相反**（用于回填 §4.5 的 `one`/`two` 绑定）。
-- **结论判定**：
-  - **可行** → 回填 §2.3 实际树与 §4.5 的 `one`/`two` 绑定；Q10 可开工。
-  - **路线不成立** → **只阻断 Q10**；Q08/Q09 不受阻。
-  - `one`/`two` 绑定在回填前，**不得公开 `keep_side`**（§3.3）。
-
-### 探针通用纪律
-
-- 三个探针**串行**执行，一个失败立即停；不得并发、不得重提已受理 job。
-- 不得启动/结束/重启 Creo，不清 unknown 保护，不占用其他工作树的通道。
-- 每次探针必须记录：`job_id`、`model_id`、revision、实际创建树的符号名清单、几何读数、原始错误码、是否保存重载、结论三态。
-- 探针报告写进新目录（不覆盖历史），并附受测源码指纹与 dirty 状态。
+结论三态为**可行 / 路线不成立 / 未验证**；**未验证**不得据此开工，也不得据此宣布不可行。探针串行、单模型、单次连接执行，一个失败立即停；不得启动/结束/重启 Creo，不清 unknown 保护，不占用其他工作树的通道。每次记录 `job_id`、`model_id`、revision、创建树的符号名清单、几何读数、原始错误码、是否保存重载和结论，报告写入新目录并附受测源码指纹与 dirty 状态。
 
 ---
 
@@ -789,93 +705,56 @@ joined 缝 ⇒ `closed`；无任何成员缝 ⇒ `open` + `no_member_seam_candid
 
 ## 9. 2026-11-01 实机探针结果（P1–P3）
 
-环境：Creo 12.4.0.0 / Toolkit x86e_win64 / 本机匹配 SDK；提交 `807cf22` + 实机修复（`native/preview.h` 合并截断、三点定面约束校验改为数组计数、`generate_constants.py` 增补 `Probbl.h`/`ProTrim.h`/`ProStdSection.h`/`ProMerge.h`）。探针通过 `creo_create_feature_tree` 低层入口逐条构造候选树，串行执行；每次新零件、单作业。
+环境：Creo 12.4.0.0 / Toolkit x86e_win64 / 本机匹配 SDK。探针经 `creo_create_feature_tree` 低层入口逐条构造候选树，串行执行，每次新零件、单作业。
 
-| 探针 | 前置 | 创建结果 | 抽取/状态 | 判定 |
-| --- | --- | --- | --- | --- |
-| P1 surface_loft | 两个平行直线草图（z=0 / z=20，各 40 mm），由 `feature_geometry` 取到真实曲线 id 44/52 | `ProFeatureWithoptionsCreate=0` | 生成特征 54 `P1_BLEND`，type 942（datum surface），**status 6 = `PRO_FEAT_UNREGENERATED`，无 geometry item**；无 `ProErrorlist` 内容 | **路线不成立**（本次树未能再生） |
-| P2 project_curve | 圆柱面 quilt + 沿 Z 源直线（feature_geometry 取曲线 73） | 作业 `68a4ec1edb8f42a8866bb9d9645ce64d` 失败 | `ProFeatureWithoptionsCreate` 失败；COPYTRIM 候选树未被接受 | **路线不成立** |
-| P3 surface_trim | 40×20 `surface_fill` quilt + 过 x=20 基准面 | `ProFeatureWithoptionsCreate=0`（两次，含补 `PRO_E_BODY`） | 生成特征 87 `P3_ONE`，type 916（cut），**status 6 = `PRO_FEAT_UNREGENERATED`，无 geometry item** | **路线不成立**（本次树未能再生） |
+| 探针 | 创建结果 | 判定 |
+| --- | --- | --- |
+| P1 surface_loft | 创建返回 0，但特征停在 `PRO_FEAT_UNREGENERATED`（status 6），无 geometry item，无可读 `ProErrorlist` | 路线不成立（创建前手写默认值的树未能再生） |
+| P2 project_curve | `ProFeatureWithoptionsCreate` 失败，COPYTRIM 候选树未被接受 | 路线不成立 |
+| P3 surface_trim | 创建返回 0，特征同样停在 status 6，无 geometry item | 路线不成立 |
 
-**结论与影响（2026-11-01）：**
-
-- 三棵候选树均未产生可再生的健康特征；P1/P3 的特征停在 `PRO_FEAT_UNREGENERATED`，没有可读 `ProErrorlist`，不能据此宣称“元素树路线可行”。
-- `PRO_E_CTRL_PTS`/`PRO_E_BLEND_TYPE`、`PRO_E_BNBLN_TAN_COND_TYPE`（`TAN_COND_FREE` 无符号定义）与 trim 的 body/side 组合仍是未定项；本次没有继续试错，避免把未经证明的树写进公开实现。
-- **Q08 / Q09 / Q10 均不开工**，直到重新取得“可行”证据并回填 §2/§3/§4。Q08 只受 P1 阻断，Q09 只受 P2 阻断，Q10 只受 P3 阻断；本次三项同时不成立。
-- 证据：`build/live-0.11.1/p1_probe.json`、`p2_probe.json`、`p3_probe.json` 及对应 `jobs/*/native.log`（本机忽略目录）。
+**结论与影响（2026-11-01）：** 三棵候选树均未产生可再生的健康特征，不能据此宣称"元素树路线可行"；Q08 / Q09 / Q10 当日均不开工，直到重新取得"可行"证据并回填 §2/§3/§4。`PRO_E_CTRL_PTS`/`PRO_E_BLEND_TYPE` 与 `TAN_COND_FREE` 仍是未定项。
 
 ### 9.1 2026-11-04 S04 复测与交付（project_curve）
 
-环境：Creo 12.4.0.0 / Toolkit x86e_win64 / 本机匹配 SDK；分支 `codex/DEV-067-alphai-plan`；
-`bridge.py build` 重新编译执行器后逐条实机运行（先解除门禁取证，取证后按结论落实发布状态）。
+| 用例 | 结果 | 判定 |
+| --- | --- | --- |
+| 7 个候选投影树（COPYTRIM×3、PROJ_CRV×4） | 全部 `-1` | 族不可用 |
+| 直线投影：源 (5,10,10)-(35,10,10)，方向 -Z，目标 z=0 平面 | 长度 30.000 mm，端点 (5,10,0)/(35,10,0)，保存重载已验证 | 通过 |
+| 圆弧投影：半径 8、圆心 (20,10,10)、0°→180° | 长度 25.133 mm（π·8），端点 (12,10,0)/(28,10,0) | 通过 |
+| 反向投影：`side="positive"`（+Z） | 拒绝：`target quilt lies behind the source curve` | 通过（拒绝即期望） |
 
-| 用例 | 前置 | 结果 | 判定 |
-| --- | --- | --- | --- |
-| 7 个候选投影树 | 40×20 fill + z=10 源草图 + 方向平面 | COPYTRIM×3、PROJ_CRV×4 全部 `-1` | 族不可用 |
-| 直线投影 | 源 (5,10,10)-(35,10,10)，方向 -Z，目标 z=0 | 长度 30.000 mm，端点 (5,10,0)/(35,10,0)，保存重载已验证 | 通过 |
-| 圆弧投影 | 半径 8、圆心 (20,10,10)、0°→180° | 长度 25.133 mm，端点 (12,10,0)/(28,10,0) | 通过 |
-| 反向投影 | 同上但 `side="positive"`（+Z） | 拒绝：`target quilt lies behind the source curve` | 通过（拒绝即期望） |
-
-证据：`build/live_project_probe.json`（7 棵候选树逐条）、`build/live_ref_probe.json`（引用隔离）、
-`build/live_project_probe2.json`（三条几何用例）及对应 `jobs/*/native.log`（本机忽略目录）。
-
-统一驱动 `tools/test_surface_chain.py --case project --live --confirm-session-usable`
-在重启 Creo 会话后跑通（run `20261104-134443-396700`，6 个作业，18 项检查全通过）：
-`session_ready`、直线 30.000 mm/端点精确、圆弧 25.1327 mm/端点精确、两次 `saved_file_reloaded_and_verified`、
-`route=swept_surface_intersect`、`helper_feature_id=95`、`direction_basis=datum_plane_normal`、
-以及 `wrong_side_refused`（`target quilt lies behind the source curve for side 'positive'`）。
-驱动为此修了两处自身缺陷：`wait_ready` 现在只在首次轮询请求一次 retry（否则每次轮询都会重开一个协调器尝试，
-旧状态永远停在 active 相位），提交用作业自身回报的 revision，不再额外发只读刷新作业占住 `pending_job`。
+交付路线为扫掠辅助面 + `ProDtmCrv.h` INTERSECT 交线（§2.2）。统一驱动 `tools/test_surface_chain.py --case project --live --confirm-session-usable` 6 个作业、18 项检查全通过。未实测：多分支拒绝、非平面目标、方向与草图法向不平行的拒绝、圆柱面目标（O2b 仍待定义）。
 
 ### 9.2 2026-11-04 S04 消费者：surface_trim 的 use-curve 变体
 
-环境同上（Creo 12.4.0.0，重启会话后单通道串行）。
+| 用例 | 结果 | 判定 |
+| --- | --- | --- |
+| 侧向组合矩阵 | `MATERIAL_SIDE`=1/2 → 200 / 600 mm²；=3 → 两个 quilt；`PRIMARY_QLTSIDE` 无影响；曲线反向交换保留侧 | 语义确定 |
+| 操作符 `flat`（工具为草图曲线 `{kind:curve,id:88}`） | 面积 800→600，`saved_file_reloaded_and_verified=true`，`kept_side_basis={tool_kind:curve, side_reference:curve_direction}` | 通过 |
+| 操作符 `projected`（先投影到该 quilt，再用投影曲线修剪同一 quilt） | 修剪几何成立，但保存阶段 `ProMdlnameBackup=-1`，作业回滚 | 边界（§2.3） |
 
-| 用例 | 前置 | 结果 | 判定 |
-| --- | --- | --- | --- |
-| 侧向组合矩阵 | 40×20 填充 + z=0 直线（y=15） | `MATERIAL_SIDE`=1/2 → 200 / 600 mm²；=3 → 两个 quilt；`PRIMARY_QLTSIDE` 无影响；曲线反向交换保留侧 | 语义确定 |
-| 操作符 `flat` | 同一模型经公开 `surface_trim`，工具为草图曲线 `{kind:curve,id:88}` | 面积 800→600，`kept_quilt_id=82`，`saved_file_reloaded_and_verified=true`，`kept_side_basis={tool_kind:curve, side_reference:curve_direction}` | 通过 |
-| 操作符 `projected` | 先投影到该 quilt，再用投影曲线修剪同一 quilt | 修剪几何成立，但保存阶段 `ProMdlnameBackup=-1`，作业回滚、目标仍为 800 | 边界（见 §2.3.2） |
-
-证据：`build/live_usecurve_trim_probe.json`（侧向矩阵，10 个模型）、`build/live_op_trim_probe.json`（两个操作符形态）。
-实现侧同时发现并修正一处真实缺陷：use-curve 特征创建后立即读状态是 `PRO_FEAT_FAILED(6)`，必须先再生的模型再判状态。
+实现侧同时修正一处缺陷：use-curve 特征创建后立即读状态是 `PRO_FEAT_FAILED(6)`，必须先再生再判状态。
 
 ### 9.3 2026-11-04 S06 实机：闭合曲面实体化判据
 
-| 用例 | 前置 | 结果 | 判定 |
-| --- | --- | --- | --- |
-| 闭合 quilt 实体化 | 绕 X 轴 360° 旋转 5×20 矩形（surface 模式） | quilt `closed=true`、面积 1000π mm²；实体体积 **6283.185307179587 mm³**（解析 2000π，差 <1e-9）；保存重载已验证 | 通过 |
-| 开放 quilt 实体化 | 40×20 填充面 | 建特征前被拒：`ProQuiltVolumeEval=-18, quilt_is_open`；作业失败并回滚，面仍为 800 mm² 开放 quilt | 通过（拒绝即期望） |
-| 驱动用例 | `--case solidify --live` | run `20261104-145403-398500`，8 项检查全通过 | 通过 |
+| 用例 | 结果 | 判定 |
+| --- | --- | --- |
+| 闭合 quilt 实体化（绕 X 轴 360° 旋转 5×20 矩形） | 面积 1000π mm²；体积 6283.185307179587 mm³（解析 2000π，差 <1e-9）；保存重载已验证 | 通过 |
+| 开放 quilt 实体化（40×20 填充面） | 建特征前被拒：`ProQuiltVolumeEval=-18, quilt_is_open`；作业失败并回滚 | 通过（拒绝即期望） |
 
-证据：`build/live_solidify_probe.json`（两个用例的完整量测）与 `build/surface_chain/<run_id>/report.json`。
-解析期望值由**实测外框**推导（半径取 Y 向跨度的一半、高度取 X 向跨度），不写死常数，避免平面映射假设。
+解析期望值由实测外框推导，不写死常数。
 
 ### 9.4 2026-11-07 H02 实机：surface_loft 路线成立并交付
 
-环境：Creo 12.4.0.0 / Toolkit x86e_win64 / 本机匹配 SDK；分支 `codex/DEV-074-feedback0174-offline`（取证时 HEAD `c4948d3` + 本轮改动），`bridge.py build` 退出 0，指定驱动 `tools/test_surface_loft.py --live --confirm-session-usable`（22/22 检查通过）。
-
-**与 §9 P1 的差别：** P1 在创建前写入 `PRO_E_EXT_SURF_CUT_SOLID_TYPE` 与 `PRO_E_BNBLN_TAN_COND*` 的值，得到 status 6。H02 按 §2.1 只建裸骨架，用 `PRO_FEAT_CR_INCOMPLETE_FEAT` 创建、`ProFeatureElemtreeExtract` 取树、`ProFeatureWithoptionsRedefine` 再生，成功。抽取树（103 元素）显示内核自行补齐：
-
-| 元素 | 内核补齐值 |
-| --- | --- |
-| `PRO_E_EXT_SURF_CUT_SOLID_TYPE` | 942（`PRO_FEAT_DATUM_SURF`） |
-| `PRO_E_BNBLN_TAN_COND` | 4 个 `PRO_E_BNBLN_TNC_BNDRY`，`TAN_COND_TYPE`=1,1,0,0；`TAN_FLD_TYPE`=-1,-1,0,0 |
-| `PRO_E_BNBLN_CURVES/1DIR/DIR_CURVES` | 2 个 `PRO_E_STD_CHAIN_HOLDER`，各持 1 条曲线集合 |
-
-**验收读数（job / 模型）：**
+与 §9 P1 的差别：只建裸骨架，用 `PRO_FEAT_CR_INCOMPLETE_FEAT` 创建、`ProFeatureElemtreeExtract` 取树、`ProFeatureWithoptionsRedefine` 再生。抽取树（103 元素）显示内核自行补齐 `PRO_E_EXT_SURF_CUT_SOLID_TYPE`=942、4 个 `PRO_E_BNBLN_TNC_BNDRY`（`TAN_COND_TYPE`=1,1,0,0）和每截面一个 `PRO_E_STD_CHAIN_HOLDER`。
 
 | 项 | 读数 |
 | --- | --- |
-| 放样 | `7a29b97ddb564a0e820c90f02b56921f`：`create_code=0`、`extract_code=0`、`feature_type=942`、`feature_status=0`、`quilt_count=1`、`quilt_id=61`、`surface_area_mm2=800.0`、`quilt_closed_native=open`（`ProQuiltVolumeEval=-18`）、`has_solid=false`、`saved_file_reloaded_and_verified=true` |
-| 保存重载查询 | 同一 quilt_id 61、`area_mm2=800.0` |
-| trim x=20 两侧 | `caf35a74...` 400.0 mm²（one）；`7ad3e820...` 400.0 mm²（two）；合计 800.0 |
-| thicken 2 mm | `286b88cb...`：`volume_after_mm3=1599.9999999999995` |
+| 放样 | `feature_status=0`、`quilt_count=1`、`surface_area_mm2=800.0`、`quilt_closed_native=open`（`ProQuiltVolumeEval=-18`）、`has_solid=false`、`saved_file_reloaded_and_verified=true` |
+| trim x=20 两侧 | 各 400.0 mm²，合计 800.0 |
+| thicken 2 mm | `volume_after_mm3=1599.9999999999995` |
 
-**顺序约束（实测）：** 同一模型先 `thicken` 再 `surface_trim` 时，trim 的 `ProFeatureWithoptionsCreate` 返回 -1（job `ddf1f332...`）。加厚后的 quilt 不能再作为该 trim 的目标；验收顺序改为 trim 在 thicken 之前或使用独立模型。未继续排查该顺序问题，也未改动 trim/thicken 既有逻辑。
+驱动 `tools/test_surface_loft.py --live --confirm-session-usable` 22/22 检查通过。顺序约束：同一模型先 `thicken` 再 `surface_trim` 时 trim 创建返回 -1；加厚后的 quilt 不能再作为该 trim 的目标。
 
-**未验证：** ≥3 截面、smooth、闭合、相切/曲率连续性、非平行/扭转或圆弧截面、Creo 9/10 实机、字面 erase 后重载。
-
-**2026-11-11 更正（FEAT-065）：** 上行中的「≥3 截面」「smooth」已在 Creo 12.4.0.0 实机验收（FEAT-065 M1/M2，随 0.21.0 发布；三截面 40/60/40 mm 实测 2101.25 mm²，3 截面 + 2 导线保存重载通过），原文保留不改。闭合、相切/曲率连续性、Creo 9/10 实机仍未验证；连续性的离线候选见 §2.1a。
-
-证据：FEAT-009-H02-2026-11-07（含 `live_report.json` 与首跑含抽取树的 `first_run_loft_receipt.json`）。
+未验证（随后续条目更新）：闭合、相切/曲率连续性、Creo 9/10 实机、字面 erase 后重载。≥3 截面、`smooth` 与第二方向导线已由 FEAT-065 M1/M2 在 Creo 12.4.0.0 实机验收并随 0.21.0 发布，现行范围见 §2.1 与 [FEAT-065](../work-items/FEAT-065.md)。

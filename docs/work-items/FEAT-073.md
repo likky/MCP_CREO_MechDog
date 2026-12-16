@@ -35,12 +35,4 @@
 - 只读：`density_g_cm3=7.85` 的批量得 31.399999999999995 g 与 7.849999999999999 g、`density_source=request`、几何不变；两件零件在全部四次批量前后 revision 均为 2。
 - 未验证：WorkBuddy 黑盒、Creo 9/12；单项等待耗尽**完整** 120 s 窗口的分支仍只有离线覆盖（本机造不出超过 120 s 的查询）。
 
-## 2026-11-22 实机补验：满批、真实占用、真实超时
-
-同一现场（Creo 10.0.0.0，`build/live_t10a_full_batch.py`，11/11 检查通过）：新建 16 个已知体积零件（宽 10–25 mm、高 10 mm、深 5 mm，体积 500–1,250 mm³）。
-
-- **满批 16 项**：`requested=16/succeeded=16/failed=0/skipped=0`、`all_succeeded=true`、`elapsed_seconds=131.188`，默认预算 180 s 下**余量 48.812 s**，16 个 `job_id` 互不相同，16 项体积逐项与各自盒体一致。本机单项目均 8.199 s（含提交与轮询），即默认预算按 16 项小零件估算够用，但余量只有 27%；更大装配或更慢机器应显式提高预算。
-- **真实通道占用**：一个 6 项批量正在跑时并发第二个 2 项批量。占用方 6/6 成功；被拒方的第一项 `error_kind=toolkit_busy`，`blocking_job_id=7dc54191…`，该记录查回为 `succeeded` 且模型属于占用方，第二项 `skipped/toolkit_busy`——占用与停止后续项都是真实通道行为，不是 mock。
-- **真实在飞超时**：预算 14 s、3 项。第一项 8.36 s 成功后剩余 5.6 s（≥5 s 最小项窗口），第二项等待被截断为 5.6 s 而查询未完成 → 该项 `error_kind=timeout`、`Mass properties query did not finish: job 07e6f30d…`，第三项 `skipped/time_budget_exhausted`，客户端总耗时 14.188 s。判定当时该作业记录确为 `running`。
-- **超时作业本身可完成**（`build/live_t10a_timeout_followup.py`）：同预算复跑，被判超时的作业在等待结束后 **3.06 s** 自行到达 `succeeded`，体积 700 mm³（14×10×5），revision 1——证明超时是「窗口不够」而不是查询坏掉。
-- **新发现 → 已立 [BUG-149](BUG-149.md)（P1，修复已随 0.35.7 发布并取得 Creo 10 实机闭环）**：客户端在作业未终结时退出，会留下 `unknown_outcome` 的只读作业记录（`termination.attempted=false`、`reason=no_runner_pid`）；该模型随后的质量查询被以 `toolkit_busy`「Model has a pending job」拒绝，`creo_cancel_job` 因作业已终态无法清除。只读查询本不该需要模型级恢复：修复后只读作业在所有不确定出口都不写 `pending_job`，`creo_cancel_job` 以元数据方式释放历史占用，inspect 报 `readonly_pending`。
+按日期追加的验收/证据记录与历史登记已归档，原文见 `git show c7cb797a:docs/work-items/FEAT-073.md`。

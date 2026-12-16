@@ -10,14 +10,6 @@
 
 <a id="dev073-history"></a>
 
-## 原始登记与历史过程
-
-以下为原时点记录，当前以本摘要及 [BACKLOG](../BACKLOG.md) 为准。
-
-日期：2026-10-17。类型：功能。优先级：P2。状态：已交付（0.7.0，本机 Creo 12.4 实机通过；组/阵列头随动、外部环境与 WorkBuddy 未测）。目标版本：0.7.0（已发布）。
-
-来源：0.3.3 反馈补录报告 B 第 11 节；关联 FEAT-018/027、BUG-029。
-
 ## 目标与范围
 
 为试错建模补充零件级特征 delete / suppress / resume，分别确认可用 SDK 路径及依赖处理。装配组件或图纸元素删除不能代替零件特征操作；重排序与未知结果恢复仍由原条目负责。
@@ -59,3 +51,5 @@ R3 §2 P6、§6.3探针草图残留延续删除需求。已确认T08/0.7.0子项
 ### T13 实机矩阵（2026-10-26）
 
 `tools/live_tests/test_t08_feature_state.py --live` 本机 Creo 12.4 通过：suppress/resume/delete、依赖拒绝与墓碑、过期 revision、失败回滚与删除后合法编辑全链路断言；实机发现并修复 Creo 连带抑制伴随基准面未拦截（现按实测集拒绝并要求显式列出）与 system_required 误标两处原生缺陷。证据 `build/t08_feature_state.json`，见 T13 阶段记录。
+
+按日期追加的验收/证据记录与历史登记已归档，原文见 `git show c7cb797a:docs/work-items/FEAT-036.md`。

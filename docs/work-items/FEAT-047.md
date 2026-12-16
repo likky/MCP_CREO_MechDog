@@ -52,16 +52,4 @@
 
 本轮验证：530 项全量单测、dev_check 和构建命令通过，14 项新增回归、页大小与源码指纹见审查补修记录。未对真实 485 条历史记录批量迁移，未新建 Toolkit 连接。
 
-## 2026-10-21 WorkBuddy 正常数据分页
-
-用户报告确认0.4.7/90工具及limit/cursor已部署；正常数据526条，11页（50×10+26），唯一ID526，无重无漏，快照恒定；ok41、legacy_inline485、warning/over_budget/corrupt均0。当前公开正常数据分页通过；单条异常不中断、超限/损坏场景和32KiB原始响应字节数未由本轮黑盒验证。开发者的530项回归与字节测量证据独立保留，不写成WorkBuddy实测。
-
-## 2026-10-23 0.5.0 反馈补录：外部健康检查确认
-
-0.5.0 验收报告 §3.2（外部 Creo 10 / 0.5.0）：212 条目分页遍历，summary `ok 58 / legacy_inline 153 / over_budget 1 / corrupt 0`；超限条目 `usage_ratio 1.2799` 与内联明细分类（aliases/inspection/last_live_inspection 字节数）齐全；`migration.needed` 与迁移工具指引正确——外部正常数据与超限条目明细子项确认。异常条目（损坏/预警还原）与 32 KiB 原始响应字节仍未由外部覆盖，按卡保留。
-
-## 2026-10-23 外部 Creo 9 证据补录（第八轮，2026-10-25 归档登记）
-
-- 环境：外部 Windows 10 / Creo 9.0.0.0（release 41）/ 服务 0.5.0。
-- health 输出契约外部确认：28 条目、逐条目字节与 usage_ratio、legacy_inline 分类、超限预警与分页遍历正常。
-- 迁移前后状态复验 `legacy_inline=0`、登记字节 1,342,766→36,782；与 BUG-077 同批观察（首次成功为本地直调，见 BUG-081 时序限定）。归档见 feedback-0.5.0-0.5.1-2026-10-23。
+按日期追加的验收/证据记录与历史登记已归档，原文见 `git show c7cb797a:docs/work-items/FEAT-047.md`。
