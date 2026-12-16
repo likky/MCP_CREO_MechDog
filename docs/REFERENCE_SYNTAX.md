@@ -651,11 +651,6 @@ label 永远不是身份：同名 label 可以存在于不同模型，删除重�
 
 外部 0.3.1/0.3.4/0.3.5 的参数名差异反馈来自别名引入前的部署；在核对真实请求与受测部署身份之前，不把这些旧反馈计为当前实现的回归。
 
-## 待核对的补充契约
-
-[FEAT-008 首批任务](work-items/FEAT-008.md)跟进专用底板holes的客户端传输形状、对称拉伸depth口径与“查当前可编辑尺寸再修改”的闭环；[BUG-031](work-items/BUG-031.md)核对共面多候选/默认基准选择，结合字符串plane+offset产生构造特征的可见性说明。履带反馈补录仅提供外部来源。上述是待核对工作，不是已新增字段或已变更接口；仍须按当前工具schema和真实返回使用，不把报告中的建议引用/参数当作已支持形式。
-
-
 ## 产品规则只读规划（FEAT-063，开发分支未发布）
 
 `creo_plan_product_variant(template_id="box_frame", parameters={})` 使用 READ 注解。
@@ -666,18 +661,6 @@ label 永远不是身份：同名 label 可以存在于不同模型，删除重�
 executable=false、plan=null。完整 JSON 上限 32768 UTF-8 字节，超限拒绝而不截断。
 executable 仅表示静态能力/schema 准入；native/saved_reload 恒为 not_run。
 无连接、提交、job_id/model_id/revision；原生模板未验。详见 [产品规则](PRODUCT_RULES.md)。
-
-## 2026-11-07 DEV-074 离线回执增量（开发分支）
-
-- 平面钣金壁 `thickness_verified_effective` 与 resize 的 `thickness_loaded_verified_effective` 来自有来源、上下文正确且与请求厚度一致的验证块；缺块/缺请求尺寸为 null。旧 `thickness_verified` 等字段保留原生 API 读数语义。
-- resize 缺少前后任一 feature ID 时，`feature_id_unchanged=null`；失败且未取得 ID 的 loaded 验证/来源字段显式 null。
-- 几何选边零匹配的失败操作携带 `edge_geometry_diagnostic`，包含 `nearest_edges`（最多5项：`id`、`endpoints_mm`、`endpoint_errors_mm`）、`tolerance_mm`、`candidate_limit` 与 `straight_edge_count`。这些是诊断候选，不会自动吸附或放宽严格匹配；compact 保留该结构。
-- `preview.status=skipped_no_geometry` 时 `path/bytes=null`，`empty_geometry_basis` 透传 `feature_visit_code` 与 `non_datum_feature_count`；未测或查询失败的计数为 null。
-- startup `state/connected` 保持上次观测语义；`connection_verification=unverified_stale_snapshot` 与 `current_connected=null` 表示快照已过期，message 明确提示未验证。状态读取不会探测 Toolkit。
-- 更新快照 `in_flight` 明示正在检查；`last_completed_status` 保留上次完成状态（未检查为null），与 `from_cache/stale` 分别解读。
-- `native_progress.connect_timing` 保存日志头部连接阶段证据；尾部当前阶段没有时间则不填 `idle_seconds`，不能把早期连接时间归给回滚或其它阶段。
-
-这些增量已作离线回归与原生编译；新原生字段的真实MCP/Creo/保存重载验证仍见[接手清单](development/DEV-074-HANDOFF.md)。
 
 ## JPEG 导出视图（FEAT-074）
 
