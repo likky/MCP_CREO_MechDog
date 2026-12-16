@@ -1,6 +1,6 @@
 # FEAT-058 原生矩形平面壁契约（sheetmetal_planar_wall / resize_sheetmetal_planar_wall）
 
-状态：**冻结（实机已验收，2026-11-04；2026-11-06 增补 `origin`，实机 112/112）**。关联条目：[FEAT-058](../work-items/FEAT-058.md)、BUG-032、FEAT-014。实现：`native/planar_wall.{h,cpp}`、`src/creo_mechdog/native_planar_wall.py`、`server.py`。
+状态：**冻结（实机已验收，2026-11-04；2026-11-06 增补 `origin`，实机 112/112）**。关联条目：[FEAT-058](../work-items/FEAT-058.md)、BUG-032、FEAT-014。实现：`native/planar_wall.{h,cpp}`、`src/creo_mechdog/native_planar_wall.py`、`server_parts/tools_sheetmetal.py`。
 
 本文件是这两个算子的唯一接口依据：元素树、方向语义、测量字段、拒绝条件和"已验证 / 未验证"边界都以本文件为准，需要改动时先改本文件、再改代码。
 
@@ -8,7 +8,7 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 本机 SDK | `C:\Program Files\PTC\Creo 12.4.0.0\Common Files\protoolkit\includes` |
+| 本机 SDK | 本机 Creo 12.4.0.0 安装目录下的 `Common Files/protoolkit/includes` |
 | 实机环境 | Windows x64 / Creo 12.4.0.0 / 匹配 Toolkit 与许可（2026-11-04） |
 | 实机证据 | `build/planar_wall/20261104T032633Z/adoption_live.json`（67 项全通过，含 8 个实机场景）；`build/first_wall_origin/20261106T152859Z/origin_live.json`（112/112，`origin` 创建/改型矩阵） |
 | 离线证据 | `tests/unit/test_native_planar_wall.py`、`tools/test_adoption_planar_wall.py`、`tools/test_first_wall_origin.py` 的默认离线部分 |

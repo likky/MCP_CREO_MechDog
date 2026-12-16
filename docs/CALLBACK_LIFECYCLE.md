@@ -1,6 +1,6 @@
 # 常驻回调的固定注册、升级与预检（FEAT-029）
 
-固定注册、升级与预检流程已完成开发者实机验证；历史验收记录保留在原关闭记录。本机只启用指向当前检出的 MCP 客户端条目，历史 `_Test` 等路径不能当成当前部署身份。
+固定注册、升级与预检流程已完成开发者实机验证；历史验收记录保留在 [FEAT-029 工作卡](work-items/FEAT-029.md)。本机只启用指向当前检出的 MCP 客户端条目，历史 `_Test` 等路径不能当成当前部署身份。
 
 ## 固定安装入口
 
@@ -14,7 +14,7 @@
 
 PTC 的[注册说明](https://support.ptc.com/help/creo_toolkit/protoolkit_pma/r13/usascii/creo_toolkit/user_guide/Registering_a_Creo_Toolkit_Application.html)列明配置项与注册文件搜索位置；这支持持久配置的流程，但不能代替本机实际重启验证。不能由一次 GUI 临时注册推断跨重启持久性。
 
-本机补验发现：Creo 12.4 默认快捷方式从 `C:\Users\Public\Documents` 启动，原先该目录没有 `config.pro`，使用者确认重启后条目消失。已在该目录及固定测试安装的 MCP 启动目录各创建一次配置，均引用同一个 `blend_callback_protk.dat`。使用者从原快捷方式重开后确认主条目自动出现，再手动启动，实时预检和直接/计划放样通过；MCP 自动启动目录目前仅完成配置准备。配置加载顺序见 PTC [配置文件说明](https://support.ptc.com/help/creo/creo_pma/r12/usascii/configuration_options/About_Configuration_Files.html)，本轮观察见实机记录。
+常见坑：Creo 12.4 的默认快捷方式从 `C:\Users\Public\Documents` 启动；该目录没有 `config.pro` 时，重启后“辅助应用程序”里的条目会消失。需在实际启动目录（或两种启动方式都会读取的用户配置）放置 `config.pro`，再重启 Creo 核对条目是否自行出现。配置加载顺序见 PTC [配置文件说明](https://support.ptc.com/help/creo/creo_pma/r12/usascii/configuration_options/About_Configuration_Files.html)。
 
 ## 升级与回退
 
@@ -46,4 +46,4 @@ PTC 的[注册说明](https://support.ptc.com/help/creo_toolkit/protoolkit_pma/r
 
 注册文件指向不可变引导模块，引导只在使用者启动应用时读取 deployment.json，并按 SHA256 派生、校验同一安装下的载荷路径。Toolkit 只链接到正式注册的引导模块；载荷通过显式主机 API 表使用 Toolkit，不创建另一个未经注册的 Toolkit 运行时。模型查询和建模没有加载路径。为防残留命令指针失效，停止应用后不释放载荷映像，再次启动要求正常重启 Creo。
 
-兼容判定包含实际模块及引导哈希、loader ABI、显式选择契约、协议、命令、模块路径与安装资源根目录；不以相同协议号宣称兼容，也不在会话里静默热切换。本机首次启动、真实不同 DLL 升级、持久注册/重启、部署回退、并存、失败保护和直接/计划/种子建模有开发者实机证据；WorkBuddy 独立验证当前部署核心场景。独立生命周期复跑、真实引导/SDK 变化、旧协议迁移及其他环境等未测范围见关闭记录，离线测试不代替这些实机结果。
+兼容判定包含实际模块及引导哈希、loader ABI、显式选择契约、协议、命令、模块路径与安装资源根目录；不以相同协议号宣称兼容，也不在会话里静默热切换。本机首次启动、真实不同 DLL 升级、持久注册/重启、部署回退、并存、失败保护和直接/计划/种子建模有开发者实机证据；WorkBuddy 独立验证当前部署核心场景。独立生命周期复跑、真实引导/SDK 变化、旧协议迁移及其他环境等未测范围见 [FEAT-029 工作卡](work-items/FEAT-029.md)，离线测试不代替这些实机结果。

@@ -63,7 +63,7 @@
 
 ## 2026-11-20：本机实为 Creo 10.0.0.0（release 42）的实机验收
 
-- **环境更正**：本机安装为 `D:\Program Files\PTC\Creo 10.0.0.0`，
+- **环境更正**：本机实际安装为 Creo 10.0.0.0，
   `creo_release_numeric=42`，与 0.31.1 反馈环境一致；此前文档写的“本机 Creo 12.4”
   是旧描述，Creo 12.4 未在本轮复测。执行器由本机 Creo 10 SDK 编译。
 - **element_tree 路线仍不可用**：`ProFeatureWithoptionsCreate` 返回 0 后

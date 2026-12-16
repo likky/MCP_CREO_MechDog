@@ -1,6 +1,6 @@
 # 统一开发台账
 
-最新正式版 **0.82.1**（2026-12-16 PATCH，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 [BUG-299](work-items/BUG-299.md) 与 [DEV-126](work-items/DEV-126.md)：修复 `compact_operation` / `compact_job` 在 32 KiB 预算裁剪前提前丢弃 9 项 `OUTCOME_OPERATION_KEYS` 与 `sheetmetal_planar_wall` 操作摘要、补齐 `edge_filter_matches` 真实原生字段并裁剪 `matched_edge_summaries_count`、去重 `feature_level_mirror`；新增离线 IR / 结果投影 golden 快照与预算裁剪全链路回归防线（16 份快照、29 项测试）。完整近况见 [近期动态](#近期动态)，当前分类统计见 [使用与计数](#使用与计数)，更早记录见 历史时间线。
+最新正式版 **0.82.1**（2026-12-16 PATCH，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 [BUG-299](work-items/BUG-299.md) 与 [DEV-126](work-items/DEV-126.md)：修复 `compact_operation` / `compact_job` 在 32 KiB 预算裁剪前提前丢弃 9 项 `OUTCOME_OPERATION_KEYS` 与 `sheetmetal_planar_wall` 操作摘要、补齐 `edge_filter_matches` 真实原生字段并裁剪 `matched_edge_summaries_count`、去重 `feature_level_mirror`；新增离线 IR / 结果投影 golden 快照与预算裁剪全链路回归防线（16 份快照、29 项测试）。完整近况见 [近期动态](#近期动态)，当前分类统计见 [使用与计数](#使用与计数)，更早记录见 Git 历史与各版本发布记录。
 
 ## 使用与计数
 
@@ -469,7 +469,7 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 | [FEAT-039](work-items/FEAT-039.md) | P1 | 部分交付，剩余待规划 | 未排期 | 0.32.0 已交付焊接准入判据，已支持的多截面放样见 FEAT-065。其余边界混合、独立 quilt 偏置、任意非平面 fill、trim 偏置语义与真实交线诊断仍待规划。H17/H18 原始输入及对照沿 DEV-076 跟踪。 |
 | [BUG-123](work-items/BUG-123.md) | P1 | 部分交付，剩余待规划 | 0.24.0（子项）；剩余未排期 | 在 Creo 10 复测模板解析、创建后提取（原码 -18）；当前仅覆盖 3 截面＋3 导线。 |
 | [FEAT-027](BACKLOG_COMPLETED.md#legacy-feat-027) | P3 | 部分交付，剩余待规划 | 未排期 | 墓碑与旧别名拒绝已交付；显式释放/重绑定接口和跨版本历史核对待规划。 |
-| [DEV-066](work-items/DEV-066.md) | P2 | 部分交付，剩余待规划 | 未排期 | 0.18.2已交付来源降级子项；当前分支8def1e4已补齐其余Git读取、报告字段、负例捕获和runtime日志取消跟踪，未发布增量及H08—H09见DEV-075-HANDOFF。 |
+| [DEV-066](work-items/DEV-066.md) | P2 | 部分交付，剩余待规划 | 未排期 | 来源降级子项已随 0.18.2 交付；其余 Git 读取、报告字段、负例捕获与 runtime 日志取消跟踪的余项，以及实机/升级/历史锁边界，见工作卡。 |
 | [FEAT-033](work-items/FEAT-033.md) | P1 | 部分交付，剩余待规划 | 未排期（0.19.3 B 批 opt-in 已交付） | small/large 基准已有；`execute_plan(timeout_seconds)` 受控覆盖（60—7200，默认=服务配置）与 job 回执 `timeout_seconds`/`timeout_source`、看门狗按作业预算判定已交付；自动预算公式、阶段耗时公开契约与到期动作仍待规划，不以取消保存重载缩时。 |
 | [FEAT-066](work-items/FEAT-066.md) | P1 | 部分交付，剩余待规划 | 0.23.0（已交付子项） | `b_spline` 精确 NURBS 实体随 0.23.0 发布，Creo 12.4 实机控制点回读偏差 2.6e-31 mm、两截面面积 1058.017278 mm² 对齐独立 de Boor oracle、保存重载一致，`surface_loft` 回归 PASS。剩余 `closed`、`dimensioning="coordinates"`、页面编辑未排期；Creo 10 运行期未验。 |
 | [BUG-120](work-items/BUG-120.md) | P1 | 部分交付 0.31.0（任务 1–4 已交付，任务 5 接缝几何已验） | 0.31.0（本版子项） | 接缝 G1 已达标；实体化主体引用失效，健康相切实体尚未保存。Creo 10 单特征“末端点＋导线”再生失败，真实非圆船体截面映射待验。 |
@@ -556,7 +556,7 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 - 2026-11-27（0.48.2 PATCH）：DEV-107 历史摘要（Windows CI UTF-8 与离线检查）；全文见 Git 历史。
 - 2026-11-26（0.46.1 PATCH）：历史摘要已归档，见 Git 历史（提交 `27c06622` 之前）。
 - 2026-11-25：登记 [BUG-191](work-items/BUG-191.md)（历史摘要，见 Git 历史）。
-- 2026-11-24 及更早历史动态已归档至 历史时间线。
+- 2026-11-24 及更早历史动态已归档至 Git 历史。
 
 更早的逐日开发动态已归档至 Git 历史（提交 `27c06622` 之前）；各版本完整摘要见 [版本说明](release-notes/) 与 [发布流程](development/RELEASING.md) 的版本约定。
 
@@ -564,4 +564,4 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 
 <a id="workbuddy-030-全量实测问题映射"></a>
 
-[完成档案与来源索引](BACKLOG_COMPLETED.md)、[开发规则](DEVELOPMENT.md)。历史版本说明和 docs/validation 原件保持路径；日期交接快照不承担当前待办维护。
+[完成档案与来源索引](BACKLOG_COMPLETED.md)、[开发规则](DEVELOPMENT.md)。历史版本说明与验收原件按次版本线归档，规则见 [docs/README.md](README.md)；日期交接快照不承担当前待办维护。

@@ -115,7 +115,7 @@
 | `PRO_E_STD_USEQLT_QLT` | 存在(754)，接受 `PRO_SURFACE`/`PRO_QUILT`/`PRO_DATUM_PLANE` | `ProElemId.h:864`、`ProTrim.h:74` | 已核实（**trim 的"工具"侧引用元素**） |
 | `PRO_E_STD_CURVE_COLLECTION_APPL` | 存在(2121)，类型 `PRO_VALUE_TYPE_SELECTION`，接受 `PRO_CURVE`/`PRO_COMP_CRV`/curve_chain | `ProElemId.h:2121`、`ProTrim.h:75` | 已核实（**use-curve 变体的工具侧引用元素**） |
 | 02 方案："`PRO_E_TRIM_QLT_SIDE` 已在 ProSweep.h 元素表出现，通用" | `PRO_E_TRIM_QLT_SIDE`(1147) 存在，但**其语义按父特征族分化**：`ProSweep.h` 为 `pro_sweep_trimqlt_side`（-1/+1，仅 sweep 双面裁剪时用）、`ProExtrude.h` 为 `ProExtTrimQltSide`（-1/+1）、`ProRevolve.h` 为 `ProRevTrimQltSide`（-1/+1）。**`ProTrim.h` 的 trim 特征树根本不包含该元素**——它用 `PRO_E_MATERIAL_SIDE` / `PRO_E_PRIMARY_QLTSIDE` / `PRO_E_STD_USEQLT_SIDE` | `ProSweep.h:184-189`、`ProExtrude.h:847-853`、`ProRevolve.h:769-775`、`ProTrim.h:104-136` | **本机 SDK 差异**：`PRO_E_TRIM_QLT_SIDE` **不是通用 trim 侧元素**，不可用于本契约的 surface_trim |
-| 02 方案："body 布尔可替代 quilt 修剪" | 本机 `ProBooleanBodies.h` 的布尔只接受 body，`boolean_bodies` op 亦只接受 body（`schema.py:BooleanOp` 强制 `kind=="body"`） | `src/creo_mechdog/schema.py:1440-1463` | 已核实：**body 布尔不可替代 quilt 语义**（且本契约禁止用 body 布尔冒充 quilt 修剪） |
+| 02 方案："body 布尔可替代 quilt 修剪" | 本机 `ProBooleanBodies.h` 的布尔只接受 body，`boolean_bodies` op 亦只接受 body（`schema.py:BooleanOp` 强制 `kind=="body"`） | `src/creo_mechdog/schema.py` 的 `BooleanOp` | 已核实：**body 布尔不可替代 quilt 语义**（且本契约禁止用 body 布尔冒充 quilt 修剪） |
 | `PRO_E_TRIM_SILH_PLANE` | 存在(3238)，仅 silhouette 变体 | `ProElemId.h:2509` | 已核实（首版不用） |
 
 ### 1.4 测量与单位 API
@@ -134,7 +134,7 @@
 
 ### 1.5 常量导出机制（生成物正确来源）
 
-`tools/generate_constants.py` 只扫描 `HEADERS` 列表里的头文件，抽取 `PRO_E_*`/`PRO_FEAT_*` 的 `#define` 与 `enum` 成员，写入 `native/constants.inc`；`native/generic.cpp:141` 的 `constant()` 按**符号名**查表。本机 `constants.inc`（只读检查，未复制、未修改）当前状态：
+`tools/generate_constants.py` 只扫描 `HEADERS` 列表里的头文件，抽取 `PRO_E_*`/`PRO_FEAT_*` 的 `#define` 与 `enum` 成员，写入 `native/constants.inc`；`native/generic.cpp` 的 `constant()` 按**符号名**查表。本机 `constants.inc`（只读检查，未复制、未修改）当前状态：
 
 | 符号 | 已导出 | 说明 |
 | --- | --- | --- |
@@ -497,7 +497,7 @@
 
 **引用稳定性（保存擦除重载后）**：
 
-- 三个 op 的产出必须以**特征标签**注册进既有 `aliases` 机制（`native/generic.cpp:844` `remember()`），使后续 op 可用 `{"kind":"quilt_feature","label":...}` 引用。
+- 三个 op 的产出必须以**特征标签**注册进既有 `aliases` 机制（`native/generic_refs.cpp` 的 `remember()`），使后续 op 可用 `{"kind":"quilt_feature","label":...}` 引用。
 - 保存 → 擦除 → 重载后，**同一标签必须仍解析到同一个 quilt 几何项**，且 `surface_area_mm2` 等测量值在重载后保持一致（±1e-6 相对容差）。
 - 若重载后标签解析不到或解析到不同几何项，**该 op 不算通过**。
 
@@ -657,8 +657,8 @@ joined 缝 ⇒ `closed`；无任何成员缝 ⇒ `open` + `no_member_seam_candid
 | `surface_trim` | `SurfaceTrimOp` | `op: Literal["surface_trim"]`、`label: Label`、`target: dict[str, Any]`（quilt 引用）、`tool: dict[str, Any]`（quilt 或基准面）、`keep_side: Literal["one","two"]` |
 | `surface_round` | `SurfaceRoundOp`（`src/creo_mechdog/surface_ops.py`） | `op: Literal["surface_round"]`、`label: Label`、`target: dict[str, Any]`（quilt 引用）、`references: list[dict]`（恰 1 组 `{"surfaces":[面,面]}`）、`radius: Positive` |
 
-- 三者都加入既有 `Operation` 联合（`schema.py:1475`）。
-- 引用校验复用 `schema.py:1580-1607` 的 `references()` 递归校验；新增 kind 只允许 `quilt_feature` / `curve` / `datum_plane` / `datum_axis_feature` / `edge`。
+- 三者都加入既有 `Operation` 联合（`schema.py`）。
+- 引用校验复用 `schema.py` 的 `references()` 递归校验；新增 kind 只允许 `quilt_feature` / `curve` / `datum_plane` / `datum_axis_feature` / `edge`。
 - 结果投影字段名见 §4.4.2，写在 `src/creo_mechdog/operation_results.py` 的既有投影入口。
 
 ### 6.2 原生侧（`native/`）
@@ -670,14 +670,14 @@ joined 缝 ⇒ `closed`；无任何成员缝 ⇒ `open` + `no_member_seam_candid
 | `surface_trim` | `native/surface_trim.cpp` | `generic_surface_trim(const J &op)` |
 | `surface_round` | `native/surface_round.cpp` | `generic_surface_round(const J &op)` |
 
-- 三者都在 `native/generic.cpp:2907` `execute_operation_body()` 的分发表里挂载（`else if (kind == "surface_loft")` 等），**只加分支，不改既有分支**。
+- 三者都在 `native/generic_dispatch.cpp` 的 `execute_operation_body()` 分派链里挂载（`else if (kind == "surface_loft")` 等），**只加分支，不改既有分支**。
 - 共享测量 helper 全部来自 `native/surface_measure.h`（§4.7）。
 - 元素 ID 用 SDK 头文件宏（`#include <Probbl.h>` / `<ProTrim.h>`）；**不写字面数值**。
 
 ### 6.3 工具/能力登记
 
 - `capabilities.py` 登记三个新 op（`surface_solid` 家族下新增条目），说明首版边界与"未测"范围。
-- `server.py` 增三个独立 MCP 工具（`creo_surface_loft` / `creo_project_curve` / `creo_surface_trim`），签名与 `creo_execute_plan` 的 op 一致。
+- 独立 MCP 工具（`creo_surface_loft` / `creo_project_curve` / `creo_surface_trim`）定义在 `src/creo_mechdog/server_parts/tools_surface.py`，由 `server_parts/registry.py` 注册，签名与 `creo_execute_plan` 的 op 一致。
 - `references.py` 的参考契约表补三个工具的引用形态说明。
 
 ---
@@ -713,7 +713,7 @@ joined 缝 ⇒ `closed`；无任何成员缝 ⇒ `open` + `no_member_seam_candid
   1. 新建 part；用 `extrude{mode:"surface"}` 造出圆柱面 quilt（O2 构造）。
   2. 造出源直线曲线（沿 Z，长 30，x=15）。
   3. 用候选树（§2.2）尝试创建 `PRO_FEAT_CURVE` + `PRO_E_COPYTRIM_CURVE_DATA`（含 `PRO_E_COPYTRIM_QUILT` 与 `PRO_E_COPYTRIM_CURVE_TBL`/`PRO_E_COPYTRIM_CURVE`）。
-  4. 若第 3 步失败：**记录原始 `ProError` 与 `ProErrorlist` 逐项 element/type/error**（`native/geometry.cpp:125` `errors()`），再尝试 `ProDtmCrv.h` 的 `PRO_CURVE_TYPE_INTSRF` / `PRO_CURVE_TYPE_TWO_PROJ` 变体，并**明确记录该变体语义不同**。
+  4. 若第 3 步失败：**记录原始 `ProError` 与 `ProErrorlist` 逐项 element/type/error**（`native/geometry.cpp` 的 `errors()`），再尝试 `ProDtmCrv.h` 的 `PRO_CURVE_TYPE_INTSRF` / `PRO_CURVE_TYPE_TWO_PROJ` 变体，并**明确记录该变体语义不同**。
 - **抽取什么**：
   - 实际元素树（`ProFeatureElemtreeExtract`）+ 原始错误码。
   - 产出曲线几何 ID、`ProCurveLengthEval` 长度、`ProCurveXyzdataEval` 端点。

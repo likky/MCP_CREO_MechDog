@@ -84,3 +84,13 @@ MCP_CREO_MechDog 是只跑在 Windows 上的 stdio MCP 服务。Python 负责校
 - 如果本机有其他客户端（WorkBuddy、Codex 等）正通过 MCP 使用这份检出目录，改源码会直接影响它们：`native/` 一变，下一次任何客户端提交的任务都会按指纹重编译并在真实 Creo 会话里执行新代码；Python 一变，已启动的服务进程仍是旧代码，但它为每个任务新派的 `run-job` 进程加载的是磁盘上的新代码。原生改动尽量一次改到可编译，并留意 `creo_server_info` 的 `source_changed_since_startup`。
 - `.agents/skills/` 里的两个 skill 不会被 Claude Code 自动加载，按任务直接读：改 MCP 源码或原生代码读 [creo-mechdog-dev](.agents/skills/creo-mechdog-dev/SKILL.md)，只通过 MCP 工具建模读 [creo-modeling](.agents/skills/creo-modeling/SKILL.md)。
 - `tools/check_doc_links.py` 只扫 `README.md`、`AGENTS.md` 和 `docs/`，不扫本文件；改了这里的链接要自己核对。
+
+### 文档清理约束
+
+裁剪与归档规则在 [docs/README.md](docs/README.md)；删除旧文档前先打 `archive/pre-docs-cleanup-v<版本>` 标签并推送。门禁和单测不会提示的几条约束：
+
+- 工作卡不能单独删，主台账的行链接着全部卡片。压缩卡片时前 12 行必须保留 `分类：` 行，其粗体状态词的状态类要与主台账一致；本次发布交付的卡片，前 12 行还要出现版本号。发布门禁按这些规则读卡片。
+- 删改章节前先查入站锚点（`work-items/<ID>.md#…`、`REFERENCE_SYNTAX.md#…`），被引用的锚点用 `<a id="…"></a>` 原地保留。`tests/unit/test_doc_links.py` 还钉着 `BACKLOG.md` 的 4 条“近期动态”条目和 4 个 HTML 锚点。
+- 有单测逐句断言的文档：`G5-NATIVE-CONTRACT.md`（45 个必需标记）、`REFERENCE_SYNTAX.md`、`COMPATIBILITY.md`、`DEV-074-HANDOFF.md`。改完至少跑 `tests.unit.test_doc_links`、`test_g5_native_contract`、`test_dev098_diagnostics`、`test_feedback1210_fixes`、`test_transform_selection_diagnostics`。
+- 用脚本改写时保留每个文件、每一行原有的行尾：仓库里有少量文件以 CRLF 或混合行尾存储且 git 不做转换（如 `lessons.md`、`LOFT_SEED.md`、`SEED_LIBRARY.md`），整体归一化会把行尾变化原样提交，产生整文件 diff；其余文本文件入库时是 LF。
+- `seed_library/` 里的说明属于哈希锁定的分发产物，改动会改变种子包摘要，只能随发版重打包。

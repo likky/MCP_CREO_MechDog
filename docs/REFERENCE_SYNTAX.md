@@ -491,7 +491,7 @@ CLI 也可读取保存的质量回执或单接缝 `native_result.json`。输入�
 | sheetmetal_bend.height | 可选正数（mm），MCP-P10-02 直接修复。设置后要求折弯线恰为一条直线曲线、其两端点无向唯一匹配一条当前模型自由边；执行器不再创建 Bend，而是在该边上直接生成同角度/同半径的折边（`route="flange_on_free_edge"`），一次调用得到 P10 耳。仅支持 `angle_type="external"`、`radius_side="inside"`；`bend_location/fixed_side/direction` 在该路线不适用。`fallback_flip`（默认 false）控制截面伸展方向，`fallback_tolerance_mm`（默认 1e-3）控制端点匹配容差。不设 height 时保持原 Bend 行为 |
 | sheetmetal_attached_wall | 在**既有**钣金 body 内加一块矩形平面墙/凸台（MCP-P10-03 直接修复；工具 `creo_sheetmetal_attached_wall`，也可在 `creo_execute_plan` 中直接使用）。字段：`label`、`length`、`width`、`thickness`、`plane`、`direction`、`origin=[u0,v0]`（草图局部 mm）、可选 `body_id`（取自 `creo_inspect_model` bodies[]；省略时要求恰有一个有材料的钣金 body）。原生使用 Fill 树的 selected-body 分支（`PRO_E_BODY_USE=PRO_BODY_USE_SELECTED` + `PRO_E_BODY_SELECT`），并入目标 body，不新建 body；墙沿用零件板厚，`thickness` 必须等于实测板厚，原生不写 `SMT_THICKNESS`。回执给 `body_id`、`volume_before/after_mm3`、`volume_added_mm3`、`expected_volume_mm3`、`volume_status`（`verified`/`partial_overlap`）与包络。2026-12-05 Creo 10 实测：P10 5.5×6.35×2 回填凸台一次调用加入，体积增量 69.85 mm³、body 数 1→1、保存重载通过 |
 | sheetmetal_planar_wall.profile | 可选闭合多边形 `[[u,v],…]`（3…200 点，mm；自动闭合，末点不得重复首点，零面积拒绝），与 `length/width` 互斥。原生用闭合多段线建第一壁，按鞋带面积×厚度验证体积，按 profile 的 u/v 范围验证包络；回执 `form="polygon"`、`profile_area_mm2`、`profile_points`。首版不支持孔/多环/自交轮廓，且多边形壁不能被矩形 resize（MCP-P10-04，2026-12-05 实机 P10 轮廓一次建成） |
-| sheetmetal_flange.end_trim_mm | 可选正数（`>0`，上限 100000，布尔拒绝），模型单位；省略时元素树与旧行为逐字一致。**Creo 把它读作「距链端各内缩 setback」还是「自截面起算的壁长」尚未实机确认**，属诊断参数：先在自由壁上用实测体积分类再依赖修剪几何（开发分支未发布） |
+| sheetmetal_flange.end_trim_mm | 可选正数（`>0`，上限 100000，布尔拒绝），模型单位；省略时元素树与旧行为逐字一致。**Creo 把它读作「距链端各内缩 setback」还是「自截面起算的壁长」尚未实机确认**，属诊断参数：先在自由壁上用实测体积分类再依赖修剪几何 |
 | sheetmetal_flange.miter_cuts | 可选对象 `{width:>0, offset:>=0}`（模型单位，布尔拒绝；`offset` 省略时等于 `width`）。写入折边自身 `PRO_E_SMT_MTR_CUTS` 的 **BLIND（`PRO_DIM_ENTER`）数值**宽度/偏移，创建时由 Creo 切掉墙端与相邻折弯的重叠。**这是 `adjacent_bend_ends` 创建前拒绝的唯一放行方式**：不传 `miter_cuts` 的请求照旧被拒；传入后放行并回显 `miter_cuts` 与放行证据 `adjacent_bend_ends_allowed`。实测（2026-11-06）：GAP 型会被 Creo 重置为 PARAM 且值清 0，故改用 BLIND；四壁盒子四墙均建成并保存重载，但 1 mm 宽度/偏移在自由首壁探针上无可测体积变化，切角量尚未定标 |
 | feature_state.action / targets | `action` ∈ `delete`/`suppress`/`resume`；`targets` 是特征标签或非负特征 ID 的数组，同一批目标必须互不相同。仅用于零件/钣金模型；装配组件走 `creo_remove_component` |
 | component_placement.component / component_constraints 引用 | 组件**业务标签**（如 `part_alpha`）；标签是业务名不是身份，身份是模型身份 + feature_id，删除重插后旧标签不误指新组件 |
@@ -609,7 +609,7 @@ Top 视图的 `v_mcp=-v_txt` 来自 2026-12-04 监视器支架实建（P13–P17
 | `query_code` / `resolution` | 产出几何值的查询码与辅助证据（`feature_axis_query_code`、`axis_item_query_code`、`axis_surface_query_code`、`section_centerline_count`、`section_query_code`） |
 | `section_centerline_count` | 实测**用户中心线**根数。2026-10-30 修正计数口径：草图构建器必写的两条系统投影参考不再计入（此前一条用户线被计成 3），修复后一条用户线计 1 并给出 id；真实多中心线仍保留 `id=null`，不武断选第一条 |
 
-开发分支的该修正**尚未实机验收**；服务准入仍限一条草图中心线，因此「真实多用户中心线」夹具无法经本服务构造，需外部手工草绘模型。详见 T09B 验收卡。
+服务准入仍限一条草图中心线，因此「真实多用户中心线」夹具无法经本服务构造，需外部手工草绘模型；计数口径的验收记录见 [FEAT-008](work-items/FEAT-008.md)。
 
 ## 组件身份查询（list_components）
 
@@ -617,7 +617,7 @@ Top 视图的 `v_mcp=-v_txt` 来自 2026-12-04 监视器支架实建（P13–P17
 
 `creo_remove_component(model_id=..., expected_revision=..., label="mount_a")` 接受插入时使用的装配标签。也可传 `component="mount_a"` 或 `component=特征ID`，两种字段任选其一。计划中的 `remove_component` 接受相同写法。
 
-label 永远不是身份：同名 label 可以存在于不同模型，删除重插后 label 不变但 feature_id 换新，因此求交只在同一模型身份内按 feature_id 进行。物理副本名 `c_<job>_<n>` 是原生身份，不做改写。保存重载后关联与删除重插不误指的开发分支回归**尚未实机复验**。
+label 永远不是身份：同名 label 可以存在于不同模型，删除重插后 label 不变但 feature_id 换新，因此求交只在同一模型身份内按 feature_id 进行。物理副本名 `c_<job>_<n>` 是原生身份，不做改写。组件身份投影及保存重载、删除重插后不误指已随 0.10.0 实机通过，见 [FEAT-023](work-items/FEAT-023.md)。
 
 ## 圆角/倒角尺寸字段对照与部署核对（BUG-019）
 
@@ -746,7 +746,7 @@ Creo 10 的部分闭合 B 样条轮廓会生成切除特征但量测去料为零
 ## 已验证的分步曲面路径：开放壳体封口并实体化（DEV-098 引用）
 
 来源是 0.32.0 外部报告（Creo 10.0.0.0，`release_numeric=42`）的球鼻艏案例，
-原件在 `docs/validation/feedback-0.33.0-2026-11-21/`；**本仓库本批未实机复验**，
+原件已归档（Git 标签 `archive/pre-docs-cleanup-v0.60.1` 下的 `docs/validation/feedback-0.33.0-2026-11-21/`）；**本仓库本批未实机复验**，
 不能当作本机或当前版本已验收。
 
 `surface_boundary_fill` 仍不可用（见 `UNAVAILABLE_OPERATIONS`）；开放壳体封口用
