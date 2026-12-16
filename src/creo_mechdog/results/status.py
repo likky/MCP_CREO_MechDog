@@ -70,37 +70,36 @@ def _project_nested_blocks(out: dict[str, Any], *, op: str | None, failed: bool)
         if len(compacted) < len(group):
             shrank.append("group")
         out["group"] = compacted
-    if op == "sketch":
-        for field, scalars in (
-            ("profile", _SKETCH_PROFILE_KEYS),
-            ("native_section", _SKETCH_NATIVE_SECTION_KEYS),
-            ("geometry_deviation", _SKETCH_GEOM_DEV_KEYS),
-        ):
-            block = out.get(field)
-            if not isinstance(block, dict):
-                continue
-            if field == "geometry_deviation" and failed:
-                continue
-            compacted = {key: block[key] for key in scalars if key in block}
-            if field == "geometry_deviation":
-                from creo_mechdog.geometry_deviation import COMPACT_STAGE_KEYS, displaced_sample
+    for field, scalars in (
+        ("profile", _SKETCH_PROFILE_KEYS),
+        ("native_section", _SKETCH_NATIVE_SECTION_KEYS),
+        ("geometry_deviation", _SKETCH_GEOM_DEV_KEYS),
+    ):
+        block = out.get(field)
+        if not isinstance(block, dict):
+            continue
+        if field == "geometry_deviation" and failed:
+            continue
+        compacted = {key: block[key] for key in scalars if key in block}
+        if field == "geometry_deviation":
+            from creo_mechdog.geometry_deviation import COMPACT_STAGE_KEYS, displaced_sample
 
-                stages = block.get("stages")
-                if isinstance(stages, dict) and stages:
-                    # BUG-241: the per-stage scalars are what makes a compact
-                    # record say which stage moved the geometry.
-                    compacted["stages"] = {
-                        name: {key: stage[key] for key in COMPACT_STAGE_KEYS if key in stage}
-                        for name, stage in stages.items()
-                        if isinstance(stage, dict)
-                    }
-                if block.get("exceeds_warning") is True:
-                    moved_items = displaced_sample(block.get("sample"), 5)
-                    if moved_items:
-                        compacted["displaced_sample"] = moved_items
-            if compacted != block:
-                shrank.append(field)
-            out[field] = compacted
+            stages = block.get("stages")
+            if isinstance(stages, dict) and stages:
+                # BUG-241: the per-stage scalars are what makes a compact
+                # record say which stage moved the geometry.
+                compacted["stages"] = {
+                    name: {key: stage[key] for key in COMPACT_STAGE_KEYS if key in stage}
+                    for name, stage in stages.items()
+                    if isinstance(stage, dict)
+                }
+            if block.get("exceeds_warning") is True:
+                moved_items = displaced_sample(block.get("sample"), 5)
+                if moved_items:
+                    compacted["displaced_sample"] = moved_items
+        if compacted != block:
+            shrank.append(field)
+        out[field] = compacted
     if failed and isinstance(out.get("geometry_deviation"), dict):
         # BUG-241: a refused record keeps its measured deviation, including the
         # per-stage verdicts, so the compact failure result says which stage

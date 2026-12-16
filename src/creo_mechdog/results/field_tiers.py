@@ -476,6 +476,11 @@ FIELD_RULES: tuple[FieldRule, ...] = (
         group="sketch_geometry_deviation",
         prefix="geometry_deviation.",
     ),
+    FieldRule(
+        path="constraint_placement",
+        tier="essential",
+        source_ref="FEAT-012/BUG-118",
+    ),
     # ------------------------------------------------------------------
     # Diagnostic operation keys: kept in Stage 2a, dropped in Stage 2b
     # ------------------------------------------------------------------
@@ -559,7 +564,9 @@ FIELD_RULES: tuple[FieldRule, ...] = (
             "failed_model_cleanup",
             "geometry_selector_diagnostic",
             "geometry_selector_resolution",
-            "constraint_placement",
+            "parameters",
+            "preview",
+            "preview_code",
             "depth_basis",
             "depth_scheme_code",
             "depth_scheme_query",
@@ -657,7 +664,6 @@ FIELD_RULES: tuple[FieldRule, ...] = (
             "radius",
             "face_count_before",
             "face_count_before_status",
-            "area_before_status",
             "area_mm2",
             "area_status",
             "closed_before",
@@ -737,9 +743,6 @@ FIELD_RULES: tuple[FieldRule, ...] = (
         FieldRule(path=key, tier="verbose", source_ref="DEV-127")
         for key in (
             "metadata",
-            "parameters",
-            "preview",
-            "preview_code",
             "surface_group",
             "extracted_tree",
             "tan_cond_tree",

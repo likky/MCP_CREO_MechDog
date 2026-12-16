@@ -48,6 +48,8 @@ def _sample_value(key: str):
         return {"max_move_mm": 0.0001, "endpoint_count": 2}
     if key == "arc_cocircular":
         return {"bound_mm": 0.001, "applied": True}
+    if key == "constraint_placement":
+        return {"placement_matches_constraints": True}
     if key == "group":
         return {
             "quilt_ids": [1],
