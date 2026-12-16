@@ -13,6 +13,19 @@
 
 种子包 SHA256 为 `5dfcc136f1238344f789da977a95fb81e1dc05f91efbc50ea9ef14e8630f8c2f`，12 枚种子共 30 个文件，两次独立构包一致。源码包与种子包的摘要分别位于同名 sidecar。发布后执行，当前未验证。[GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.82.1)
 
+### v0.82.1 发布后核对
+
+2026-12-16（UTC `2026-12-16T06:52:54Z` / 北京时间 `2026-12-16T14:52:54+08:00`）核对 GitHub Release（Release `484377878`，发布于 `2026-12-16T06:52:22Z`，非草稿、非 Pre-release，远端附注标签 `74e48659f5560853461f304c593d57fe01e5e34c` 解引用为目标提交 `8dd97ea120aff409fa8283184ae48169b73f53df`）：四附件与 Release 正文均已通过 `tools/check_release_assets.py --tag v0.82.1` 从远端逐个下载复核并退出码 0，输出 `v0.82.1: four assets downloaded and verified; both sidecars match; release body self-proof verified`。
+
+| 附件 | 字节数 | 下载实算及 API SHA256 |
+| --- | ---: | --- |
+| `MCP_CREO_MechDog-0.82.1-source.zip` | 7,544,963 | `9b96f5f1848e7e002f19d509b1a1f182146b062b670198d796fe9f26447fa430` |
+| `MCP_CREO_MechDog-0.82.1-source.zip.sha256` | 101 | `ccd624dabd4fd83228ef820aed25c127306ca06314286ced4669ba0a8fee74dd` |
+| `MCP_CREO_MechDog-0.82.1-seed-library.zip` | 672,494 | `5dfcc136f1238344f789da977a95fb81e1dc05f91efbc50ea9ef14e8630f8c2f` |
+| `MCP_CREO_MechDog-0.82.1-seed-library.zip.sha256` | 107 | `35352d489a89183f640473a7ba48ef546cb4ecad5315da920e8525b3ab133610` |
+
+发布提交 `8dd97ea1` 上运行 `tools/test_unit.py`（run_id `a69e0cd2be3743218548c02f854baac6`）共登记 5561 项，其中 14 项跳过，失败与错误均为 0。独立解压源码包（无 Git 元数据；按安装流程在解压目录提供本机 `config.json`，该文件不随包分发）运行 `tools/test_unit.py`（run_id `abdc1c198dc04e629e3e732b4590c1e8`）共登记 5561 项，其中 17 项跳过，失败与错误均为 0。
+
 ## v0.82.0（2026-12-16，打包时点）
 
 交付 4 张工作卡（公开工具 130 / 默认 compact 20，内置种子 12 枚）：`sweep`/`helical_sweep` 原生 `PRO_FRAME_PIVOT_DIR`+`PRO_FRAME_CONSTANT` 零扭转框架与 `profile_frame` 确定性 2×2 对齐消除 `u_axis` 反号及多圈扭转、默认 `auto_chunk` 自动分块与 `compact` 强制保留采样回执、`axis_pattern` 自动前置独立 `datum_axis` 与不可前移拒绝回滚、`before_save_geometry.bbox_mm` 统一网格口径、`summary` 顶层 `center_of_gravity_mm`、澄清种子放样零件可继续追加非放样特征并同步无回调回转替代与 `creo-modeling` Skill。[版本说明](../release-notes/RELEASE_NOTES_0.82.0.md) · [发布记录](../validation/RELEASE-0.82.0.md)
