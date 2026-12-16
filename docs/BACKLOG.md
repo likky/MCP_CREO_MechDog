@@ -1,6 +1,6 @@
 # 统一开发台账
 
-最新正式版 **0.83.0**（2026-12-16 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 [DEV-127](work-items/DEV-127.md) 与 [FEAT-175](work-items/FEAT-175.md)：建立声明式响应字段分级注册表（`essential` / `diagnostic` / `verbose`）并接入 `enforce_compact_budget` 的 `verbose -> diagnostic` 阶梯降级与 `creo_inspect_model` 紧凑摘要预算保护；将 compact 20 工具 `tools/list` 瘦身至 23,368 字节（≤ 40 KiB），`creo_capabilities(keyword=...)` 新增按需检索与隐藏工具路由并同步 `creo-modeling` Skill。完整近况见 [近期动态](#近期动态)，当前分类统计见 [使用与计数](#使用与计数)，更早记录见 Git 历史与各版本发布记录。
+最新正式版 **0.84.0**（2026-12-16 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 [FEAT-176](work-items/FEAT-176.md)、[DEV-128](work-items/DEV-128.md)、[DEV-129](work-items/DEV-129.md) 与 [BUG-300](work-items/BUG-300.md)：补齐 Python 端静态几何/拓扑预检前置（草图闭合、重复点/零长度与 `b_spline` 退化结构化拒绝与自愈回执）并实机核查 `verify_mode` 延迟磁盘重载；修复终态大作业 `detail='full'` 翻页被逐读装饰字段锁死（游标快照只覆盖持久化作业记录）与 `dev_check` 门禁短路（风格回归不再吞掉离线验收与全量单测，CI `unit_tests` 不再 `not_run`），适配实机草图稳定性驱动的分页/侧车读回与刚性求解剖面契约。完整近况见 [近期动态](#近期动态)，当前分类统计见 [使用与计数](#使用与计数)，更早记录见 Git 历史与各版本发布记录。
 
 ## 使用与计数
 
@@ -8,13 +8,13 @@
 
 诊断交付不等于根因修复；部分交付不关整卡；缺其他版本证据不自动判未修。观察项等自然新现场，不制造故障。已完成且无保留范围的行移入 [完成档案](BACKLOG_COMPLETED.md#已完成事项)。原进展/证据保留日期，不再回填第二份待办。小修复沿用卡与证据，复杂跨模块任务才另建完整计划。
 
-当前唯一 ID **475**（BUG **245**、FEAT **172**、DEV **58**）；2026-11-07整理时移入完成档案23项（含DEV-073、DEV-075），该句为历史时点，归档项不计入当前行数。DEV-077起运行 `python tools/check_backlog_counts.py` 自检声明行、表行与分类表三方计数，不一致exit 1；该脚本只校验计数，不替代逐ID人工核对。
+当前唯一 ID **479**（BUG **246**、FEAT **173**、DEV **60**）；2026-11-07整理时移入完成档案23项（含DEV-073、DEV-075），该句为历史时点，归档项不计入当前行数。DEV-077起运行 `python tools/check_backlog_counts.py` 自检声明行、表行与分类表三方计数，不一致exit 1；该脚本只校验计数，不替代逐ID人工核对。
 
 | 当前分类 | 唯一 ID 数 |
 | --- | --- |
 | 仍需修复 | 3 |
 | 待复现/待核实 | 32 |
-| 已有修复但待验收 | 268 |
+| 已有修复但待验收 | 272 |
 | 观察中 | 5 |
 | 其它 agent 处理范围 | 20 |
 | 开发中 | 0 |
@@ -75,6 +75,10 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 
 | ID / 工作卡 | 优先级 | 当前状态 | 目标版本 | 简短剩余工作 / 依赖 |
 | --- | --- | --- | --- | --- |
+| [FEAT-176](work-items/FEAT-176.md) | P1 | 已有修复但待验收 | 0.84.0 | Python 端静态几何/拓扑预检前置补齐（草图闭合与重复点/零长度结构化拒绝、`b_spline` 共线退化与端点切矢冲突告警、特征标签引用顺序、参数越界）与 IR 编译/计划提交结构化自愈回执（`label`/`reason`/`suggested_fix`，`native_called=false`）；`verify_mode` 延迟磁盘重载核查已实机对照（`final_reload`/`every_step_reload`/单步三例，FEAT-159 契约保持）。剩：WorkBuddy 黑盒、Creo 9/12.4 对照、运行中服务进程内预检实测。 |
+| [BUG-300](work-items/BUG-300.md) | P1 | 已有修复但待验收 | 0.84.0 | 终态 failed/unknown_outcome 大作业（>32 KiB）`detail='full'` 翻页被逐读装饰字段锁死（`native_progress.log_age_seconds`/`idle_seconds` 等墙上时钟字段使游标快照指纹漂移，第 2 页起永远报「Snapshot or query changed」）。修复：`snapshot_fingerprint` 只覆盖持久化作业记录，真实落盘变更仍使游标失效。离线回归 4 项 + 实机大失败作业翻页已过；剩：WorkBuddy 黑盒未测。 |
+| [DEV-129](work-items/DEV-129.md) | P1 | 已有修复但待验收 | 0.84.0 | `tools/dev_check.py` 门禁不再短路：风格回归/离线验收失败不再提前退出，离线验收与全量单测照跑并汇总进 `report["error"]`，CI 上 `unit_tests` 不再 `not_run`（`--skip-unit` 除外）。回归单测 3 项 + 全量单测已过；剩：以 v0.84.0 推送后 CI 全绿为最终验收。 |
+| [DEV-128](work-items/DEV-128.md) | P2 | 已有修复但待验收 | 0.84.0 | 实机驱动 `tools/live_tests/test_sketch_stability.py` 读回适配 `detail='full'` 分页（BUG-088）与 `aliases_ref`/`inspection_ref` 侧车（BUG-077），并把 capsule 等刚性求解无尺寸剖面的编辑/回滚期望适配到 BUG-242/244 契约（几何编辑通道 + 探针草图回滚触发）。实机 `--resume` 8/8 用例全过（boundary 最大偏差 0.0021 mm < 0.15、`solver.used=coordinates`、`saved_file_reloaded_and_verified=true`、report19/capsule_xy 回滚实证）；剩：WorkBuddy 黑盒未测。 |
 | [DEV-127](work-items/DEV-127.md) | P2 | 已有修复但待验收 | 0.83.0 | 声明式响应字段分级注册表（`essential`/`diagnostic`/`verbose`）替换手写白名单，接入 `enforce_compact_budget` 的 `verbose -> diagnostic` 阶梯降级与 `enforce_model_summary_budget`（永不截断 `essential`）；离线单测与门禁通过，未测 Creo 10/12.4 实机大放样/大装配 compact 回执与 WorkBuddy 黑盒。 |
 | [FEAT-175](work-items/FEAT-175.md) | P2 | 已有修复但待验收 | 0.83.0 | compact 20 工具 `tools/list` schema 瘦身（23,368 字节，≤40 KiB）及顺序/SHA256 确定性快照门禁，扩展 `creo_capabilities(keyword=...)` 搜索与隐藏工具 `creo_execute_plan` op 路由，并同步 `creo-modeling` Skill；离线单测与门禁通过，未测 WorkBuddy 黑盒按需检索钣金/工程图建模。 |
 | [BUG-299](work-items/BUG-299.md) | P1 | 已有修复但待验收 | 0.82.1 | 修复 `compact_operation`/`compact_job` 提前丢弃 9 项 `OUTCOME_OPERATION_KEYS` 及 `sheetmetal_planar_wall` 操作摘要、并修 `compact_edge_filter_matches` 漏保留原生 `edge_filter` 字段与 `matched_edge_summaries_count` 及去重 `feature_level_mirror`；离线全链路单测（29/29 + 全量 5,561 项）通过，未测实机与真实 native 返回体逐字段对照。 |

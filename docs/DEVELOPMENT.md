@@ -27,7 +27,7 @@
 | MCP 契约或会话 | `.\.venv\Scripts\python.exe tools\test_mcp.py --offline` 已纳入统一检查；`--legacy-entry` 测根入口，`--protocol-only` 仅测协议。默认模式等候会话就绪，`--create` 或 `--create --simple` 追加建模 |
 | 原生构建、服务与建模 | `.\.venv\Scripts\python.exe bridge.py build` 编译或复用执行器；`.\.venv\Scripts\python.exe -m creo_mechdog` 启动服务。用 `.\.venv\Scripts\python.exe tools\live_tests\test_general.py` 或相应特征驱动验收 |
 
-统一报告在 `build/development_check.json`。单元阶段默认 900 秒，可用 `--unit-timeout-seconds 1200 --work-item <ID>` 调整。超时按未通过记录。单测隔离外部进程和 Toolkit 通道，冻结源码后的统一检查覆盖全量；定向运行用于定位问题。
+统一报告在 `build/development_check.json`。单元阶段默认 900 秒，可用 `--unit-timeout-seconds 1200 --work-item <ID>` 调整。超时按未通过记录。单测隔离外部进程和 Toolkit 通道，冻结源码后的统一检查覆盖全量；定向运行用于定位问题。各阶段失败不再提前退出（DEV-129）：风格回归或离线验收失败只记入阶段错误，离线验收与单测照跑并汇总进 `report["error"]`，任一阶段失败整体退出码 1，`unit_tests` 不再停在 `not_run`（`--skip-unit` 显式跳过除外）。
 
 实机驱动的开关以各自 `--help` 为准。例如 `tools/test_surface_chain.py` 需同时传 `--live --confirm-session-usable` 才进入实机模式；`tools/test_assembly_pose.py` 编译原生辅助头的用例只提供离线证据。
 
