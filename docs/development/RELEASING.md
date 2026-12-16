@@ -33,7 +33,9 @@
 
 ## 版本约定
 
-当前版本为 0.84.0（2026-12-16 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。本版补齐 Python 端静态几何/拓扑预检前置（草图闭合、重复点/零长度与 `b_spline` 退化结构化拒绝与自愈提示，回执带 `label`/`reason`/`suggested_fix` 且 `native_called=false`）并实机核查 `verify_mode` 延迟磁盘重载；修复终态大作业 `detail='full'` 翻页被逐读装饰字段锁死（游标快照只覆盖持久化作业记录）与 `dev_check` 门禁短路（风格回归不再吞掉离线验收与全量单测），并适配实机草图稳定性驱动的分页/侧车读回与刚性求解剖面契约。[FEAT-176](../work-items/FEAT-176.md)、[DEV-128](../work-items/DEV-128.md)、[DEV-129](../work-items/DEV-129.md)、[BUG-300](../work-items/BUG-300.md) · [版本说明](../release-notes/RELEASE_NOTES_0.84.0.md) · [发布记录](../validation/RELEASE-0.84.0.md)
+当前版本为 0.84.1（2026-12-16 PATCH，公开工具 130 / 默认 compact 20，内置种子 12 枚）。本版修复 worker daemon 单测直连本机 `config.json`（经 `bridge.native_environment`）在无本机配置的 CI 上抛 `Missing config.json` 使全量单测报错的问题，补 `bridge.native_environment` 桩后单测全环境自洽，恢复 CI 全绿。[BUG-301](../work-items/BUG-301.md) · [版本说明](../release-notes/RELEASE_NOTES_0.84.1.md) · [发布记录](../validation/RELEASE-0.84.1.md)
+
+此前的 0.84.0（2026-12-16 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。本版补齐 Python 端静态几何/拓扑预检前置（草图闭合、重复点/零长度与 `b_spline` 退化结构化拒绝与自愈提示，回执带 `label`/`reason`/`suggested_fix` 且 `native_called=false`）并实机核查 `verify_mode` 延迟磁盘重载；修复终态大作业 `detail='full'` 翻页被逐读装饰字段锁死（游标快照只覆盖持久化作业记录）与 `dev_check` 门禁短路（风格回归不再吞掉离线验收与全量单测），并适配实机草图稳定性驱动的分页/侧车读回与刚性求解剖面契约。[FEAT-176](../work-items/FEAT-176.md)、[DEV-128](../work-items/DEV-128.md)、[DEV-129](../work-items/DEV-129.md)、[BUG-300](../work-items/BUG-300.md) · [版本说明](../release-notes/RELEASE_NOTES_0.84.0.md) · [发布记录](../validation/RELEASE-0.84.0.md)
 
 此前的 0.83.0（2026-12-16 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。本版建立声明式响应字段分级注册表（`essential` / `diagnostic` / `verbose`），在 32 KiB 预算下实现 `verbose -> diagnostic` 阶梯裁剪并补齐 `creo_inspect_model(detail="compact")` 摘要预算保护（关键字段与失败证据永不截断）；将 `compact` 模式 20 工具 `tools/list` 体积由约 71 KiB 瘦身至 23,368 字节（≤ 40 KiB，全量 schema 与调用校验不变），并为 `creo_capabilities` 新增 `keyword` 按需检索与隐藏工具 `creo_execute_plan` 路由，同步 `creo-modeling` Skill。[DEV-127](../work-items/DEV-127.md)、[FEAT-175](../work-items/FEAT-175.md) · [版本说明](../release-notes/RELEASE_NOTES_0.83.0.md) · [发布记录](../validation/RELEASE-0.83.0.md)
 

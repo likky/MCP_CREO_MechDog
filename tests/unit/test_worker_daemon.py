@@ -50,6 +50,10 @@ class WorkerDaemonTests(unittest.TestCase):
                 patch.object(
                     worker_daemon, "_pipe_exchange", return_value={"ok": True, "returncode": 0}
                 ),
+                # BUG-301: never read the machine-local config.json in a unit test.
+                patch.object(
+                    worker_daemon.bridge, "native_environment", return_value={"stub_env": True}
+                ),
             ):
                 rc = worker_daemon.run_generic_via_daemon(
                     fake_exe, Path("jobs/abc"), {"model": {"model_type": "part"}}
@@ -71,6 +75,10 @@ class WorkerDaemonTests(unittest.TestCase):
                         "fallback_cold": True,
                         "reason": "session_disconnected",
                     },
+                ),
+                # BUG-301: never read the machine-local config.json in a unit test.
+                patch.object(
+                    worker_daemon.bridge, "native_environment", return_value={"stub_env": True}
                 ),
             ):
                 rc = worker_daemon.run_generic_via_daemon(

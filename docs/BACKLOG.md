@@ -1,6 +1,6 @@
 # 统一开发台账
 
-最新正式版 **0.84.0**（2026-12-16 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 [FEAT-176](work-items/FEAT-176.md)、[DEV-128](work-items/DEV-128.md)、[DEV-129](work-items/DEV-129.md) 与 [BUG-300](work-items/BUG-300.md)：补齐 Python 端静态几何/拓扑预检前置（草图闭合、重复点/零长度与 `b_spline` 退化结构化拒绝与自愈回执）并实机核查 `verify_mode` 延迟磁盘重载；修复终态大作业 `detail='full'` 翻页被逐读装饰字段锁死（游标快照只覆盖持久化作业记录）与 `dev_check` 门禁短路（风格回归不再吞掉离线验收与全量单测，CI `unit_tests` 不再 `not_run`），适配实机草图稳定性驱动的分页/侧车读回与刚性求解剖面契约。完整近况见 [近期动态](#近期动态)，当前分类统计见 [使用与计数](#使用与计数)，更早记录见 Git 历史与各版本发布记录。
+最新正式版 **0.84.1**（2026-12-16 PATCH，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 [BUG-301](work-items/BUG-301.md)：修复 worker daemon 单测直连本机 `config.json`（经 `bridge.native_environment`）在无本机配置的 CI 上抛 `Missing config.json` 使全量单测报错的问题（此前被 dev_check 风格短路掩盖），补 `bridge.native_environment` 桩后单测全环境自洽，恢复 CI 全绿。完整近况见 [近期动态](#近期动态)，当前分类统计见 [使用与计数](#使用与计数)，更早记录见 Git 历史与各版本发布记录。
 
 ## 使用与计数
 
@@ -8,13 +8,13 @@
 
 诊断交付不等于根因修复；部分交付不关整卡；缺其他版本证据不自动判未修。观察项等自然新现场，不制造故障。已完成且无保留范围的行移入 [完成档案](BACKLOG_COMPLETED.md#已完成事项)。原进展/证据保留日期，不再回填第二份待办。小修复沿用卡与证据，复杂跨模块任务才另建完整计划。
 
-当前唯一 ID **479**（BUG **246**、FEAT **173**、DEV **60**）；2026-11-07整理时移入完成档案23项（含DEV-073、DEV-075），该句为历史时点，归档项不计入当前行数。DEV-077起运行 `python tools/check_backlog_counts.py` 自检声明行、表行与分类表三方计数，不一致exit 1；该脚本只校验计数，不替代逐ID人工核对。
+当前唯一 ID **480**（BUG **247**、FEAT **173**、DEV **60**）；2026-11-07整理时移入完成档案23项（含DEV-073、DEV-075），该句为历史时点，归档项不计入当前行数。DEV-077起运行 `python tools/check_backlog_counts.py` 自检声明行、表行与分类表三方计数，不一致exit 1；该脚本只校验计数，不替代逐ID人工核对。
 
 | 当前分类 | 唯一 ID 数 |
 | --- | --- |
 | 仍需修复 | 3 |
 | 待复现/待核实 | 32 |
-| 已有修复但待验收 | 272 |
+| 已有修复但待验收 | 273 |
 | 观察中 | 5 |
 | 其它 agent 处理范围 | 20 |
 | 开发中 | 0 |
@@ -75,6 +75,7 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 
 | ID / 工作卡 | 优先级 | 当前状态 | 目标版本 | 简短剩余工作 / 依赖 |
 | --- | --- | --- | --- | --- |
+| [BUG-301](work-items/BUG-301.md) | P1 | 已有修复但待验收 | 0.84.1 | `tests/unit/test_worker_daemon.py` 两个 `run_generic_via_daemon` 用例直连本机 `config.json`（经 `bridge.native_environment`），在无本机配置的 CI 上抛 `Missing config.json` 使全量单测报错（此前被 dev_check 风格短路掩盖，单测从未在 CI 跑到）。修复：测试补 `bridge.native_environment` 桩，单测全环境自洽；验收=v0.84.1 推送后 GitHub Actions Development checks 全绿。 |
 | [FEAT-176](work-items/FEAT-176.md) | P1 | 已有修复但待验收 | 0.84.0 | Python 端静态几何/拓扑预检前置补齐（草图闭合与重复点/零长度结构化拒绝、`b_spline` 共线退化与端点切矢冲突告警、特征标签引用顺序、参数越界）与 IR 编译/计划提交结构化自愈回执（`label`/`reason`/`suggested_fix`，`native_called=false`）；`verify_mode` 延迟磁盘重载核查已实机对照（`final_reload`/`every_step_reload`/单步三例，FEAT-159 契约保持）。剩：WorkBuddy 黑盒、Creo 9/12.4 对照、运行中服务进程内预检实测。 |
 | [BUG-300](work-items/BUG-300.md) | P1 | 已有修复但待验收 | 0.84.0 | 终态 failed/unknown_outcome 大作业（>32 KiB）`detail='full'` 翻页被逐读装饰字段锁死（`native_progress.log_age_seconds`/`idle_seconds` 等墙上时钟字段使游标快照指纹漂移，第 2 页起永远报「Snapshot or query changed」）。修复：`snapshot_fingerprint` 只覆盖持久化作业记录，真实落盘变更仍使游标失效。离线回归 4 项 + 实机大失败作业翻页已过；剩：WorkBuddy 黑盒未测。 |
 | [DEV-129](work-items/DEV-129.md) | P1 | 已有修复但待验收 | 0.84.0 | `tools/dev_check.py` 门禁不再短路：风格回归/离线验收失败不再提前退出，离线验收与全量单测照跑并汇总进 `report["error"]`，CI 上 `unit_tests` 不再 `not_run`（`--skip-unit` 除外）。回归单测 3 项 + 全量单测已过；剩：以 v0.84.0 推送后 CI 全绿为最终验收。 |
@@ -556,6 +557,9 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 
 ## 近期动态
 
+- 2026-12-16：v0.84.1（BUG-301）worker daemon 单测隔离本机 `config.json`，补 `bridge.native_environment` 桩后恢复 CI 全绿（style + offline + 全量单测）。
+- 2026-12-16：v0.84.0（FEAT-176、DEV-128、DEV-129、BUG-300）静态几何/拓扑预检前置与 IR 自愈回执、终态大作业 `detail='full'` 翻页游标只覆盖持久化记录、`dev_check` 门禁不再短路（CI `unit_tests` 不再 `not_run`）、草图稳定性驱动分页/侧车读回与刚性求解契约适配。
+- 2026-12-16：v0.83.0（DEV-127、FEAT-175）声明式响应字段分级注册表与 `verbose->diagnostic` 阶梯裁剪，`compact` 20 工具 `tools/list` 瘦身与 `creo_capabilities(keyword=)` 按需检索。
 - 2026-12-16：v0.82.1（BUG-299、DEV-126）修复 compact 结果提前丢弃受保护字段，并新增离线契约与预算裁剪回归。
 - 2026-12-16：v0.82.0（BUG-297、BUG-298、FEAT-173、FEAT-174）零扭转螺旋扫掠、轴阵列自动前置与 bbox/诊断修复。
 - 2026-12-15：v0.81.0（BUG-294–296、FEAT-170–172）倾斜解析平面刚性求解、通道健康刷新与多项诊断修复。

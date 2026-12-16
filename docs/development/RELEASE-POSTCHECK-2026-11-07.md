@@ -2,6 +2,17 @@
 
 本文件补记 DEV-075 指出的缺口：`RELEASING.md` 第 7 步要求「发布后用 `gh release view` 或 `tools/check_release_assets.py --tag <tag>` 核对远端恰有四个附件、两个 sidecar 与对应远端 ZIP 摘要一致，核对结果写入发布记录」，但此前只在各版 `RELEASE-*.md` 里记结论，没有可复核的发布后留存。原有小节记录**发布之后**对远端实际对象的重新下载与重算结果；2026-11-08新增小节另标历史索引、外部元数据和未核验事实；发布前的本地打包、CI 与验收结论仍以各版版本说明和发布记录为准。
 
+## v0.84.1（2026-12-16，打包时点）
+
+交付 1 张工作卡（公开工具 130 / 默认 compact 20，内置种子 12 枚）：修复 worker daemon 单测直连本机 `config.json`（经 `bridge.native_environment`）在无本机配置的 CI 上抛 `Missing config.json` 使全量单测报错的问题（此前被 `dev_check` 风格回归短路掩盖，单测从未在 CI 执行到），补 `bridge.native_environment` 桩后单测全环境自洽，恢复 CI 全绿。[版本说明](../release-notes/RELEASE_NOTES_0.84.1.md) · [发布记录](../validation/RELEASE-0.84.1.md)
+
+- `MCP_CREO_MechDog-0.84.1-source.zip`
+- `MCP_CREO_MechDog-0.84.1-source.zip.sha256`
+- `MCP_CREO_MechDog-0.84.1-seed-library.zip`
+- `MCP_CREO_MechDog-0.84.1-seed-library.zip.sha256`
+
+种子包 SHA256 为 `2f8e36d628e10b07d04ad65909598b617c4c5abbd1972a7c739ea19009c04084`，12 枚种子共 30 个文件，两次独立构包一致。源码包与种子包的摘要分别位于同名 sidecar。发布后执行，当前未验证。[GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.84.1)
+
 ## v0.84.0（2026-12-16，打包时点）
 
 交付 4 张工作卡（公开工具 130 / 默认 compact 20，内置种子 12 枚）：补齐 Python 端静态几何/拓扑预检前置与 IR 结构化自愈回执（`label`/`reason`/`suggested_fix`，`native_called=false`）并实机核查 `verify_mode` 延迟磁盘重载；修复终态大作业 `detail='full'` 翻页被逐读装饰字段锁死（游标快照只覆盖持久化作业记录）与 `dev_check` 门禁短路（风格回归不再吞掉离线验收与全量单测，CI `unit_tests` 不再 `not_run`），适配实机草图稳定性驱动的分页/侧车读回与刚性求解剖面契约。[版本说明](../release-notes/RELEASE_NOTES_0.84.0.md) · [发布记录](../validation/RELEASE-0.84.0.md)
@@ -12,6 +23,19 @@
 - `MCP_CREO_MechDog-0.84.0-seed-library.zip.sha256`
 
 种子包 SHA256 为 `e76c6b62bf69433c785df6c489651045935483c956ad95bbcd9a05820e362988`，12 枚种子共 30 个文件，两次独立构包一致。源码包与种子包的摘要分别位于同名 sidecar。发布后执行，当前未验证。[GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.84.0)
+
+### v0.84.0 发布后核对
+
+2026-12-16（UTC `2026-12-16T14:33:04Z` / 北京时间 `2026-12-16T22:33:04+08:00`）核对 GitHub Release（Release `484939808`，发布于 `2026-12-16T14:33:04Z`，非草稿、非 Pre-release；附注标签 `v0.84.0` 解引用为目标提交 `3514c14888591be53e26e68b006cdedf50825e04`，远端 `main` tip `82ef8f39d9d0530ea92683f1b1e632cb69f5925f` 为其合并后继）：四附件与 Release 正文均已通过 `tools/check_release_assets.py --tag v0.84.0` 从远端逐个下载复核并退出码 0，输出 `v0.84.0: four assets downloaded and verified; both sidecars match; release body self-proof verified`。
+
+| 附件 | 字节数 | 远端 API SHA256 |
+| --- | ---: | --- |
+| `MCP_CREO_MechDog-0.84.0-source.zip` | 6,654,026 | `c75890f1a9b8cc7d20fd3b4ff65417f2860ebb8a7aa4f8a9349599ae03b39ce5` |
+| `MCP_CREO_MechDog-0.84.0-source.zip.sha256` | 101 | `6dc0263b08cfc8211f17dac05465436df4eb196bbfd4667f64a906bbf1623e48` |
+| `MCP_CREO_MechDog-0.84.0-seed-library.zip` | 672,494 | `e76c6b62bf69433c785df6c489651045935483c956ad95bbcd9a05820e362988` |
+| `MCP_CREO_MechDog-0.84.0-seed-library.zip.sha256` | 107 | `85fe56a0e9473154296fa81f2b4fac3fd01e93f90e7e0142d27f877e1d8542af` |
+
+发布提交 `3514c14888591be53e26e68b006cdedf50825e04` 上运行 `tools/test_unit.py`（run_id `f687038c88af4606a5589c14cb226433`）共登记 5615 项，其中 14 项跳过，失败与错误均为 0。CI 层面另据实记录：GitHub Actions Development checks 在合并后继 `82ef8f39`（run `49820800785`）上风格门禁全清（`unformatted_files:0`，clang-format 回归已修、`dev_check` 门禁不再短路），但全量单测首次在 CI 执行即暴露 BUG-301（`test_worker_daemon` 两用例读本机 `config.json` 报 `Missing config.json`），已由 v0.84.1 修复；本条为 v0.84.0 附件与正文的核对结论，其 CI 事实不影响四附件下载复核与正文自证通过。
 
 ## v0.83.0（2026-12-16，打包时点）
 
