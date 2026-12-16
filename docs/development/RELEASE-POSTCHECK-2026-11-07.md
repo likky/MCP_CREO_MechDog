@@ -13,6 +13,19 @@
 
 种子包 SHA256 为 `eaea5eb52eac09416a294d2e3f5051926d57f4fea554bfc2591bd0b540c6af35`（种子库内容未变更，仅种子清单版本随 0.85.0 对齐），12 枚种子共 30 个文件，两次独立构包一致。源码包与种子包的摘要分别位于同名 sidecar。发布后执行，当前未验证。[GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.85.0)
 
+### v0.85.0 发布后核对
+
+2026-12-17（UTC `2026-12-16T18:25:57Z` / 北京时间 `2026-12-17T02:25:57+08:00`）核对 GitHub Release（Release `485264607`，发布于 `2026-12-16T18:25:57Z`，非草稿、非 Pre-release；标签 `v0.85.0` 指向目标提交 `3b6f61ba1e663f50ea4c989388a74edb3c022147`）：四附件与 Release 正文均已通过 `tools/check_release_assets.py --tag v0.85.0` 从远端逐个下载复核并退出码 0，输出 `v0.85.0: four assets downloaded and verified; both sidecars match; release body self-proof verified`。
+
+| 附件 | 字节数 | 远端 API SHA256 |
+| --- | ---: | --- |
+| `MCP_CREO_MechDog-0.85.0-source.zip` | 6,649,203 | `1273fd603957ce2e8662ecf98aa5ff68cb01928144baf188839dc0fabd3b1c80` |
+| `MCP_CREO_MechDog-0.85.0-source.zip.sha256` | 101 | `4c80fc51580d7d19940f61b501d46c61f0612caaa23fa48ff08f39597ef4ebff` |
+| `MCP_CREO_MechDog-0.85.0-seed-library.zip` | 672,494 | `eaea5eb52eac09416a294d2e3f5051926d57f4fea554bfc2591bd0b540c6af35` |
+| `MCP_CREO_MechDog-0.85.0-seed-library.zip.sha256` | 107 | `c95d765f3c97d8712416f58a0af927501a630a8fe98a7bbab195c363a0c661c2` |
+
+发布提交 `3b6f61ba1e663f50ea4c989388a74edb3c022147` 上运行 `tools/test_unit.py`（run_id `c0baf86e4bd3441c91b57bc40d1d0195`）共登记 5659 项，其中 14 项跳过，失败与错误均为 0；DEV-130 解压冒烟在 `tools/package.py` 内实跑（4 个 golden 快照套件从源码 ZIP 解压后通过）。GitHub Actions Development checks（run `49871337086`，提交 `3b6f61ba`）全绿：`Check backlog ID counts`、`Check active documentation links and anchors`、`Check style regressions and run unit validation` 三步均通过（job `windows-unit-and-style` 6m4s），确认 BUG-302 golden 快照静态化后官方包单测与运行环境解绑，0.85.0 的默认自动焊（BUG-303）、per-set 倒角参考面（FEAT-177）与 `near_point_mm` 自动 closest（FEAT-178）契约在 CI 全环境通过。
+
 ## v0.84.1（2026-12-16，打包时点）
 
 交付 1 张工作卡（公开工具 130 / 默认 compact 20，内置种子 12 枚）：修复 worker daemon 单测直连本机 `config.json`（经 `bridge.native_environment`）在无本机配置的 CI 上抛 `Missing config.json` 使全量单测报错的问题（此前被 `dev_check` 风格回归短路掩盖，单测从未在 CI 执行到），补 `bridge.native_environment` 桩后单测全环境自洽，恢复 CI 全绿。[版本说明](../release-notes/RELEASE_NOTES_0.84.1.md) · [发布记录](../validation/RELEASE-0.84.1.md)

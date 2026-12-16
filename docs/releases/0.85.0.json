@@ -4,7 +4,7 @@
   "previous_version": "0.84.1",
   "previous_release_tag": "v0.84.1",
   "previous_release_commit": "7fb2c8bb4c63bf45080ab4c7df640d6d31109628",
-  "remote_verification": "pending",
+  "remote_verification": "verified",
   "delivery_ids": [
     "BUG-302",
     "BUG-303",
