@@ -13,6 +13,19 @@
 
 种子包 SHA256 为 `d36de6a1cf99f5fb61cad848058129f21f4e4ef240dee8337a8da1bb301e32ab`，12 枚种子共 30 个文件，两次独立构包一致。源码包与种子包的摘要分别位于同名 sidecar。发布后执行，当前未验证。[GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.82.0)
 
+### v0.82.0 发布后核对
+
+2026-12-16（UTC `2026-12-16T04:30:55Z` / 北京时间 `2026-12-16T12:30:55+08:00`）核对 GitHub Release（Release `484266079`，发布于 `2026-12-16T04:30:48Z`，非草稿、非 Pre-release，远端附注标签 `ad4a2240a50c9c8a7e01eac8f8b07e8b4960b8b6` 解引用为目标提交 `9a24a5db7fd9599705736e11197396d8956019e3`）：四附件与 Release 正文均已通过 `tools/check_release_assets.py --tag v0.82.0` 从远端逐个下载复核并退出码 0，输出 `v0.82.0: four assets downloaded and verified; both sidecars match; release body self-proof verified`。
+
+| 附件 | 字节数 | 下载实算及 API SHA256 |
+| --- | ---: | --- |
+| `MCP_CREO_MechDog-0.82.0-source.zip` | 7,451,434 | `ecea46b59cb90e87a7fc3ef880aff9da1620d64c8c47b1c95182d993256c7b9c` |
+| `MCP_CREO_MechDog-0.82.0-source.zip.sha256` | 101 | `2cd34cae9470216e7b46f6eac05a49ad07573a97e8508c826cb84d10a0efb771` |
+| `MCP_CREO_MechDog-0.82.0-seed-library.zip` | 672,494 | `d36de6a1cf99f5fb61cad848058129f21f4e4ef240dee8337a8da1bb301e32ab` |
+| `MCP_CREO_MechDog-0.82.0-seed-library.zip.sha256` | 107 | `1ec12fea613020bf7dba13b71d158d82d135bd15258a3f3ebd0261c0f33ebd5a` |
+
+发布提交 `9a24a5db` 上运行 `tools/test_unit.py`（run_id `f09977c498784cd994c936150e60c7fd`）共登记 5532 项，其中 15 项跳过，失败与错误均为 0。独立解压源码包（无 Git 元数据）运行 `tools/test_unit.py`（run_id `26c6f0abe39b467f8aed413efd192588`）共登记 5532 项，其中 17 项跳过，失败与错误均为 0。
+
 ## v0.81.0（2026-12-15，打包时点）
 
 交付 6 张工作卡（公开工具 130 / 默认 compact 20，内置种子 12 枚）：倾斜解析平面刚体求解消除 58.27 mm 漂移（`2.274e-13 mm`）、`AutodimensionSketch -1` 诊断与成功作业刷新通道健康、解析平面复用主基准面回执与告警、180° 半圆弧精准告警、`before_save_geometry.bbox_mm` 轴初始化修复、米级 B 样条自动比例容差、镜像展开逐 op 标记与作业汇总、同名冲突溯源、墓碑标签建议名、零件圆柱面轴向跨度、`response_detail` 对齐、`toolkit_busy` 同进程识别及 `creo-modeling` Skill 同步。[版本说明](../release-notes/RELEASE_NOTES_0.81.0.md) · [发布记录](../validation/RELEASE-0.81.0.md)
