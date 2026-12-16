@@ -7,11 +7,14 @@ facade are resolved at call time.
 
 from __future__ import annotations
 
-from typing import Any, Literal
+import difflib
+from typing import Any, Literal, get_args
 
 import creo_mechdog.server as _facade
 from creo_mechdog import bridge, recipe_loader
 from creo_mechdog.capability_pages import capabilities_response
+from creo_mechdog.config import COMPACT_TOOL_SET
+from creo_mechdog.model_queries import RESPONSE_BUDGET, serialized_size
 from creo_mechdog.server_parts.base import READ
 
 
@@ -137,63 +140,291 @@ _CATEGORY_ALIASES: dict[str, tuple[str, ...]] = {
 }
 
 
-def _category_capabilities_response(
-    category: str,
-    full_payload: dict[str, Any],
-) -> dict[str, Any]:
-    """Return on-demand operation parameter syntax and recipes for one category."""
-    from typing import get_args
+_TOOL_TO_PLAN_ROUTE: dict[str, dict[str, Any]] = {
+    "creo_create_sketch": {"kind": "plan_op", "tool": "creo_execute_plan", "op": "sketch"},
+    "creo_create_airfoil_section": {
+        "kind": "plan_op",
+        "tool": "creo_execute_plan",
+        "op": "airfoil_sketch",
+    },
+    "creo_set_airfoil_parameters": {
+        "kind": "plan_op",
+        "tool": "creo_execute_plan",
+        "op": "update_airfoil",
+    },
+    "creo_new_airfoil_blade": {
+        "kind": "compact_tool",
+        "tool": "creo_new_loft_part",
+        "note": "Pass airfoil_sketch sections to creo_new_loft_part.",
+    },
+    "creo_group_features": {"kind": "plan_op", "tool": "creo_execute_plan", "op": "feature_group"},
+    "creo_delete_feature": {
+        "kind": "plan_op",
+        "tool": "creo_execute_plan",
+        "op": "feature_state",
+        "note": "Use action='delete'.",
+    },
+    "creo_transform_geometry": {
+        "kind": "plan_op",
+        "tool": "creo_execute_plan",
+        "op": "geometry_transform",
+    },
+    "creo_create_feature_tree": {
+        "kind": "plan_op",
+        "tool": "creo_execute_plan",
+        "op": "feature_tree",
+    },
+    "creo_measure_surface_group": {
+        "kind": "plan_op",
+        "tool": "creo_execute_plan",
+        "op": "surface_group_measure",
+    },
+    "creo_measure_surface_curvature": {
+        "kind": "plan_op",
+        "tool": "creo_execute_plan",
+        "op": "surface_curvature",
+    },
+    "creo_measure_edge_nearest": {
+        "kind": "plan_op",
+        "tool": "creo_execute_plan",
+        "op": "edge_nearest",
+    },
+    "creo_inspect_surface_quality": {
+        "kind": "plan_op",
+        "tool": "creo_execute_plan",
+        "op": "surface_quality_inspect",
+    },
+    "creo_save_model": {"kind": "plan_op", "tool": "creo_execute_plan", "op": "save"},
+    "creo_dump_feature_tree": {"kind": "plan_op", "tool": "creo_execute_plan", "op": "dump_tree"},
+    "creo_new_drawing": {
+        "kind": "compact_tool",
+        "tool": "creo_execute_plan",
+        "note": "Pass model_type='drawing' with drawing_* operations.",
+    },
+    "creo_import_drawing": {
+        "kind": "plan_op",
+        "tool": "creo_execute_plan",
+        "op": "drawing_import",
+    },
+    "creo_inspect_udf": {"kind": "plan_op", "tool": "creo_execute_plan", "op": "udf_inspect"},
+    "creo_create_udf": {"kind": "plan_op", "tool": "creo_execute_plan", "op": "udf_create"},
+}
 
+
+def _one_line_summary(text: str | None, *, limit: int = 150) -> str:
+    if not isinstance(text, str):
+        return ""
+    line = " ".join(text.strip().splitlines()[0].split()) if text.strip() else ""
+    if len(line) <= limit:
+        return line
+    return line[: limit - 3].rstrip() + "..."
+
+
+def _infer_op_category(op_name: str) -> str:
+    lower = op_name.lower()
+    for cat_name, aliases in _CATEGORY_ALIASES.items():
+        if any(alias in lower for alias in aliases):
+            return cat_name
+    return "general"
+
+
+def _resolve_tool_route(tool_name: str, op_names: set[str]) -> dict[str, Any]:
+    if tool_name in COMPACT_TOOL_SET:
+        return {"kind": "compact_tool", "tool": tool_name}
+    if tool_name in _TOOL_TO_PLAN_ROUTE:
+        return dict(_TOOL_TO_PLAN_ROUTE[tool_name])
+    candidate_op = tool_name.removeprefix("creo_")
+    if candidate_op in op_names:
+        return {"kind": "plan_op", "tool": "creo_execute_plan", "op": candidate_op}
+    return {
+        "kind": "requires_full_profile",
+        "requires_tool_profile": "full",
+        "note": "Not exposed in compact profile; set CREO_MCP_TOOL_PROFILE=full to invoke directly.",
+    }
+
+
+def _tokens_match(tokens: list[str], haystack: str) -> bool:
+    lower = haystack.lower()
+    return all(tok in lower for tok in tokens)
+
+
+def _enforce_capabilities_query_budget(result: dict[str, Any]) -> dict[str, Any]:
+    if serialized_size(result) <= RESPONSE_BUDGET:
+        return result
+
+    ops = result.get("matching_operations")
+    if isinstance(ops, dict):
+        for entry in ops.values():
+            if isinstance(entry, dict):
+                entry.pop("fields", None)
+    families = result.get("matching_families")
+    if isinstance(families, dict):
+        for fam in families.values():
+            if isinstance(fam, dict):
+                fam.pop("limits", None)
+                fam.pop("native_test", None)
+    result["truncated"] = True
+    result["truncation_note"] = (
+        "Query exceeded 32 KiB budget; pass a narrower category or keyword for full field details."
+    )
+    if serialized_size(result) <= RESPONSE_BUDGET:
+        return result
+
+    # Stage 2: cap list/dict item counts deterministically until within 32 KiB.
+    tools_list = result.get("matching_tools")
+    if isinstance(tools_list, list):
+        total_tools = len(tools_list)
+        while tools_list and serialized_size(result) > RESPONSE_BUDGET:
+            tools_list.pop()
+        if len(tools_list) < total_tools:
+            result["matching_tools_truncated"] = True
+
+    if isinstance(ops, dict) and serialized_size(result) > RESPONSE_BUDGET:
+        op_keys = list(ops.keys())
+        while op_keys and serialized_size(result) > RESPONSE_BUDGET:
+            ops.pop(op_keys.pop(), None)
+        result["matching_operations_truncated"] = True
+
+    if isinstance(families, dict) and serialized_size(result) > RESPONSE_BUDGET:
+        fam_keys = list(families.keys())
+        while fam_keys and serialized_size(result) > RESPONSE_BUDGET:
+            families.pop(fam_keys.pop(), None)
+        result["matching_families_truncated"] = True
+
+    return result
+
+
+def _category_capabilities_response(
+    category: str | None,
+    full_payload: dict[str, Any],
+    *,
+    keyword: str | None = None,
+    all_tool_entries: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Return on-demand operation parameter syntax, hidden-tool routes, and recipes."""
     from creo_mechdog.schema import Operation
 
-    key = category.strip().lower()
-    keywords = _CATEGORY_ALIASES.get(key, (key,))
+    cat_key = category.strip().lower() if isinstance(category, str) and category.strip() else None
+    cat_keywords = _CATEGORY_ALIASES.get(cat_key, (cat_key,)) if cat_key else ()
+    kw_text = keyword.strip() if isinstance(keyword, str) and keyword.strip() else None
+    kw_tokens = kw_text.lower().split() if kw_text else []
+
     families = full_payload.get("families") or {}
     matching_families: dict[str, Any] = {}
-    for fam_name, fam_val in families.items():
-        haystack = f"{fam_name} {fam_val.get('tool', '')} {' '.join(fam_val.get('operations') or ())}".lower()
-        if any(kw in haystack for kw in keywords):
-            matching_families[fam_name] = fam_val
+    for fam_name in sorted(families):
+        fam_val = families[fam_name]
+        haystack = (
+            f"{fam_name} {fam_val.get('tool', '')} {fam_val.get('scope', '')} "
+            f"{' '.join(fam_val.get('operations') or ())}"
+        ).lower()
+        if cat_keywords and not any(kw in haystack for kw in cat_keywords):
+            continue
+        if kw_tokens and not _tokens_match(kw_tokens, haystack):
+            continue
+        matching_families[fam_name] = dict(fam_val) if isinstance(fam_val, dict) else fam_val
 
-    matching_ops: dict[str, Any] = {}
-    # Unwrap Annotated[Union[...], Field(...)] -> Union[...] -> op classes
     union_type = get_args(Operation)[0] if get_args(Operation) else Operation
-    for op_cls in get_args(union_type):
+    op_classes = list(get_args(union_type))
+    all_op_names: set[str] = set()
+    matching_ops: dict[str, Any] = {}
+    op_entries_raw: list[tuple[str, Any]] = []
+    for op_cls in op_classes:
         op_field = getattr(op_cls, "model_fields", {}).get("op")
         if op_field is None:
             continue
         op_args = get_args(op_field.annotation)
         op_name = str(op_args[0]) if op_args else op_cls.__name__
-        if any(kw in op_name.lower() for kw in keywords):
-            fields_summary: dict[str, Any] = {}
-            for fname, finfo in op_cls.model_fields.items():
-                if fname == "op":
-                    continue
-                fields_summary[fname] = {
-                    "required": finfo.is_required(),
-                    "type": str(finfo.annotation),
-                }
-            matching_ops[op_name] = {
-                "op": op_name,
-                "fields": fields_summary,
+        all_op_names.add(op_name)
+        op_entries_raw.append((op_name, op_cls))
+
+    for op_name, op_cls in sorted(op_entries_raw, key=lambda item: item[0]):
+        if cat_keywords and not any(kw in op_name.lower() for kw in cat_keywords):
+            continue
+        field_names = [fname for fname in op_cls.model_fields if fname != "op"]
+        op_doc = getattr(op_cls, "__doc__", None)
+        op_haystack = f"{op_name} {' '.join(field_names)} {op_doc or ''}"
+        if kw_tokens and not _tokens_match(kw_tokens, op_haystack):
+            continue
+        fields_summary: dict[str, Any] = {}
+        required_fields: list[str] = []
+        for fname, finfo in op_cls.model_fields.items():
+            if fname == "op":
+                continue
+            is_req = finfo.is_required()
+            if is_req:
+                required_fields.append(fname)
+            fields_summary[fname] = {
+                "required": is_req,
+                "type": str(finfo.annotation),
             }
+        entry: dict[str, Any] = {
+            "op": op_name,
+            "category": _infer_op_category(op_name),
+            "required_fields": sorted(required_fields),
+            "fields": fields_summary,
+        }
+        summary_line = _one_line_summary(op_doc, limit=160)
+        if summary_line:
+            entry["summary"] = summary_line
+        matching_ops[op_name] = entry
 
     all_recipes = recipe_loader.list_recipes().get("recipes") or []
-    matching_recipes = [
-        r
-        for r in all_recipes
-        if any(
-            kw in f"{r.get('topic', '')} {r.get('title', '')} {r.get('summary', '')}".lower()
-            for kw in keywords
+    matching_recipes = sorted(
+        (
+            r
+            for r in all_recipes
+            if (
+                not cat_keywords
+                or any(
+                    kw
+                    in f"{r.get('topic', '')} {r.get('title', '')} {r.get('summary', '')}".lower()
+                    for kw in cat_keywords
+                )
+            )
+            and (
+                not kw_tokens
+                or _tokens_match(
+                    kw_tokens,
+                    f"{r.get('topic', '')} {r.get('title', '')} {r.get('summary', '')}",
+                )
+            )
+        ),
+        key=lambda item: str(item.get("topic", "")),
+    )
+
+    tool_source = all_tool_entries if all_tool_entries is not None else []
+    all_tool_names: set[str] = set()
+    matching_tools: list[dict[str, Any]] = []
+    for item in sorted(tool_source, key=lambda entry: str(entry.get("name", ""))):
+        tool_name = str(item.get("name", ""))
+        if not tool_name:
+            continue
+        all_tool_names.add(tool_name)
+        desc = str(item.get("description") or "")
+        route = _resolve_tool_route(tool_name, all_op_names)
+        route_op = str(route.get("op") or "")
+        haystack = f"{tool_name} {route_op} {desc}"
+        if cat_keywords and not any(kw in f"{tool_name} {route_op}".lower() for kw in cat_keywords):
+            continue
+        if kw_tokens and not _tokens_match(kw_tokens, haystack):
+            continue
+        matching_tools.append(
+            {
+                "tool": tool_name,
+                "exposed_in_compact": tool_name in COMPACT_TOOL_SET,
+                "summary": _one_line_summary(desc, limit=140),
+                "route": route,
+            }
         )
-    ]
 
     result: dict[str, Any] = {
         "category": category,
         "tool_profile": full_payload.get("tool_profile"),
         "available_categories": sorted(_CATEGORY_ALIASES.keys()),
     }
-    if key == "surface":
+    if kw_text is not None:
+        result["keyword"] = kw_text
+    if cat_key == "surface":
         result["callback_free_alternatives"] = {
             "summary": (
                 "When resident Blend callback is unavailable or source_changed_since_startup=true, "
@@ -224,10 +455,22 @@ def _category_capabilities_response(
             "matching_families": matching_families,
             "matching_operation_count": len(matching_ops),
             "matching_operations": matching_ops,
+            "matching_tool_count": len(matching_tools),
+            "matching_tools": matching_tools,
             "recipes": matching_recipes,
         }
     )
-    return result
+    if (
+        kw_text
+        and not matching_families
+        and not matching_ops
+        and not matching_recipes
+        and not matching_tools
+    ):
+        corpus = sorted(all_op_names | set(_CATEGORY_ALIASES) | all_tool_names)
+        suggestions = difflib.get_close_matches(kw_text.lower(), corpus, n=8, cutoff=0.45)
+        result["suggestions"] = suggestions
+    return _enforce_capabilities_query_budget(result)
 
 
 async def creo_capabilities(
@@ -236,16 +479,29 @@ async def creo_capabilities(
     limit: int = 50,
     cursor: str | None = None,
     category: str | None = None,
+    keyword: str | None = None,
 ) -> dict[str, Any]:
-    """Describe capability boundaries, tool families, reference syntax and test evidence. Default detail=compact returns one bounded summary page (name/version/tool_count/scope/support_status/operation list/family index/pagination guide). Pass category (e.g. 'surface', 'solid', 'sketch', 'sheetmetal', 'assembly', 'drawing', 'pattern', 'datum') to query on-demand operation parameter syntax and lazy-loaded recipes without listing all 125 tools. detail=full pages one section at a time with limit and next_cursor from a frozen in-process snapshot (600 s; cursors from an older snapshot or another process are rejected)."""
+    """Describe capability boundaries, tool families, operation syntax, and hidden-tool routes. Default detail=compact returns one bounded summary page. Pass category ('surface', 'solid', 'sketch', 'sheetmetal', 'assembly', 'drawing', 'pattern', 'datum', 'feature') and/or keyword (e.g. 'flange', 'drawing', 'airfoil') to search execute_plan operation fields, recipes, and compact/full routing on demand. detail=full pages one section at a time with limit and next_cursor."""
     tool_entries = [
         {"name": tool.name, "description": tool.description}
         for tool in await _facade.mcp.list_tools()
     ]
-    if category is not None and category.strip():
+    has_category = category is not None and bool(category.strip())
+    has_keyword = keyword is not None and bool(keyword.strip())
+    if has_category or has_keyword:
+        if hasattr(_facade.mcp, "list_all_tools"):
+            all_tools = await _facade.mcp.list_all_tools()
+        else:
+            all_tools = await _facade.mcp.list_tools()
+        all_tool_entries = [
+            {"name": tool.name, "description": tool.description} for tool in all_tools
+        ]
         return await _facade.invoke(
             lambda: _category_capabilities_response(
-                category, _facade._capabilities_payload(tool_entries)
+                category if has_category else None,
+                _facade._capabilities_payload(tool_entries),
+                keyword=keyword if has_keyword else None,
+                all_tool_entries=all_tool_entries,
             )
         )
     return await _facade.invoke(

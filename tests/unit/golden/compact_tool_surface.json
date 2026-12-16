@@ -86,16 +86,17 @@
       "schema_sha256": "43baaf107cf889c893b045ee4df1d561a031a81f266aa221b5c3e418ff554e63"
     },
     {
-      "description_sha256": "af6f33a1c4e03fbd74ae3333a54f8c548892f5c38fe52a7187eda2d2115a115d",
+      "description_sha256": "00c67b1c765535fb30ebdb7c22c2d838000b1eb92eef2aa332dbda747768a619",
       "name": "creo_capabilities",
       "property_names": [
         "detail",
         "section",
         "limit",
         "cursor",
-        "category"
+        "category",
+        "keyword"
       ],
-      "schema_sha256": "5781c09ef9db2af4270dcab7314f02b2e8a2e3ed45de5106ec82a72a769ba55a"
+      "schema_sha256": "dc43c7b780b63d1c87c820c44949708c81887fba6fe28d539de19c135cbcabaf"
     },
     {
       "description_sha256": "73997897182e4012150519c453e5636579b18b8c0bfd215445f8fbd58f30847e",
