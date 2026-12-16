@@ -1,6 +1,6 @@
 # 统一开发台账
 
-最新正式版 **0.82.0**（2026-12-16 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 [BUG-297](work-items/BUG-297.md)–[BUG-298](work-items/BUG-298.md) 与 [FEAT-173](work-items/FEAT-173.md)–[FEAT-174](work-items/FEAT-174.md)（`sweep`/`helical_sweep` 原生 `PRO_FRAME_PIVOT_DIR`+`PRO_FRAME_CONSTANT` 零扭转框架与 `profile_frame` 确定性 2×2 对齐消除 `u_axis` 反号及多圈扭转、默认 `auto_chunk` 自动分块消除 2047 段静默截断并在 `compact` 强制保留采样回执、`axis_pattern` 自动前置独立 `datum_axis` 与不可前移拒绝回滚、`before_save_geometry.bbox_mm` 统一网格口径、`summary` 顶层 `center_of_gravity_mm`、澄清种子放样零件可继续追加非放样特征并同步无回调回转替代与 `creo-modeling` Skill）。完整近况见 [近期动态](#近期动态)，当前分类统计见 [使用与计数](#使用与计数)，更早记录见 历史时间线。
+最新正式版 **0.82.1**（2026-12-16 PATCH，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 [BUG-299](work-items/BUG-299.md) 与 [DEV-126](work-items/DEV-126.md)：修复 `compact_operation` / `compact_job` 在 32 KiB 预算裁剪前提前丢弃 9 项 `OUTCOME_OPERATION_KEYS` 与 `sheetmetal_planar_wall` 操作摘要、补齐 `edge_filter_matches` 真实原生字段并裁剪 `matched_edge_summaries_count`、去重 `feature_level_mirror`；新增离线 IR / 结果投影 golden 快照与预算裁剪全链路回归防线（16 份快照、29 项测试）。完整近况见 [近期动态](#近期动态)，当前分类统计见 [使用与计数](#使用与计数)，更早记录见 历史时间线。
 
 ## 使用与计数
 
@@ -75,8 +75,8 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 
 | ID / 工作卡 | 优先级 | 当前状态 | 目标版本 | 简短剩余工作 / 依赖 |
 | --- | --- | --- | --- | --- |
-| [BUG-299](work-items/BUG-299.md) | P1 | 已有修复但待验收 | 未排期 | 修复 `compact_operation`/`compact_job` 提前丢弃 9 项 `OUTCOME_OPERATION_KEYS` 及 `sheetmetal_planar_wall` 操作摘要、并修 `compact_edge_filter_matches` 漏保留原生 `edge_filter` 字段与 `matched_edge_summaries_count` 及去重 `feature_level_mirror`；离线全链路单测（29/29 + 全量 5,561 项）通过，未测实机。 |
-| [DEV-126](work-items/DEV-126.md) | P1 | 已有修复但待验收 | 未排期 | 纯 Python 离线契约快照与 32 KiB 预算裁剪回归防线（16 份真实对齐 golden JSON + 29 项新增测试含 `submit` 适配链与 `compact_job` 全链路回归，全量 5,561 项通过）；未测范围：真实 Creo native 返回体逐字段实机对照及发版合入。 |
+| [BUG-299](work-items/BUG-299.md) | P1 | 已有修复但待验收 | 0.82.1 | 修复 `compact_operation`/`compact_job` 提前丢弃 9 项 `OUTCOME_OPERATION_KEYS` 及 `sheetmetal_planar_wall` 操作摘要、并修 `compact_edge_filter_matches` 漏保留原生 `edge_filter` 字段与 `matched_edge_summaries_count` 及去重 `feature_level_mirror`；离线全链路单测（29/29 + 全量 5,561 项）通过，未测实机与真实 native 返回体逐字段对照。 |
+| [DEV-126](work-items/DEV-126.md) | P1 | 已有修复但待验收 | 0.82.1 | 纯 Python 离线契约快照与 32 KiB 预算裁剪回归防线（16 份真实对齐 golden JSON + 29 项新增测试含 `submit` 适配链与 `compact_job` 全链路回归，全量 5,561 项通过）；未测范围：真实 Creo native 返回体逐字段实机对照。 |
 | [BUG-298](work-items/BUG-298.md) | P0 | 已有修复但待验收 | 0.82.0 | `sweep`/`helical_sweep` 新增原生 `PRO_FRAME_PIVOT_DIR`+`PRO_FRAME_CONSTANT` 零扭转框架与 `profile_frame` 确定性 2×2 对齐消除 `u_axis` 反号及多圈扭转，默认 `auto_chunk=true` 消除 2047 段静默截断，compact 强制保留 `sweep_geometry`/`helical_sweep`；单测与 Creo 10 实机 60/150 圈 M6×0.25 外螺纹（jobs `fc5911bf…`/`0cb1794c…`，外圆柱真切穿、径向 ±3.000 mm、重载 true）通过。剩：Creo 9/12.4、WorkBuddy 黑盒。 |
 | [FEAT-174](work-items/FEAT-174.md) | P1 | 已有修复但待验收 | 0.82.0 | `SweepOp` 暴露 `pivot_direction`/`profile_frame`、`HelicalSweepOp` 默认 `frame_mode="constant_axis"`+`auto_chunk` 回执（含弦高误差）、`detail="summary"` 顶层透出 `center_of_gravity_mm`、同步 `creo_capabilities` 与 `creo-modeling` Skill 螺纹指南；单测与 Creo 10 实机通过。剩：Creo 9/12.4、WorkBuddy 黑盒。 |
 | [BUG-297](work-items/BUG-297.md) | P1 | 已有修复但待验收 | 0.82.0 | `measured_bbox_mm` 优先采用 `solid_face_tessellation` 产出的 `bounding_box_mm` 消除 `before_save_geometry.bbox_mm` 与最终保存态差异，并澄清 `creo_new_loft_part` 零件可继续追加非放样特征保持单件建模；单测与 Creo 10 实机（job `929c194e…`，重载 true）通过。剩：Creo 9/12.4、WorkBuddy 黑盒。 |
