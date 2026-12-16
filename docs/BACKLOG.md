@@ -8,13 +8,13 @@
 
 诊断交付不等于根因修复；部分交付不关整卡；缺其他版本证据不自动判未修。观察项等自然新现场，不制造故障。已完成且无保留范围的行移入 [完成档案](BACKLOG_COMPLETED.md#已完成事项)。原进展/证据保留日期，不再回填第二份待办。小修复沿用卡与证据，复杂跨模块任务才另建完整计划。
 
-当前唯一 ID **472**（BUG **244**、FEAT **171**、DEV **57**）；2026-11-07整理时移入完成档案23项（含DEV-073、DEV-075），该句为历史时点，归档项不计入当前行数。DEV-077起运行 `python tools/check_backlog_counts.py` 自检声明行、表行与分类表三方计数，不一致exit 1；该脚本只校验计数，不替代逐ID人工核对。
+当前唯一 ID **473**（BUG **245**、FEAT **171**、DEV **57**）；2026-11-07整理时移入完成档案23项（含DEV-073、DEV-075），该句为历史时点，归档项不计入当前行数。DEV-077起运行 `python tools/check_backlog_counts.py` 自检声明行、表行与分类表三方计数，不一致exit 1；该脚本只校验计数，不替代逐ID人工核对。
 
 | 当前分类 | 唯一 ID 数 |
 | --- | --- |
 | 仍需修复 | 3 |
 | 待复现/待核实 | 32 |
-| 已有修复但待验收 | 265 |
+| 已有修复但待验收 | 266 |
 | 观察中 | 5 |
 | 其它 agent 处理范围 | 20 |
 | 开发中 | 0 |
@@ -75,7 +75,8 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 
 | ID / 工作卡 | 优先级 | 当前状态 | 目标版本 | 简短剩余工作 / 依赖 |
 | --- | --- | --- | --- | --- |
-| [DEV-126](work-items/DEV-126.md) | P1 | 已有修复但待验收 | 未排期 | 纯 Python 离线契约快照与 32 KiB 预算裁剪回归防线（`test_ir_contract_golden.py`、`test_result_projection_golden.py`、`test_budget_trimming_regression.py` 及 `tools/package.py` golden JSON 白名单）；未测范围：真实 Creo native 返回体逐字段实机对照及发版合入。 |
+| [BUG-299](work-items/BUG-299.md) | P1 | 已有修复但待验收 | 未排期 | 修复 `compact_operation`/`compact_job` 提前丢弃 9 项 `OUTCOME_OPERATION_KEYS` 及 `sheetmetal_planar_wall` 操作摘要、并修 `compact_edge_filter_matches` 漏保留原生 `edge_filter` 字段与 `matched_edge_summaries_count` 及去重 `feature_level_mirror`；离线全链路单测（29/29 + 全量 5,561 项）通过，未测实机。 |
+| [DEV-126](work-items/DEV-126.md) | P1 | 已有修复但待验收 | 未排期 | 纯 Python 离线契约快照与 32 KiB 预算裁剪回归防线（16 份真实对齐 golden JSON + 29 项新增测试含 `submit` 适配链与 `compact_job` 全链路回归，全量 5,561 项通过）；未测范围：真实 Creo native 返回体逐字段实机对照及发版合入。 |
 | [BUG-298](work-items/BUG-298.md) | P0 | 已有修复但待验收 | 0.82.0 | `sweep`/`helical_sweep` 新增原生 `PRO_FRAME_PIVOT_DIR`+`PRO_FRAME_CONSTANT` 零扭转框架与 `profile_frame` 确定性 2×2 对齐消除 `u_axis` 反号及多圈扭转，默认 `auto_chunk=true` 消除 2047 段静默截断，compact 强制保留 `sweep_geometry`/`helical_sweep`；单测与 Creo 10 实机 60/150 圈 M6×0.25 外螺纹（jobs `fc5911bf…`/`0cb1794c…`，外圆柱真切穿、径向 ±3.000 mm、重载 true）通过。剩：Creo 9/12.4、WorkBuddy 黑盒。 |
 | [FEAT-174](work-items/FEAT-174.md) | P1 | 已有修复但待验收 | 0.82.0 | `SweepOp` 暴露 `pivot_direction`/`profile_frame`、`HelicalSweepOp` 默认 `frame_mode="constant_axis"`+`auto_chunk` 回执（含弦高误差）、`detail="summary"` 顶层透出 `center_of_gravity_mm`、同步 `creo_capabilities` 与 `creo-modeling` Skill 螺纹指南；单测与 Creo 10 实机通过。剩：Creo 9/12.4、WorkBuddy 黑盒。 |
 | [BUG-297](work-items/BUG-297.md) | P1 | 已有修复但待验收 | 0.82.0 | `measured_bbox_mm` 优先采用 `solid_face_tessellation` 产出的 `bounding_box_mm` 消除 `before_save_geometry.bbox_mm` 与最终保存态差异，并澄清 `creo_new_loft_part` 零件可继续追加非放样特征保持单件建模；单测与 Creo 10 实机（job `929c194e…`，重载 true）通过。剩：Creo 9/12.4、WorkBuddy 黑盒。 |

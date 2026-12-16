@@ -30,32 +30,48 @@
     "operations": [
       {
         "constraint_placement": {
+          "angle_tolerance_deg": 0.1,
+          "component_id": 15,
           "constraint_count": 1,
-          "status": "solved",
+          "distance_tolerance_mm": 0.01,
+          "max_angle_error_deg": 0.001,
+          "max_distance_error_mm": 0.0002,
+          "measured_count": 1,
+          "phase": "post_save_reload",
+          "placement_matches_constraints": true,
+          "residuals": [
+            {
+              "angle_error_deg": 0.001,
+              "index": 0,
+              "signed_distance_error_mm": 0.0002,
+              "type": "mate"
+            }
+          ],
+          "scope": "planar",
           "transform": [
             [
-              1,
-              0,
-              0,
-              0
+              1.0,
+              0.0,
+              0.0,
+              0.0
             ],
             [
-              0,
-              1,
-              0,
-              0
+              0.0,
+              1.0,
+              0.0,
+              0.0
             ],
             [
-              0,
-              0,
-              1,
-              10
+              0.0,
+              0.0,
+              1.0,
+              10.0
             ],
             [
-              0,
-              0,
-              0,
-              1
+              0.0,
+              0.0,
+              0.0,
+              1.0
             ]
           ]
         },
@@ -74,8 +90,9 @@
         "has_interference": false,
         "index": 1,
         "interference_count": 0,
+        "interferences": [],
         "label": null,
-        "method": "exact",
+        "method": "pro_fit_exact",
         "op": "check_interference",
         "pro_fit_code": 0,
         "succeeded": true,

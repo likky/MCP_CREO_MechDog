@@ -30,29 +30,109 @@
     "message": "Sheetmetal planar wall saved, reloaded and verified",
     "operations": [
       {
+        "dimension_count": 8,
+        "direction": "positive",
         "effect_status": "committed",
         "execution_status": "succeeded",
+        "feature": "base_wall",
         "feature_id": 7,
+        "form": "rectangle",
         "index": 0,
         "label": "base_wall",
+        "length": 120.0,
         "op": "sheetmetal_planar_wall",
-        "succeeded": true
+        "origin": [
+          0.0,
+          0.0
+        ],
+        "sheetmetal_body": true,
+        "sketch": "base_wall_sk",
+        "succeeded": true,
+        "thickness": 2.0,
+        "thickness_measured_mm": 2.0,
+        "thickness_verified": true,
+        "volume_mm3": 19200.0,
+        "width": 80.0
       }
     ],
     "operations_total": 1,
     "operations_truncated": false,
     "part_file": "models/golden/sheetmetal_wall.prt.1",
     "planar_wall": {
+      "body_linked": true,
+      "dimension_count": 8,
       "direction": "positive",
+      "envelope": {
+        "n": {
+          "max": 2.0,
+          "min": 0.0
+        },
+        "u": {
+          "max": 120.0,
+          "min": 0.0
+        },
+        "v": {
+          "max": 80.0,
+          "min": 0.0
+        }
+      },
+      "feature": "base_wall",
+      "feature_id": 7,
+      "form": "rectangle",
+      "frame": {
+        "normal": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "u_axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "v_axis": [
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
       "length": 120.0,
+      "op": "sheetmetal_planar_wall",
       "origin": [
         0.0,
         0.0
       ],
-      "profile": false,
+      "problems": [],
       "profile_area_mm2": null,
+      "profile_points": null,
+      "sheetmetal_body": true,
       "sketch": "base_wall_sk",
+      "square": false,
       "thickness": 2.0,
+      "thickness_api_reason": null,
+      "thickness_api_scope": "body_api_readback_only",
+      "thickness_body_code": 0,
+      "thickness_fallback_source": null,
+      "thickness_geometry_span_mm": 2.0,
+      "thickness_measured_mm": 2.0,
+      "thickness_source": "parameter",
+      "thickness_validation": {
+        "context": "current_plan",
+        "reason": null,
+        "source": "api",
+        "status": "verified",
+        "value_mm": 2.0
+      },
+      "thickness_verified": true,
+      "thickness_verified_effective": true,
+      "verified": true,
+      "volume_mm3": 19200.0,
+      "wall_created_this_job": true,
       "width": 80.0
     },
     "saved_file_reloaded_and_verified": true,

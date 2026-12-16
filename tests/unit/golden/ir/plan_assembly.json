@@ -1,6 +1,8 @@
 {
   "assertions": null,
   "entry": "creo_execute_plan",
+  "expected_revision": null,
+  "model_id": null,
   "model_name": "golden_assembly",
   "model_type": "assembly",
   "operations": [
@@ -80,5 +82,10 @@
         0.0
       ]
     }
-  ]
+  ],
+  "replace_if_exists": true,
+  "response_detail": "full",
+  "skip_preview": false,
+  "timeout_seconds": null,
+  "verify_mode": "final_reload"
 }

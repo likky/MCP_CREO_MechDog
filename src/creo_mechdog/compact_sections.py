@@ -381,6 +381,16 @@ OPERATION_KEYS = (
     "degenerate_full_round",
     "radius_feasibility_warnings",
     "section_area_agreement",
+    # BUG-299: align compact_operation whitelist with OUTCOME_OPERATION_KEYS.
+    "volume_mm3",
+    "length_mm",
+    "warnings",
+    "zero_material_delta_note",
+    "arc_input_audit",
+    "arc_reseat_receipt",
+    "resolved_references",
+    "duplicate_circle_pairs",
+    "material_area_basis",
 )
 
 #: Selectable per-operation blocks; identity, status, message and failure

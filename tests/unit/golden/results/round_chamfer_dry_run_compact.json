@@ -8,7 +8,7 @@
   "kind": "generic",
   "message": "Dry-run preview completed without model changes",
   "model_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "operation_count": 2,
+  "operation_count": 3,
   "readonly": true,
   "result": {
     "code": 0,
@@ -30,23 +30,31 @@
     "operations": [
       {
         "degenerate_full_round": {
-          "detected": true,
-          "pair_count": 1,
+          "edge_distance_mm": 2.0,
+          "edge_id_1": 101,
+          "edge_id_2": 102,
+          "guidance": "Opposing twin edges on a 2.0 mm wall require radius < 1.0 mm or split round features.",
+          "mutually_exclusive": true,
           "pairs": [
             {
-              "edge_a": 101,
-              "edge_b": 102,
-              "wall_width_mm": 2.0
+              "edge_distance_mm": 2.0,
+              "edge_id_1": 101,
+              "edge_id_2": 102
             }
-          ]
+          ],
+          "requested_size_mm": 1.0,
+          "twin_pair_count": 1
         },
         "dry_run": true,
         "edge_filter_matches": [
           {
-            "excluded_coplanar_count": 0,
-            "excluded_tangent_count": 2,
-            "expected_count": 25,
+            "dropped_same_circle_ids": [
+              126,
+              127
+            ],
+            "exclude_tangent_edges": true,
             "expected_count_mode": "exact",
+            "kind": "edge_filter",
             "matched_count": 25,
             "matched_edge_ids": {
               "sample": [
@@ -74,25 +82,25 @@
               "total": 25,
               "truncated": true
             },
-            "reference_index": 0
+            "matched_edge_summaries_count": 25,
+            "merge_same_circle": true,
+            "scanned_edges": 48
           }
         ],
         "effect_status": "no_effect",
         "execution_status": "succeeded",
         "index": 0,
-        "label": "dry_top",
+        "label": "dry_twin_round",
         "op": "round",
         "precheck": {
           "estimated_material_delta_mm3": -12.345,
-          "half_thickness_note": "Split twin edges across separate features.",
           "half_thickness_warning": true,
-          "half_thickness_warning_source": "adjacent_wall_span",
-          "min_adjacent_wall_width_mm": 2.0,
+          "half_thickness_warning_source": "twin_pairs",
           "non_tangent_edge_count": 23,
           "non_tangent_total_length_mm": 120.5,
           "suggested_expected_material_delta_mm3": {
-            "max": -8.5,
-            "min": -16.0
+            "max": -8.02425,
+            "min": -16.66575
           },
           "suggested_group_sizes": [
             2,
@@ -104,11 +112,6 @@
             120,
             121
           ],
-          "thin_wall_edge_count": 2,
-          "thin_wall_edge_ids": [
-            101,
-            102
-          ],
           "twin_pair_count": 1
         },
         "resolved_count": 25,
@@ -119,6 +122,36 @@
         "effect_status": "no_effect",
         "execution_status": "succeeded",
         "index": 1,
+        "label": "dry_thin_wall_round",
+        "op": "round",
+        "precheck": {
+          "estimated_material_delta_mm3": -6.438055,
+          "half_thickness_note": "Requested radius is at or above half of an adjacent side-wall width (approx_width_mm <= 2*R). Keep opposing sides in separate round features or use surface_type='full_round'.",
+          "half_thickness_warning": true,
+          "half_thickness_warning_source": "adjacent_wall_span",
+          "min_adjacent_wall_width_mm": 2.0,
+          "non_tangent_edge_count": 2,
+          "non_tangent_total_length_mm": 30.0,
+          "suggested_expected_material_delta_mm3": {
+            "max": -4.184736,
+            "min": -8.691374
+          },
+          "tangent_edge_count": 0,
+          "tangent_edge_ids": [],
+          "thin_wall_edge_count": 2,
+          "thin_wall_edge_ids": [
+            201,
+            202
+          ]
+        },
+        "resolved_count": 2,
+        "succeeded": true
+      },
+      {
+        "dry_run": true,
+        "effect_status": "no_effect",
+        "execution_status": "succeeded",
+        "index": 2,
         "label": "dry_chamfer",
         "op": "chamfer",
         "precheck": {
@@ -126,14 +159,24 @@
           "half_thickness_warning": false,
           "non_tangent_edge_count": 1,
           "non_tangent_total_length_mm": 40.0,
+          "suggested_expected_material_delta_mm3": {
+            "max": -3.25,
+            "min": -6.75
+          },
           "tangent_edge_count": 0,
           "tangent_edge_ids": []
         },
         "resolved_count": 1,
+        "resolved_references": [
+          {
+            "id": 12,
+            "kind": "edge"
+          }
+        ],
         "succeeded": true
       }
     ],
-    "operations_total": 2,
+    "operations_total": 3,
     "operations_truncated": false,
     "saved_file_reloaded_and_verified": false,
     "success": true,

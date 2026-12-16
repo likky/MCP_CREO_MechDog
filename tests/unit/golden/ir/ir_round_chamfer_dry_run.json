@@ -1,6 +1,8 @@
 {
   "assertions": null,
   "entry": "creo_execute_ir",
+  "expected_revision": null,
+  "model_id": null,
   "model_name": "golden_dressup_dry_run",
   "model_type": "part",
   "operations": [
@@ -90,14 +92,14 @@
             ],
             "bbox_mm": {
               "max": [
-                41.0,
-                26.0,
-                21.0
+                40.5,
+                25.5,
+                20.5
               ],
               "min": [
-                -41.0,
-                24.0,
-                19.0
+                -40.5,
+                24.5,
+                19.5
               ]
             },
             "kind": "semantic_ref",
@@ -110,5 +112,10 @@
       ],
       "size": 1.5
     }
-  ]
+  ],
+  "replace_if_exists": false,
+  "response_detail": "full",
+  "skip_preview": false,
+  "timeout_seconds": null,
+  "verify_mode": "final_reload"
 }

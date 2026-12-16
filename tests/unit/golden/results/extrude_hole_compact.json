@@ -8,12 +8,12 @@
   "kind": "generic",
   "message": "Native PRT saved, reloaded and verified",
   "model_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "operation_count": 3,
+  "operation_count": 5,
   "readonly": false,
   "result": {
     "code": 0,
-    "expected_volume_mm3": 95057.522204,
-    "extrude_count": 1,
+    "expected_volume_mm3": 93057.522204,
+    "extrude_count": 2,
     "hole_count": 1,
     "inspection": {
       "body_counts": null,
@@ -185,25 +185,204 @@
         "volume_before_mm3": 0.0
       },
       {
-        "cut_interval_mm": {
-          "max": 20.0,
-          "min": 8.0
-        },
         "effect_status": "committed",
         "execution_status": "succeeded",
         "feature_id": 43,
+        "geometry_deviation": {
+          "accepted_by_request": null,
+          "accepted_rigid": null,
+          "available": false,
+          "enforced": null,
+          "exceeds_warning": null,
+          "max_deviation_mm": null,
+          "measurement_scope": null,
+          "residual_mm": null,
+          "rigid": null,
+          "sample": [],
+          "shape_deviation_mm": null,
+          "shift_detected": null,
+          "stages": {
+            "python_profile_check": {
+              "available": true,
+              "max_deviation_mm": 0.0,
+              "sample": [
+                {
+                  "deviation_mm": 0.0,
+                  "entity": "pocket_rect_0/pocket_rect_1",
+                  "kind": "contour",
+                  "measurement": "max_join_gap",
+                  "reason": "closed contour"
+                }
+              ],
+              "total": 1,
+              "truncated": false,
+              "unavailable_reason": null
+            }
+          },
+          "tolerance_source": null,
+          "total": null,
+          "translation_mm": null,
+          "truncated": false,
+          "unavailable_reason": "the executor reported no geometry deviation for this operation",
+          "warning_threshold_mm": null
+        },
         "index": 2,
+        "label": "pocket_sk",
+        "native_section": {
+          "available": true,
+          "b_spline_entities": 0,
+          "closed_contours": 1,
+          "open_ends": 0,
+          "solved_section_area_mm2": 400.0
+        },
+        "op": "sketch",
+        "profile": {
+          "analysis": "complete",
+          "arc_geometry": [],
+          "area_status": "complete",
+          "area_unavailable_reason": null,
+          "categories": {
+            "branched": 0,
+            "intersecting": 0,
+            "near_tolerance": 0,
+            "open": 0,
+            "self_intersecting": 0,
+            "tangent": 0,
+            "unsupported": 0,
+            "zero_area": 0
+          },
+          "closed_contour_count": 1,
+          "closure_tolerance_mm": 0.0001,
+          "contour_count": 1,
+          "entity_count": 4,
+          "input_entity_count": 1,
+          "material_area_basis": "closed_region",
+          "material_area_mm2": 400.0,
+          "max_endpoint_gap_mm": 0.0,
+          "method": "analytic-input",
+          "near_tolerance_pairs": {
+            "sample": [],
+            "total": 0,
+            "truncated": false
+          },
+          "open_contour_count": 0,
+          "sampled_segment_count": 4,
+          "source": "input",
+          "unsupported_entities": [],
+          "weldability": {
+            "available": true,
+            "exceeding_pairs": {
+              "sample": [],
+              "total": 0,
+              "truncated": false
+            },
+            "guarantee_scope": "endpoint_risk_flag",
+            "kernel_snap_risk": false,
+            "max_endpoint_gap_mm": 0.0,
+            "note": "max endpoint gap 0 mm is within the 1e-09 mm weld tolerance (endpoint welding only; the feature can still fail for other reasons)",
+            "tolerance_source": "measured_constant",
+            "weld_tolerance_mm": 0.0,
+            "weldable": true
+          }
+        },
+        "section_area_agreement": {
+          "analytic_mm2": 400.0,
+          "delta_mm2": 0.0,
+          "delta_pct": 0.0,
+          "kernel_mm2": 400.0,
+          "status": "ok",
+          "threshold_pct": 0.5
+        },
+        "succeeded": true
+      },
+      {
+        "cut_interval_mm": {
+          "available": true,
+          "axis": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "direction": "negative",
+          "direction_sign": -1,
+          "effective_depth_mm": 5.0,
+          "effective_depth_type": "blind",
+          "end_offset_mm": 5.0,
+          "end_point_mm": [
+            0.0,
+            0.0,
+            15.0
+          ],
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "start_offset_mm": 0.0,
+          "start_point_mm": [
+            0.0,
+            0.0,
+            20.0
+          ]
+        },
+        "cut_side": "inside",
+        "cut_volume_check": {
+          "actual_removed_mm3": 2000.0,
+          "area_source": "analytic_profile",
+          "delta_matches_removed": true,
+          "depth_type": "blind",
+          "effective_depth_mm": 5.0,
+          "expected_prism_volume_mm3": 2000.0,
+          "low_removal_warning": false,
+          "material_delta_mm3": -2000.0,
+          "note": "Cut removal ratio is within normal partial/full intersection range",
+          "profile_area_mm2": 400.0,
+          "removal_ratio": 1.0,
+          "solved_section_area_mm2": 400.0,
+          "warning_threshold_ratio": 0.05
+        },
+        "effect_status": "committed",
+        "execution_status": "succeeded",
+        "extrude_depth": {
+          "defaulted_fields": [],
+          "effective_depth_mm": 5.0,
+          "effective_depth_type": "blind",
+          "query_code": 0,
+          "requested_depth_mm": 5.0,
+          "requested_depth_type": "blind",
+          "source": "feature_tree"
+        },
+        "extrude_direction": "negative",
+        "feature_id": 44,
+        "index": 3,
+        "label": "pocket_cut",
+        "material_delta_mm3": -2000.0,
+        "material_effect": "removed",
+        "material_removed_mm3": 2000.0,
+        "op": "extrude",
+        "succeeded": true,
+        "volume_after_mm3": 94000.0,
+        "volume_before_mm3": 96000.0
+      },
+      {
+        "depth_basis": "blind",
+        "depth_scheme_code": 0,
+        "depth_scheme_query": 0,
+        "effect_status": "committed",
+        "execution_status": "succeeded",
+        "feature_id": 45,
+        "index": 4,
         "label": "mount_hole",
         "material_delta_mm3": -942.477796,
         "material_effect": "removed",
         "material_removed_mm3": 942.477796,
         "op": "hole",
         "succeeded": true,
-        "volume_after_mm3": 95057.522204,
-        "volume_before_mm3": 96000.0
+        "volume_after_mm3": 93057.522204,
+        "volume_before_mm3": 94000.0
       }
     ],
-    "operations_total": 3,
+    "operations_total": 5,
     "operations_truncated": false,
     "part_file": "models/golden/base_block.prt.1",
     "saved_file_reloaded_and_verified": true,
@@ -211,7 +390,7 @@
     "success": true,
     "toolkit_code": 0,
     "verify_mode": "final_reload",
-    "volume_mm3": 95057.522204
+    "volume_mm3": 93057.522204
   },
   "revision": 1,
   "stage": "verified",

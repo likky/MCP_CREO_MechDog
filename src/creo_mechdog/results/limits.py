@@ -208,7 +208,6 @@ OUTCOME_OPERATION_KEYS = (
     "reused_principal_plane",
     "origin_normal_offset_mm",
     "plane_reuse_warning",
-    "feature_level_mirror",
     "bspline_fit",
     "bspline_fairness",
     # FEAT-162 / FEAT-163 / FEAT-164: preserve extrude_direction, disconnected-add warning,
@@ -336,7 +335,7 @@ def compact_precheck(block: dict[str, Any], *, op: str | None = None) -> dict[st
 
 
 def compact_edge_filter_matches(matches: Any) -> Any:
-    """Keep per-filter match counts and bounded edge IDs in compact responses (BUG-293)."""
+    """Keep per-filter match counts and bounded edge IDs in compact responses (BUG-293/BUG-299)."""
     if not isinstance(matches, list):
         return matches
     out: list[Any] = []
@@ -347,22 +346,29 @@ def compact_edge_filter_matches(matches: Any) -> Any:
         entry = {
             key: item[key]
             for key in (
+                "kind",
+                "scanned_edges",
                 "reference_index",
                 "filter_index",
                 "label",
                 "matched_count",
                 "expected_count",
                 "expected_count_mode",
+                "merge_same_circle",
+                "exclude_tangent_edges",
+                "selected_count",
                 "excluded_tangent_count",
                 "excluded_coplanar_count",
             )
             if key in item
         }
-        eids = item.get("matched_edge_ids")
-        if isinstance(eids, list):
-            entry["matched_edge_ids"] = (
-                bounded_entries(eids) if len(eids) > SAMPLE_LIMIT else list(eids)
-            )
+        for list_key in ("matched_edge_ids", "dropped_same_circle_ids", "selected_edge_ids"):
+            vals = item.get(list_key)
+            if isinstance(vals, list):
+                entry[list_key] = bounded_entries(vals) if len(vals) > SAMPLE_LIMIT else list(vals)
+        summaries = item.get("matched_edge_summaries")
+        if isinstance(summaries, list):
+            entry["matched_edge_summaries_count"] = len(summaries)
         out.append(entry)
     if len(matches) > SAMPLE_LIMIT:
         return {"total": len(matches), "truncated": True, "sample": out}

@@ -3,6 +3,8 @@
     "require_solid": true
   },
   "entry": "creo_execute_ir",
+  "expected_revision": null,
+  "model_id": null,
   "model_name": "golden_block_hole",
   "model_type": "part",
   "operations": [
@@ -70,5 +72,10 @@
         "kind": "datum_plane"
       }
     }
-  ]
+  ],
+  "replace_if_exists": false,
+  "response_detail": "full",
+  "skip_preview": false,
+  "timeout_seconds": null,
+  "verify_mode": "final_reload"
 }

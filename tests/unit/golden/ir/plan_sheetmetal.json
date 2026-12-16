@@ -1,6 +1,8 @@
 {
   "assertions": null,
   "entry": "creo_execute_plan",
+  "expected_revision": null,
+  "model_id": null,
   "model_name": "golden_sheetmetal",
   "model_type": "sheetmetal",
   "operations": [
@@ -17,5 +19,10 @@
       "thickness": 2.0,
       "width": 80.0
     }
-  ]
+  ],
+  "replace_if_exists": false,
+  "response_detail": "full",
+  "skip_preview": true,
+  "timeout_seconds": null,
+  "verify_mode": "final_reload"
 }

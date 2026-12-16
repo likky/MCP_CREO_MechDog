@@ -414,6 +414,23 @@ REGENERATE_KEYS = (
     "note",
 )
 
+#: BUG-299: per-operation summary keys for ``sheetmetal_planar_wall`` from native/planar_wall.cpp.
+SHEETMETAL_PLANAR_WALL_KEYS = (
+    "feature",
+    "sketch",
+    "form",
+    "length",
+    "width",
+    "thickness",
+    "direction",
+    "origin",
+    "dimension_count",
+    "volume_mm3",
+    "sheetmetal_body",
+    "thickness_measured_mm",
+    "thickness_verified",
+)
+
 _OPERATION_CRITERIA: dict[str, tuple[str, ...]] = {
     "regenerate": REGENERATE_KEYS,
     "assemble_component": ASSEMBLY_POSE_KEYS,
@@ -433,6 +450,7 @@ _OPERATION_CRITERIA: dict[str, tuple[str, ...]] = {
     "curve_from_surface_uv": CURVE_FROM_SURFACE_UV_KEYS,
     "solidify": SOLIDIFY_KEYS,
     "sheetmetal_flange": FLANGE_MITER_KEYS,
+    "sheetmetal_planar_wall": SHEETMETAL_PLANAR_WALL_KEYS,
     "linear_pattern": LINEAR_PATTERN_KEYS,
 }
 

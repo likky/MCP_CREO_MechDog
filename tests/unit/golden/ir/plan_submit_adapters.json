@@ -1,0 +1,212 @@
+{
+  "expansion_map": [
+    {
+      "draft_angle": 2.0,
+      "expanded_indices": [
+        5,
+        6
+      ],
+      "expanded_labels": [
+        "rib_sym",
+        "rib_sym_neg"
+      ],
+      "half_depth_mm": 5.0,
+      "input_index": 5,
+      "negative_extrude": "rib_sym_neg",
+      "positive_extrude": "rib_sym",
+      "reason": "symmetric_drafted_extrude",
+      "source_extrude": "rib_sym"
+    }
+  ],
+  "mirror_adaptation": [
+    {
+      "flipped_direction": false,
+      "flipped_offset": false,
+      "flipped_thin_side": false,
+      "mirror_plane": "YZ",
+      "mirrored_extrude": "lug_add_mir",
+      "mirrored_sketch": "lug_sk_mir",
+      "source_extrude": "lug_add",
+      "source_sketch": "lug_sk"
+    }
+  ],
+  "operations": [
+    {
+      "arc_reseat": "off",
+      "cocircular_receipt": {
+        "applicable_clusters": 0,
+        "applied": false,
+        "arc_count": 0,
+        "bound_mm": 0.001,
+        "cluster_count": 0,
+        "clusters": [],
+        "max_move_mm": 0.0,
+        "refused_clusters": 0
+      },
+      "constraints": [],
+      "dimensioning": "coordinates",
+      "dimensions": [],
+      "endpoint_policy": "report",
+      "entities": [
+        {
+          "construction": false,
+          "max": [
+            25.0,
+            5.0
+          ],
+          "min": [
+            10.0,
+            -5.0
+          ],
+          "name": "lug_rect",
+          "type": "rectangle"
+        }
+      ],
+      "input_precision_tolerance_mm": 0.0005,
+      "label": "lug_sk",
+      "offset": 0,
+      "op": "sketch",
+      "plane": "XY",
+      "snap_endpoints": false
+    },
+    {
+      "both_sides": false,
+      "cut_side": "inside",
+      "depth": 12.0,
+      "depth_type": "blind",
+      "direction": "positive",
+      "into_material": false,
+      "label": "lug_add",
+      "mode": "add",
+      "new_body": false,
+      "op": "extrude",
+      "sketch": "lug_sk",
+      "thin_side": "both"
+    },
+    {
+      "arc_reseat": "off",
+      "cocircular_receipt": {
+        "applicable_clusters": 0,
+        "applied": false,
+        "arc_count": 0,
+        "bound_mm": 0.001,
+        "cluster_count": 0,
+        "clusters": [],
+        "max_move_mm": 0.0,
+        "refused_clusters": 0
+      },
+      "constraints": [],
+      "dimensioning": "coordinates",
+      "dimensions": [],
+      "endpoint_policy": "report",
+      "entities": [
+        {
+          "construction": false,
+          "max": [
+            -10.0,
+            5.0
+          ],
+          "min": [
+            -25.0,
+            -5.0
+          ],
+          "name": "lug_rect",
+          "type": "rectangle"
+        }
+      ],
+      "input_precision_tolerance_mm": 0.0005,
+      "label": "lug_sk_mir",
+      "offset": 0,
+      "op": "sketch",
+      "plane": "XY",
+      "snap_endpoints": false
+    },
+    {
+      "both_sides": false,
+      "cut_side": "inside",
+      "depth": 12.0,
+      "depth_type": "blind",
+      "direction": "positive",
+      "into_material": false,
+      "label": "lug_add_mir",
+      "mode": "add",
+      "new_body": false,
+      "op": "extrude",
+      "sketch": "lug_sk_mir",
+      "thin_side": "both"
+    },
+    {
+      "arc_reseat": "off",
+      "cocircular_receipt": {
+        "applicable_clusters": 0,
+        "applied": false,
+        "arc_count": 0,
+        "bound_mm": 0.001,
+        "cluster_count": 0,
+        "clusters": [],
+        "max_move_mm": 0.0,
+        "refused_clusters": 0
+      },
+      "constraints": [],
+      "dimensioning": "coordinates",
+      "dimensions": [],
+      "endpoint_policy": "report",
+      "entities": [
+        {
+          "construction": false,
+          "max": [
+            4.0,
+            4.0
+          ],
+          "min": [
+            -4.0,
+            -4.0
+          ],
+          "name": "rib_rect",
+          "type": "rectangle"
+        }
+      ],
+      "input_precision_tolerance_mm": 0.0005,
+      "label": "rib_sk",
+      "offset": 0,
+      "op": "sketch",
+      "plane": "XY",
+      "snap_endpoints": false
+    },
+    {
+      "both_sides": false,
+      "cut_side": "inside",
+      "depth": 5.0,
+      "depth_type": "blind",
+      "direction": "positive",
+      "draft_angle": 2.0,
+      "into_material": false,
+      "label": "rib_sym",
+      "mode": "add",
+      "new_body": false,
+      "op": "extrude",
+      "sketch": "rib_sk",
+      "thin_side": "both"
+    },
+    {
+      "both_sides": false,
+      "cut_side": "inside",
+      "depth": 5.0,
+      "depth_type": "blind",
+      "direction": "negative",
+      "draft_angle": 2.0,
+      "into_material": false,
+      "label": "rib_sym_neg",
+      "mode": "add",
+      "new_body": false,
+      "op": "extrude",
+      "sketch": "rib_sk",
+      "thin_side": "both"
+    }
+  ],
+  "operations_accepted": 7,
+  "operations_received": 4,
+  "readonly": false,
+  "skip_preview": true,
+  "verify_mode": "final_reload"
+}
