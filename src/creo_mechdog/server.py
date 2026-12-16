@@ -164,6 +164,7 @@ _SOURCE_NAMES = (
     "src/creo_mechdog/schemas/drawing.py",
     "src/creo_mechdog/schemas/query.py",
     "src/creo_mechdog/results/__init__.py",
+    "src/creo_mechdog/results/field_tiers.py",
     "src/creo_mechdog/results/limits.py",
     "src/creo_mechdog/results/status.py",
     "src/creo_mechdog/results/errors.py",

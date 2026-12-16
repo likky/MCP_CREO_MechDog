@@ -7,6 +7,8 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from creo_mechdog.results.field_tiers import derive_keys
+
 EXECUTION_STATUSES = ("succeeded", "failed", "not_executed", "unknown")
 
 
@@ -66,235 +68,28 @@ SAMPLE_LIMIT = 20
 
 #: Status fields kept on every compact operation record. The budget trim in
 #: ``enforce_compact_budget`` never removes them, so a failure keeps its
-#: reason beside the terminal state.
-PROTECTED_OPERATION_KEYS = (
-    "op",
-    "index",
-    "label",
-    "succeeded",
-    "execution_status",
-    "effect_status",
-    "unchanged",
-    "message",
-)
+#: reason beside the terminal state. Derived from ``field_tiers.FIELD_RULES``.
+PROTECTED_OPERATION_KEYS = derive_keys("protected_operation")
 
 
-#: BUG-118: measured outcome scalars that make a surface receipt readable at
-#: all. They are tiny next to the geometry blocks the trim exists to cut, so a
-#: compact poll keeps "what came out" (area, closure, counts, ids) even when the
-#: bulky ``surface_group``/``profile`` blocks are dropped. Measured 2026-11-11:
-#: a three-section guided loft lost every one of these to the trim, leaving a
-#: record that only said ``detail_truncated``.
-OUTCOME_OPERATION_KEYS = (
-    "quilt_id",
-    "quilt_ids",
-    "quilt_count",
-    "quilt_closed_native",
-    "has_solid",
-    # BUG-119: the pre/post material snapshot must survive the budget trim, or
-    # a compact poll cannot judge whether this loft added solid material.
-    "has_solid_before",
-    "has_solid_after",
-    "created_solid_material",
-    "material_bodies_before",
-    "material_bodies_after",
-    "volume_mm3_before",
-    "volume_mm3_after",
-    "surface_area_mm2",
-    "surface_area_status",
-    "section_count",
-    "section_curve_ids",
-    "guide_count",
-    "guide_curve_ids",
-    # FEAT-065/M3: which form each loft slot used and which geometry ids went
-    # into its chain holder. ``unverified_input_forms`` stays protected for
-    # receipt compatibility; every form is live-verified, so it is always [].
-    "section_source_kinds",
-    "section_geometry_ids",
-    "guide_source_kinds",
-    "guide_geometry_ids",
-    "unverified_input_forms",
-    "piecewise_ruled",
-    "interpolation",
-    "volume_mm3",
-    "curve_id",
-    "sweep_geometry",
-    "helical_sweep",
-    "length_mm",
-    "surface_id",
-    # BUG-169: preserve created feature_id and linear_pattern leader/member
-    # diagnostics across compact budget trimming.
-    "feature_id",
-    "leader_id",
-    "leader_kind",
-    "leader_surface_count",
-    "member_count",
-    "rib_diagnostics",
-    "material_effect",
-    "warnings",
-    "zero_material_delta_note",
-    "endpoint_weld",
-    # BUG-241: the arc normalization / co-circular moves are small scalars next
-    # to the geometry blocks the trim cuts, and they are the only evidence of
-    # how far the submitted profile is from the requested one.
-    "arc_endpoint_normalization",
-    "arc_cocircular",
-    # BUG-242/#4: the requested-arc audit and the explicit re-seat receipt are
-    # the input-correction evidence; they stay separate from solver drift.
-    "arc_input_audit",
-    "arc_reseat_receipt",
-    # FEAT-142: round/chamfer dry_run preview summary fields.
-    "dry_run",
-    "resolved_count",
-    "resolved_references",
-    "duplicate_circle_pairs",
-    "radius_feasibility_warnings",
-    # BUG-272 / FEAT-144 / FEAT-145 / BUG-274: preserve revolve thin_side/drift,
-    # axis_pattern axis/instance/angle/warning evidence and shell resolved faces
-    # across compact/poll budget trimming.
-    "thin_side",
-    "material_side_probe",
-    "offset_receipt",
-    "sketch_warnings",
-    "material_name",
-    "density_g_cm3",
-    "purged_labels",
-    "sketch_points_axis_drift_mm",
-    "instance_count",
-    "angles_deg",
-    "angles_truncated",
-    "axis_id",
-    "axis_origin_mm",
-    "axis_direction",
-    "leader_has_cut",
-    "axis_auto_reordered",
-    "auto_reordered_feature_ids",
-    "unexpected_volume_sign",
-    "regen_method",
-    "resolved_remove_surface_ids",
-    # BUG-276: preserve check_interference verdicts across compact/poll trimming.
-    "method",
-    "exact_check_available",
-    "pro_fit_code",
-    "has_interference",
-    "interference_count",
-    "total_interference_volume_mm3",
-    # FEAT-155: preserve feature extent and created body label across compact trimming.
-    "feature_extent_mm",
-    "body_label",
-    "aabb_overlap_detected",
-    "aabb_overlap_count",
-    "warning",
-    # BUG-278 / FEAT-156: preserve per-op material delta, round degradation, cut_side,
-    # mirror expansion, and b_spline fit/fairness receipts across compact trimming.
-    "volume_before_mm3",
-    "volume_after_mm3",
-    "material_delta_mm3",
-    "degraded",
-    "degraded_to_per_edge",
-    "applied_feature_count",
-    "skipped_reference_count",
-    "degradation_reason",
-    "per_edge",
-    "round_degradation",
-    "cut_side",
-    "material_side_readback",
-    "material_area_basis",
-    "mirror_expanded",
-    "mirror_source_label",
-    "mirror_label",
-    "feature_level_mirror",
-    "plane_reused",
-    "reused_principal_plane",
-    "origin_normal_offset_mm",
-    "plane_reuse_warning",
-    "bspline_fit",
-    "bspline_fairness",
-    # FEAT-162 / FEAT-163 / FEAT-164: preserve extrude_direction, disconnected-add warning,
-    # cut_interval_mm, same-circle dedup receipt, and round max_feasible_size_mm.
-    "extrude_direction",
-    "direction_may_be_flipped",
-    "material_side_warning",
-    "cut_interval_mm",
-    "deduplicated_same_circle_refs",
-    "max_feasible_size_mm",
-    "limiting_geometry_mm",
-    # BUG-293: preserve round/chamfer dry-run match/degeneracy receipts, sketch area
-    # cross-check, and cut material_removed_mm3 across 32 KiB compact trimming.
-    "edge_filter_matches",
-    "degenerate_full_round",
-    "section_area_agreement",
-    "material_removed_mm3",
-)
+#: BUG-118 / BUG-299: measured outcome scalars and regression-protected receipts
+#: preserved across 32 KiB compact trimming. Derived from ``field_tiers.FIELD_RULES``.
+OUTCOME_OPERATION_KEYS = derive_keys("outcome_operation")
 
 
-#: Failure diagnostics kept in full on the failed record itself. A per-record
-#: ``failed_operation`` block is failure evidence too (FEAT-012/FEAT-008).
-#: B2/F11: the zero-material-cut geometry receipt is failure evidence as well,
-#: so a polling compact view keeps it instead of falling back to text only.
-#: FEAT-065/M3: ``failed_loft_input`` names the rejected loft slot, its request,
-#: the reason, the raw query code and the form to use instead. FEAT-065/M4:
-#: ``failed_boundary_condition`` does the same for one boundary condition.
-FAILED_EVIDENCE_KEYS = (
-    "feature_errors",
-    "edge_geometry_diagnostic",
-    "failed_stage",
-    "failed_toolkit_call",
-    "failed_operation",
-    "cut_geometry_context",
-    "add_volume_check",
-    "failed_loft_input",
-    "failed_boundary_condition",
-    "failed_reference_index",
-    "failed_reference",
-    "round_failure",
-    "suggested_targets",
-    "rib_diagnostics",
-    # FEAT-101 3A: the surface_loft section/guide mesh precheck (native/
-    # loft_precheck_sdk.h). Its findings name the blocked curve, so it is
-    # failure evidence like failed_loft_input; the per-pair table is trimmed.
-    "precheck",
-)
+#: Failure diagnostics kept in full on the failed record itself.
+#: Derived from ``field_tiers.FIELD_RULES``.
+FAILED_EVIDENCE_KEYS = derive_keys("failed_evidence")
 
 
-#: FEAT-101 3A: the keys of a precheck block that a compact poll keeps. The full
-#: block also carries every section/guide pair; the orders, findings and
-#: suggested reversals already name every blocked curve.
-LOFT_PRECHECK_COMPACT_KEYS = (
-    "contract",
-    "method",
-    "tolerance_mm",
-    "tolerance_native",
-    "unit_scale_to_mm",
-    "samples",
-    "status",
-    "reason",
-    "blocking",
-    "blocking_reason",
-    "summary",
-    "orders",
-    "findings",
-    "suggested_reverse",
-    "closed_unchecked",
-    "unverified",
-)
+#: FEAT-101 3A: the keys of a loft precheck block that a compact poll keeps.
+#: Derived from ``field_tiers.FIELD_RULES``.
+LOFT_PRECHECK_COMPACT_KEYS = derive_keys("loft_precheck", strip_prefix="precheck.")
 
 
 #: BUG-293: scalar/summary keys preserved for a round/chamfer dry-run precheck
-#: block in compact/poll responses so callers can verify matched/non-tangent/
-#: tangent counts, estimated material delta and half-thickness warnings without
-#: forced full-section reads.
-ROUND_PRECHECK_COMPACT_KEYS = (
-    "non_tangent_edge_count",
-    "non_tangent_total_length_mm",
-    "estimated_material_delta_mm3",
-    "suggested_expected_material_delta_mm3",
-    "half_thickness_warning",
-    "half_thickness_warning_source",
-    "twin_pair_count",
-    "min_adjacent_wall_width_mm",
-    "half_thickness_note",
-)
+#: block in compact/poll responses. Derived from ``field_tiers.FIELD_RULES``.
+ROUND_PRECHECK_COMPACT_KEYS = derive_keys("round_precheck", strip_prefix="precheck.")
 
 
 def compact_loft_precheck(block: dict[str, Any]) -> dict[str, Any]:
@@ -423,24 +218,8 @@ def bounded_summary(value: Any, *, limit: int = SAMPLE_LIMIT) -> Any:
 
 
 #: FEAT-065 T1b: what a compact budget trim keeps of a surface_group_measure
-#: ``group`` block (``_status_core``). The block is nested, so the top-level
-#: ``OUTCOME_OPERATION_KEYS`` cannot protect it; these measured scalars and the
-#: size of the open-edge list survive, the faces/overlap/edge lists do not.
-SURFACE_GROUP_OUTCOME_KEYS = (
-    "quilt_ids",
-    "quilt_count",
-    "face_count",
-    "boundary_edges",
-    "joined_edges",
-    "open_edges",
-    "gap_max_mm",
-    "overlap_area_mm2",
-    "state",
-    "state_reason",
-    "boundary_closed",
-    "open_edge_records_total",
-    "open_edge_records_truncated",
-)
+#: ``group`` block (``_status_core``). Derived from ``field_tiers.FIELD_RULES``.
+SURFACE_GROUP_OUTCOME_KEYS = derive_keys("surface_group", strip_prefix="group.")
 
 
 def _finite_number(value: Any) -> float | None:
