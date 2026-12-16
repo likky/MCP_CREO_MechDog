@@ -925,7 +925,10 @@ KNOWN_LIMITATIONS = (
         "effect": "distance_1/distance_2 and reference_surface are explicit and no face direction "
         "is inferred from reference order; on the tested Creo 10 block D1 went to the non-reference "
         "adjacent face and D2 to reference_surface, but other reference combinations, curved edges "
-        "and other Creo versions stay unverified",
+        "and other Creo versions stay unverified. FEAT-177: with reference_mode='sequential' each "
+        "reference set may carry its own 'reference_surface' so one op can chamfer edges on "
+        "different faces (set value wins, the operation-level value is the per-set fallback; "
+        "outside 'sequential' set-level keys are refused)",
     },
 )
 

@@ -68,6 +68,34 @@ class CompactToolSurfaceTests(unittest.TestCase):
         }
         assert_golden(self, "compact_tool_surface", snapshot)
 
+    def test_all_compact_tool_descriptions_are_static_and_env_independent(self) -> None:
+        """BUG-302: no compact description may fall back to FastMCP docstring rendering.
+
+        Docstring-derived descriptions drift across mcp/FastMCP versions (multi-paragraph
+        docstrings dedent differently), which made the golden snapshot fail in the official
+        0.83.0 package. Every compact tool must be described verbatim by
+        ``_COMPACT_DESCRIPTIONS`` so the snapshot hashes stay environment-independent.
+        """
+        from creo_mechdog import compact_tool_schema
+
+        missing = sorted(
+            md_config.COMPACT_TOOL_SET - set(compact_tool_schema._COMPACT_DESCRIPTIONS)
+        )
+        self.assertEqual(
+            missing,
+            [],
+            f"compact tools without a static description (BUG-302): {missing}",
+        )
+
+        with mock.patch.dict(os.environ, {"CREO_MCP_TOOL_PROFILE": "compact"}):
+            tools = asyncio.run(server.mcp.list_tools())
+        for tool in tools:
+            self.assertEqual(
+                tool.description,
+                compact_tool_schema._COMPACT_DESCRIPTIONS[tool.name],
+                f"{tool.name} description must be the static compact text",
+            )
+
     def test_compact_drops_heavy_defs_while_full_keeps_complete_schemas(self) -> None:
         with mock.patch.dict(os.environ, {"CREO_MCP_TOOL_PROFILE": "compact"}):
             compact = {t.name: t for t in asyncio.run(server.mcp.list_tools())}

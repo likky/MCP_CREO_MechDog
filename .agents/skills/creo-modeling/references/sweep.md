@@ -29,6 +29,7 @@
 - **真实螺纹验收红线（切勿只看体积 `V`）**：
   - 若 `u` 轴反号，扫掠会在表皮底下挖出“内部螺旋空腔”——体积 `V` 恰好吻合但表面光滑无螺纹（0.81.0 复盘 `b593c35d…`）。
   - **必须同时核对三项**：① `creo_inspect_model(section="surfaces")` 查外圆柱面残面积明显小于完整 `2πRL`（证明槽口切穿表皮）；② `native_outline_mm` 径向极值精确等于公称外径（不外凸）；③ `sweep_geometry.section_frame` 与 `profile_frame_alignment.applied=true`。
+  - **cut_tip 越界量与 V/A 偏差的关系（DEV-131，勿把“越界即可达标”当承诺）**：越界牙型切掉的材料是真实存在的——M6×0.25×90 mm、0.03 mm 越界实测 V 比规格书 +0.41%、A +1.46～1.48%；把 `points_per_turn` 从 16 提到 32 不收敛（残差来自牙型越界与截面定位口径，不是采样不足）。要逼近规格书的 V/A，只能把越界量压到再生稳定下限并让槽口宽保持不变，验收时按实测值对照而非按规格书理想牙型。
 - **旧版本（≤0.81.0）兼容说明**：无 `constant_axis` 与自动分块，默认 `normal_to_trajectory` 下 `u_axis` 可能为 `-X` 且每圈扭转约 `pitch/R` rad（M6×0.25 约 4.9°/圈），必须先读 `sweep_geometry.section_frame` 确认符号并按单圈分段。
 
 ## 薄壁放样（`creo_new_loft_part`）：U 形薄环带必须拆单舷

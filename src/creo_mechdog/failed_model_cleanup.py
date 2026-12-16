@@ -33,6 +33,17 @@ Rules (the reason shapes in :data:`RECEIPT_SHAPES` are the contract):
 
 The native executor mirrors this vocabulary; unit tests drive this module
 with isolated stubs and never touch Creo or any real object.
+
+BUG-305 (receipt semantics, projection only): a failed new-model job with no
+saved checkpoint never restores anything, so native leaves
+``rollback_succeeded=false`` (its report default) while this block reports
+``status=erased``. Side by side the pair reads as "the rollback failed and the
+model was cleaned", which callers misread as residue or a damaged model.
+:func:`ensure_cleanup_compensation` names the residue outcome explicitly
+(``cleanup_compensated``) and, only for the combination a reader can misread,
+adds a ``cleanup_compensation_note`` explaining that ``rollback_succeeded``
+describes only the checkpoint restore. ``rollback_*`` values, this block's own
+values and the job status are never rewritten (BUG-012/BUG-096 stay closed).
 """
 
 from __future__ import annotations
@@ -312,3 +323,75 @@ def ensure_terminal_receipt(manifest: dict) -> None:
         manifest["result"] = {"failed_model_cleanup": receipt_unknown_outcome()}
         return
     result["failed_model_cleanup"] = receipt_not_reported()
+
+
+#: BUG-305: the receipt reasons that prove the failed job's own model left no
+#: residue in the Creo session. ``cleaned`` is the erase whose absence was
+#: verified; the other two mean there was never anything to clean and the
+#: absence queries confirmed it. Every keep-veto, failed/unknown erase or
+#: missing lookup keeps the residue question open and may never claim
+#: compensation.
+CLEANUP_ABSENT_REASONS = (
+    REASON_CLEANED,
+    REASON_NO_ORPHAN_CREATED,
+    REASON_ORPHAN_ALREADY_ABSENT,
+)
+
+
+def residue_absent(raw: Any) -> bool:
+    """True only when the receipt proves no residue of the job's own model.
+
+    The claim requires the absence proof itself (``absence_verified`` from the
+    two independent queries) plus a reason that means "erased" or "nothing to
+    clean"; a bare zero erase code is never enough.
+    """
+    if not isinstance(raw, dict) or raw.get("absence_verified") is not True:
+        return False
+    reason = raw.get("reason")
+    if reason not in CLEANUP_ABSENT_REASONS:
+        return False
+    if reason == REASON_CLEANED:
+        return raw.get("status") == "erased"
+    return raw.get("status") == "skipped"
+
+
+def ensure_cleanup_compensation(manifest: dict) -> None:
+    """BUG-305: name the residue outcome next to ``rollback_succeeded``.
+
+    ``rollback_succeeded=false`` covers "never attempted" (a new model has no
+    saved checkpoint to restore) as well as "attempted and failed"; next to an
+    erased cleanup receipt it reads as residue even though the failed model is
+    gone. This projection adds ``cleanup_compensated=true`` and, only when
+    ``rollback_succeeded`` is not ``True`` (the one combination a reader can
+    misread), a ``cleanup_compensation_note`` spelling out the two separate
+    domains. ``rollback_succeeded``, ``rollback_status``, the cleanup receipt
+    and the job status are never rewritten.
+
+    Only a failed job carrying an absence-proven receipt is touched: an
+    unknown-outcome job keeps its honest "unknown" verdicts (BUG-114), and a
+    kept/vetoed/unverified receipt claims nothing.
+    """
+    if manifest.get("status") != "failed":
+        return
+    result = manifest.get("result")
+    if not isinstance(result, dict):
+        return
+    receipt = result.get("failed_model_cleanup")
+    if not residue_absent(receipt):
+        return
+    result["cleanup_compensated"] = True
+    if result.get("rollback_succeeded") is True:
+        # The verified checkpoint restore already states a clean end state;
+        # there is no confusing combination left to explain.
+        return
+    result["cleanup_compensation_note"] = (
+        f"rollback_succeeded={result.get('rollback_succeeded')!r} only states that the "
+        "saved checkpoint was not restored and verified "
+        f"(rollback_status={result.get('rollback_status')!r}); it is not a residue "
+        "statement and is never rewritten. failed_model_cleanup "
+        f"(status={receipt.get('status')!r}, reason={receipt.get('reason')!r}, "
+        "absence_verified=true) proves no residue of this failed job's own model "
+        "remains in the Creo session: cleanup_compensated=true. The job itself still "
+        "failed; its failure reason and location are unchanged (message, failed_stage, "
+        "failed_operation)."
+    )

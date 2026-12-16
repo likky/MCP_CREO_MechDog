@@ -54,6 +54,14 @@ SDK 依据：本机 `ProChamfer.h` 声明 `PRO_CHM_D1_X_D2 = 603`，该 schema �
 
 2026-11-21 本机 Creo 10.0.0.0（release 42）实机（50×30×10 块，顶边 y=0/z=10，`reference_surface`=顶面）：`distance_1`/`distance_2` 分别为 2/5 时，前侧面腿 2.0 mm、顶面腿 5.0 mm；对调为 5/2 时前侧面 5.0 mm、顶面 2.0 mm。即在该参考面组合下 **D1 落在未在 `reference_surface` 指定的相邻面，D2 落在 `reference_surface` 指定的面**，两次去除体积均为 0.5·2·5·50 = 250 mm³，保存重载通过。其他参考面组合、曲面边与其他 Creo 版本未验，本实现仍不从边/面集合顺序或法向推断方向。
 
+**per-set 参考面（FEAT-177）**：`reference_mode="sequential"` 时每个 reference set 可自带 `reference_surface`，逐 reference 成特征时各写自己的 `PRO_E_RNDCH_REFERENCE_SURFACE`，一个 op 即可给不同端面的边配不同参考面。每个 set 的参考面解析顺序为：set 内 `reference_surface` > 操作级 `reference_surface`（向后兼容的回落值）> 两者都缺时报上文错误。非 `sequential`（含默认 single_feature）时 set 内 `reference_surface` 被明确拒绝并提示改用 `reference_mode="sequential"`：单特征只配一个操作级参考面，所有 set 共用。等距与距离+角度倒角不受影响（不读 set 内该键）。同一 Ø8 通孔两端各 1×45° 倒角（d1=d2=1，两腿相等时方向不敏感）、一端参考顶面、一端参考底面，合并为一个 op：
+
+```json
+{"op": "chamfer", "label": "hole_break", "chamfer_type": "d1_d2", "distance_1": 1, "distance_2": 1, "reference_mode": "sequential", "references": [{"edge": {"kind": "geometry_selector", "target": "edge", "center_mm": [25, 15, 10], "radius_mm": 4, "axis": [0, 0, 1], "tolerance_mm": 0.001, "full_circle": true}, "reference_surface": {"kind": "geometry_selector", "target": "surface", "axis": [0, 0, 1], "points_mm": [[25, 25, 10]], "tolerance_mm": 0.001}}, {"edge": {"kind": "geometry_selector", "target": "edge", "center_mm": [25, 15, 0], "radius_mm": 4, "axis": [0, 0, 1], "tolerance_mm": 0.001, "full_circle": true}, "reference_surface": {"kind": "geometry_selector", "target": "surface", "axis": [0, 0, 1], "points_mm": [[25, 25, 0]], "tolerance_mm": 0.001}}]}
+```
+
+set 内 `reference_surface` 与操作级同契约：显式面引用（`{"kind":"surface","id":N}`，ID 来自本次巡检）或指向单一平面的 `geometry_selector`；`coaxial='any'` 一类多面歧义选择仍被拒绝。
+
 独立工具 `creo_chamfer` 与计划操作共用同一契约：`distance`（或 `size`）对应等距，`chamfer_type`/`angle_deg`/`angle_reference` 对应距离+角度，`distance_1`/`distance_2`/`reference_surface` 对应 `d1_d2`；等距与距离+角度的旧载荷与行为不变。
 
 
@@ -244,7 +252,7 @@ Creo 10 实测：120×120×2 壁 → `split_area`（X 40..80 矩形，位于板�
 - 可证刚体平移且平移量 ≤ **1e-2 mm** → 放行，`accepted_rigid=true`，日志 `GEOMETRY_DEVIATION_RIGID_ACCEPTED`；
 - 刚体平移超过 1e-2 mm → 拒绝，错误里同时给平移量与该上限；
 - **真实变形（残差超过本次有效容差）仍拒绝**：三位小数输入的缺省容差是 5e-4 mm，而不是 1e-5 mm；显式 `geometry_tolerance_mm` 仍是收紧/放宽验收的唯一手段，回执会同时给出 `effective_tolerance_mm` 与偏差。
-- **三套容差的作用顺序**：端点焊接 1e-9 mm → 闭合轮廓采样 1e-4 mm → 求解后几何偏差（本条，缺省按输入精度）。前两者不能用 `geometry_tolerance_mm` 覆盖。
+- **三套容差的作用顺序（BUG-303 修订）**：精确链并 1e-9 mm → 默认自动焊接（report 模式对 ≤ `AUTO_MICRO_GAP_SNAP_MM`=1e-3 mm 的缝隙自动吸附闭合并出 `snap_endpoint_receipt`，判定与构建同一份几何）→ 闭合轮廓采样 1e-4 mm（只裁决自动焊后仍残留的接合，如无法重写的弧-弧对）→ 求解后几何偏差（本条，缺省按输入精度）。`geometry_tolerance_mm` 不覆盖前三者；不想让任何几何移动时用极小 `max_endpoint_move_mm`（如 1e-12）钉死，接合将按原样裁决（坐标模式的近容差接合仍会建议 `endpoint_policy='weld'`）。
 
 **`rotation` 范围**：`geometry_transform` 与 `set_geometry_transform` 的每个 `rotation` 分量必须落在 **-180..180 度**。超范围在提交前拒绝并给等价值，例如：
 
@@ -565,6 +573,16 @@ Top 视图的 `v_mcp=-v_txt` 来自 2026-12-04 监视器支架实建（P13–P17
 
 - `both_sides=true`：等价于 `direction="symmetric"`（`depth` 为总长，两侧各 `depth/2`）；省略 `direction`，显式给 `positive`/`negative` 会拒绝，避免两个入口冲突。原生回执 `extrude_depth.depth_span_mm` 始终给出实际区间（`start`/`end`，沿草图法向，`depth_meaning="total_span"`；通孔标 `not_applicable`），所以“跨了多远”不再靠空切错误反推（MCP-P10-05）。
 - `into_material=true`（仅 `mode="cut"`）：原生在创建切除前沿草图法向测量现有实体的材料区间，自动把方向翻到有材料的一侧，并在操作结果 `cut_direction` 发布 `requested_direction`、`applied_direction` 与 `material_interval_mm`。测量用定向包围盒（排除基准与曲线），区间是保守值；无实体或无法测量时在创建前拒绝并给出查询码。它也是“在面上画草图、往零件里切”的配方；与 `both_sides`、`direction="symmetric"` 互斥。
+
+### Arc `dir` 约定与 TXT 转换（DEV-131）
+
+MCP 的 `Arc.dir` 是 **sketch-local 从 `start_angle` 到 `end_angle` 的扫掠方向**：`+1` 逆时针（CCW），`-1` 顺时针（CW），缺省 `+1`。跨软件 TXT 规格书里的 `dir` 常是另一套约定（例如“沿某视图观察的顺/逆”或长/短弧标志），**不要照搬**，按下面顺序转换：
+
+1. **按走向定 `dir`**：先固定 `start`→`end`（或 `start_angle`→`end_angle`），再看要画的那段弧从起点到终点是 CCW 还是 CW，取 `+1`/`-1`。
+2. **不确定就用三点弧**：`three_points=[start, on_arc, end]` 完全不需要 `dir`，过点决定唯一圆与劣弧/优弧；或用 `start`/`end` 端点形（FEAT-105）免去手算角度。
+3. **加守卫**：`arc_policy="minor"`（扫掠 <180°）或 `"major"`（>180°）在歧义时直接拒绝或翻转到预期一侧；`sweep_deg` 可带符号显式给出扫掠角。
+
+转换示例（2026-12-16 gripper P07）：a4 圆心 `(10, 9.293)`、R5、从 `(5.050, 10)`（极角约 171.86°）到 `(5, 9.293)`（180°），要画的是 8.1° 劣弧 → `dir=+1`。若按 TXT 原样传 `dir=-1`，MCP 会解成 351.9° 优弧（a1/a2/a3 同理被判 270°），轮廓即错。拿不准时先 `dry_run` 看 `arc_direction_resolved` / `ARC_MAJOR_SWEEP` 告警再实建。
 
 ## Python 静态预检与结构化自愈回执（FEAT-176）
 

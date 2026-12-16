@@ -2,6 +2,17 @@
 
 本文件补记 DEV-075 指出的缺口：`RELEASING.md` 第 7 步要求「发布后用 `gh release view` 或 `tools/check_release_assets.py --tag <tag>` 核对远端恰有四个附件、两个 sidecar 与对应远端 ZIP 摘要一致，核对结果写入发布记录」，但此前只在各版 `RELEASE-*.md` 里记结论，没有可复核的发布后留存。原有小节记录**发布之后**对远端实际对象的重新下载与重算结果；2026-11-08新增小节另标历史索引、外部元数据和未核验事实；发布前的本地打包、CI 与验收结论仍以各版版本说明和发布记录为准。
 
+## v0.85.0（2026-12-16，打包时点）
+
+交付 9 张工作卡（公开工具 130 / 默认 compact 20，内置种子 12 枚）：按当日两份反馈修复 compact 工具面 golden 描述指纹环境漂移（20/20 静态化，官方包单测不再自败）、三位小数圆弧闭合默认拒绝（闭合判定镜像执行链 auto-weld，端点形/角度形圆弧均默认可用）、圆柱包络少报降级提示、失败回执补偿语义，新增 `chamfer(d1_d2)` per-set 参考面与 `near_point_mm` 自动 closest，发布门禁增加解压冒烟并补 Arc `dir`/cut_tip 文档。[版本说明](../release-notes/RELEASE_NOTES_0.85.0.md) · [发布记录](../validation/RELEASE-0.85.0.md)
+
+- `MCP_CREO_MechDog-0.85.0-source.zip`
+- `MCP_CREO_MechDog-0.85.0-source.zip.sha256`
+- `MCP_CREO_MechDog-0.85.0-seed-library.zip`
+- `MCP_CREO_MechDog-0.85.0-seed-library.zip.sha256`
+
+种子包 SHA256 为 `eaea5eb52eac09416a294d2e3f5051926d57f4fea554bfc2591bd0b540c6af35`（种子库内容未变更，仅种子清单版本随 0.85.0 对齐），12 枚种子共 30 个文件，两次独立构包一致。源码包与种子包的摘要分别位于同名 sidecar。发布后执行，当前未验证。[GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.85.0)
+
 ## v0.84.1（2026-12-16，打包时点）
 
 交付 1 张工作卡（公开工具 130 / 默认 compact 20，内置种子 12 枚）：修复 worker daemon 单测直连本机 `config.json`（经 `bridge.native_environment`）在无本机配置的 CI 上抛 `Missing config.json` 使全量单测报错的问题（此前被 `dev_check` 风格回归短路掩盖，单测从未在 CI 执行到），补 `bridge.native_environment` 桩后单测全环境自洽，恢复 CI 全绿。[版本说明](../release-notes/RELEASE_NOTES_0.84.1.md) · [发布记录](../validation/RELEASE-0.84.1.md)

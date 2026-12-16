@@ -824,6 +824,31 @@ def inspection_summary(inspection: Any) -> dict[str, Any]:
             "(can sit slightly inward on curved faces). When the two differ, compare both "
             "with bounding_box_extremes and outline_vs_tessellation."
         )
+    comparison = summary.get("outline_vs_tessellation")
+    if isinstance(comparison, dict) and comparison.get("state") == "mismatch":
+        # BUG-304: native_outline_mm can sit inside the true envelope (a cylinder
+        # reads tighter than its radius), so a mismatch demotes it as the envelope
+        # basis and points callers at the measured extremes instead.
+        recommended = next(
+            (
+                key
+                for key in ("bounding_box_extremes", "bounding_box_mm")
+                if summary.get(key) is not None
+            ),
+            None,
+        )
+        if recommended is not None:
+            summary["recommended_envelope_key"] = recommended
+        degradation = (
+            "Degraded (BUG-304): native_outline_mm under-reports cylinder envelopes in this "
+            "snapshot (outline_vs_tessellation.state='mismatch'); use "
+            + (f"'{recommended}'" if recommended is not None else "bounding_box_extremes")
+            + " for envelope claims."
+        )
+        if "envelope_basis_note" in summary:
+            summary["envelope_basis_note"] += " " + degradation
+        else:
+            summary["envelope_basis_note"] = degradation
     component_bounds = state.get("component_bounds")
     if isinstance(component_bounds, dict):
         # FEAT-120: the audit's shape without the per-component boxes, so a

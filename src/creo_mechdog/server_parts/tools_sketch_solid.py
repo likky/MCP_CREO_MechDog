@@ -612,7 +612,13 @@ async def creo_chamfer(
                 "'expected_count':4,'expected_count_mode':'exact'}}] — "
                 "expected_count_mode 'exact' (default) refuses a mismatch, 'at_least' refuses "
                 "only when fewer match, 'closest' ranks matched edges by distance to "
-                "near_point_mm:[x,y,z] and keeps the expected_count nearest."
+                "near_point_mm:[x,y,z] and keeps the expected_count nearest. "
+                "FEAT-177 (d1_d2 + reference_mode='sequential' only): any set may also carry "
+                "its own 'reference_surface' face reference, e.g. "
+                "[{'edge':{'kind':'edge','id':7},'reference_surface':{'kind':'surface','id':12}}]; "
+                "each expanded chamfer feature then writes that face as its own "
+                "PRO_E_RNDCH_REFERENCE_SURFACE, falling back to the operation-level "
+                "reference_surface when a set omits the key."
             )
         ),
     ],
@@ -623,7 +629,17 @@ async def creo_chamfer(
     angle_reference: dict[str, Any] | None = None,
     distance_1: float | None = None,
     distance_2: float | None = None,
-    reference_surface: dict[str, Any] | None = None,
+    reference_surface: Annotated[
+        dict[str, Any] | None,
+        Field(
+            default=None,
+            description=(
+                "d1_d2 only: the SDK-required PRO_E_RNDCH_REFERENCE_SURFACE face shared by all "
+                "sets. FEAT-177: with reference_mode='sequential' a set may instead carry its own "
+                "'reference_surface' key (set value wins; this field is the fallback)."
+            ),
+        ),
+    ] = None,
     reference_mode: Annotated[
         Literal["single_feature", "sequential"] | None,
         Field(
@@ -680,6 +696,9 @@ async def creo_chamfer(
     and reference_surface, and rejects size/distance and angle fields. The D1/D2
     reference surface is never inferred from edge or face-pair ordering; the
     per-face direction of the two legs requires target-Creo verification.
+    FEAT-177: with reference_mode='sequential' each reference set may carry its
+    own 'reference_surface' key so one op can chamfer edges on different faces;
+    a set without the key falls back to the operation-level reference_surface.
     Each executed operation reports measured material evidence
     (volume_before_mm3, volume_after_mm3, material_delta_mm3 = after - before
     with material_measurement.status measured/unknown/not_applicable and raw

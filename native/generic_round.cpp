@@ -51,6 +51,13 @@ J round_reference_application(ProFeature &f, int requested) {
 static void reject_duplicate_round_circles(const J &op, bool chamfer) {
     round_preview::reject_duplicate_round_circles(op, chamfer);
 }
+// FEAT-177: an expanded edge wrapper keeps the source set's reference_surface.
+static J expanded_edge_set(const J &source_set, int edge_id) {
+    J expanded = J{{"edge", J{{"kind", "edge"}, {"id", edge_id}}}};
+    if (source_set.contains("reference_surface"))
+        expanded["reference_surface"] = source_set.at("reference_surface");
+    return expanded;
+}
 void delete_feature_quiet(int feat_id) {
     if (feat_id <= 0)
         return;
@@ -693,9 +700,8 @@ J generic_round(const J &op, bool chamfer) {
                     throw;
                 }
                 edge_filter_receipts.push_back(filter_diag);
-                for (int eid : matched_ids) {
-                    resolved_refs.push_back(J{{"edge", J{{"kind", "edge"}, {"id", eid}}}});
-                }
+                for (int eid : matched_ids)
+                    resolved_refs.push_back(expanded_edge_set(refs, eid));
                 continue;
             }
             J item = refs;
@@ -712,11 +718,9 @@ J generic_round(const J &op, bool chamfer) {
                     const J &diag = staged_operation_result.at("geometry_selector_resolution");
                     if (diag.contains("matched_ids") && diag.at("matched_ids").is_array() &&
                         diag.at("matched_ids").size() > 1) {
-                        for (const auto &mid : diag.at("matched_ids")) {
+                        for (const auto &mid : diag.at("matched_ids"))
                             if (mid.is_number_integer())
-                                resolved_refs.push_back(
-                                    J{{"edge", J{{"kind", "edge"}, {"id", mid.get<int>()}}}});
-                        }
+                                resolved_refs.push_back(expanded_edge_set(refs, mid.get<int>()));
                         continue;
                     }
                 }
@@ -905,8 +909,14 @@ J generic_round(const J &op, bool chamfer) {
                                                   J::array({refs.at("edge")}), propagate_chain);
             }
             if (!full_round && (angle_chamfer || two_distance_chamfer)) {
-                ProSelection face =
-                    resolve(op.at(angle_chamfer ? "angle_reference" : "reference_surface"));
+                // FEAT-177: a d1_d2 set may carry its own reference_surface; the
+                // operation-level value stays the fallback for sets without one.
+                const J *face_spec;
+                if (two_distance_chamfer && refs.contains("reference_surface"))
+                    face_spec = &refs.at("reference_surface");
+                else
+                    face_spec = &op.at(angle_chamfer ? "angle_reference" : "reference_surface");
+                ProSelection face = resolve(*face_spec);
                 ref(r, PRO_E_RNDCH_REFERENCE_SURFACE, face);
                 ProSelectionFree(&face);
             }

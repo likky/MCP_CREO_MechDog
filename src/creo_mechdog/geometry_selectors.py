@@ -105,6 +105,9 @@ _EDGE_FILTER_KEYS = frozenset(
         "feature",
         "expected_count",
         "expected_count_mode",
+        # FEAT-178: advisory output marker for the derived mode (accepted on input
+        # so a normalized filter can be re-validated, never trusted from input).
+        "expected_count_mode_source",
         "near_point_mm",
         "tolerance_mm",
         "merge_same_circle",
@@ -530,13 +533,25 @@ def validate_edge_filter(value: Any, path: str = "edge_filter") -> dict[str, Any
             normalized["expected_count"] = ec
 
     # BUG-263: how expected_count is compared against the matched edge set.
-    mode = value.get("expected_count_mode", "exact")
+    # FEAT-178: near_point_mm only ranks matches under 'closest', so an omitted
+    # expected_count_mode is derived as 'closest' instead of being refused; an
+    # explicit value always wins and keeps the exact/at_least semantics unchanged.
+    mode_explicit = "expected_count_mode" in value
+    if mode_explicit:
+        mode = value["expected_count_mode"]
+    elif "near_point_mm" in value:
+        mode = "closest"
+    else:
+        mode = "exact"
     if mode not in EDGE_FILTER_COUNT_MODES:
         raise ValueError(
             f"{path}.expected_count_mode must be one of {list(EDGE_FILTER_COUNT_MODES)}; "
             f"got {mode!r}"
         )
     normalized["expected_count_mode"] = mode
+    if not mode_explicit and mode == "closest":
+        # FEAT-178: record where the mode came from for receipts/diagnostics.
+        normalized["expected_count_mode_source"] = "derived_near_point"
 
     # BUG-263: closest mode ranks matched edges by distance to this model-space point
     # and keeps the expected_count nearest ones instead of refusing a larger hit set.
@@ -544,9 +559,16 @@ def validate_edge_filter(value: Any, path: str = "edge_filter") -> dict[str, Any
         normalized["near_point_mm"] = _point(value["near_point_mm"], f"{path}.near_point_mm")
     if mode == "closest":
         if "expected_count" not in normalized:
+            derived_note = (
+                ""
+                if mode_explicit
+                else "; expected_count_mode was derived as 'closest' from near_point_mm "
+                "(FEAT-178), so also declare expected_count or pass expected_count_mode "
+                "explicitly"
+            )
             raise ValueError(
                 f"{path}.expected_count_mode='closest' requires expected_count (the number of "
-                "nearest edges to keep)"
+                f"nearest edges to keep){derived_note}"
             )
         if "near_point_mm" not in normalized:
             raise ValueError(

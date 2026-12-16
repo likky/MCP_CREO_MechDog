@@ -40,6 +40,10 @@ extend-exclude = [
     # style changes here are a release action (repackage + backfill the record),
     # never a lint fix.
     "seed_library",
+    # DEV-132: work/ holds per-user local scratch that never enters the source
+    # package or any release asset (AGENTS), so the style gate only judges the
+    # shipped tree.
+    "work",
 ]
 
 [tool.ruff.lint]

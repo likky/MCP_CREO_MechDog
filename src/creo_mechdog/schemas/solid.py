@@ -863,6 +863,23 @@ class RoundOp(StrictModel):
         return self
 
 
+def _normalize_chamfer_reference_surface(value: Any, where: str, selector_path: str) -> Any:
+    """Normalize one chamfer surface reference (operation level or per set).
+
+    A geometry_selector must name exactly one surface (no ``coaxial='any'``);
+    explicit face references pass through untouched, mirroring the historical
+    operation-level contract.
+    """
+    if isinstance(value, dict) and value.get("kind") == geometry_selectors.GEOMETRY_SELECTOR_KIND:
+        normalized = geometry_selectors.validate_geometry_selector(value, selector_path)
+        if normalized["target"] != "surface":
+            raise ValueError(f"{where} geometry_selector must target a surface")
+        if "coaxial" in normalized:
+            raise ValueError(f"{where} cannot use coaxial='any'; it must name one face")
+        return normalized
+    return value
+
+
 class ChamferOp(StrictModel):
     """Equal-distance, distance-angle and explicitly referenced two-distance chamfers.
 
@@ -872,7 +889,11 @@ class ChamferOp(StrictModel):
     chamfer face and that reference face; the probe that fixes this reading is
     recorded in docs/work-items/DEV-089.md. ``d1_d2`` writes the two explicit
     Creo legs and the SDK-required ``reference_surface`` without inferring a
-    face direction from edge or face-pair ordering.
+    face direction from edge or face-pair ordering. FEAT-177: with
+    ``reference_mode='sequential'`` every reference set may carry its own
+    ``reference_surface`` so one op can chamfer edges on different faces (each
+    expanded feature writes its own ``PRO_E_RNDCH_REFERENCE_SURFACE``); the
+    operation-level field stays the per-set fallback.
     """
 
     op: Literal["chamfer"]
@@ -953,7 +974,9 @@ class ChamferOp(StrictModel):
             "It is never inferred from edge or face-pair order. The installed SDK does not "
             "establish which adjacent face receives D1; swapping distance_1/distance_2 swaps "
             "the two Creo leg values, while the per-face direction remains to be verified on "
-            "the target Creo",
+            "the target Creo. FEAT-177: with reference_mode='sequential' each reference set "
+            "may instead carry its own 'reference_surface' key; this operation-level value is "
+            "then the fallback for sets without one",
         ),
     ]
     propagate: Annotated[
@@ -975,7 +998,10 @@ class ChamferOp(StrictModel):
                 "(default) creates one chamfer feature with all sets; 'sequential' creates one "
                 "chamfer feature per reference in order, avoiding cross-set interaction conflicts "
                 "while keeping atomic rollback if any reference fails. 'batch' is accepted as an "
-                "alias of 'single_feature'."
+                "alias of 'single_feature'. FEAT-177: per-set reference_surface keys are applied "
+                "with 'sequential' only (one chamfer feature per reference, each writing its own "
+                "PRO_E_RNDCH_REFERENCE_SURFACE); outside 'sequential' they are refused and the "
+                "operation-level reference_surface is shared by all sets."
             ),
         ),
     ] = None
@@ -1091,27 +1117,42 @@ class ChamferOp(StrictModel):
         geometry_selectors.validate_reference_list(self.references, f"{self.op}.references")
         if self.distance_1 is None or self.distance_2 is None:
             raise ValueError("chamfer_type='d1_d2' requires distance_1 and distance_2")
-        if self.reference_surface is None:
+        # FEAT-177: a reference set may carry its own reference_surface so one op
+        # can chamfer edges on different faces. Per set the resolution order is
+        # set value > operation-level value > refusal.
+        per_set_surfaces = [
+            (index, reference)
+            for index, reference in enumerate(self.references)
+            if isinstance(reference, dict) and reference.get("reference_surface") is not None
+        ]
+        if per_set_surfaces and self.reference_mode != "sequential":
+            raise ValueError(
+                "chamfer per-set reference_surface is applied with reference_mode='sequential' "
+                "only (one chamfer feature per reference, each writing its own "
+                "PRO_E_RNDCH_REFERENCE_SURFACE); set reference_mode='sequential', or move "
+                "reference_surface to the operation level so a single_feature chamfer shares it"
+            )
+        for index, reference in per_set_surfaces:
+            self.references[index] = {
+                **reference,
+                "reference_surface": _normalize_chamfer_reference_surface(
+                    reference["reference_surface"],
+                    f"{self.op}.references[{index}].reference_surface",
+                    f"{self.op}.references[{index}].reference_surface",
+                ),
+            }
+        if self.reference_surface is not None:
+            self.reference_surface = _normalize_chamfer_reference_surface(
+                self.reference_surface, "chamfer reference_surface", "surface"
+            )
+        elif any(
+            not (isinstance(reference, dict) and reference.get("reference_surface") is not None)
+            for reference in self.references
+        ):
             raise ValueError(
                 "chamfer_type='d1_d2' requires reference_surface: the SDK-required "
                 "PRO_E_RNDCH_REFERENCE_SURFACE; it is not inferred from reference order"
             )
-        if (
-            isinstance(self.reference_surface, dict)
-            and self.reference_surface.get("kind") == geometry_selectors.GEOMETRY_SELECTOR_KIND
-        ):
-            normalized = geometry_selectors.validate_geometry_selector(
-                self.reference_surface, "surface"
-            )
-            if normalized["target"] != "surface":
-                raise ValueError(
-                    "chamfer reference_surface geometry_selector must target a surface"
-                )
-            if "coaxial" in normalized:
-                raise ValueError(
-                    "chamfer reference_surface cannot use coaxial='any'; it must name one face"
-                )
-            self.reference_surface = normalized
         return self
 
 

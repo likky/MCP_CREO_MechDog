@@ -373,7 +373,8 @@ class Feat125SheetmetalAndEdgeFilterTests(unittest.TestCase):
             geometry_selectors.validate_edge_filter(
                 {**base, "expected_count_mode": "closest", "near_point_mm": [1.0, 2.0, 3.0]}
             )
-        # near_point_mm is only meaningful with closest
+        # FEAT-178: near_point_mm without a mode derives 'closest', which still
+        # requires expected_count, so this stays refused (different reason).
         with self.assertRaises(ValueError):
             geometry_selectors.validate_edge_filter({**base, "near_point_mm": [1.0, 2.0, 3.0]})
         # unknown mode is refused

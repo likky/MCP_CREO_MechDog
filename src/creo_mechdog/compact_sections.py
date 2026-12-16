@@ -60,6 +60,11 @@ RESULT_KEYS = (
     "panel_execution_unconfirmed",
     "rollback_succeeded",
     "rollback_status",
+    # BUG-305: the explicit residue outcome of the failed job's own model plus
+    # the note that keeps rollback_succeeded=false (never attempted) from
+    # reading as residue. Outcome evidence, never a selectable detail block.
+    "cleanup_compensated",
+    "cleanup_compensation_note",
     # BUG-240: what the native result stated and the reconciliation route for an
     # unverified model state. Outcome evidence, never a selectable detail block.
     "native_outcome",
@@ -142,6 +147,10 @@ PROTECTED_RESULT_KEYS = (
     "panel_execution_unconfirmed",
     "rollback_succeeded",
     "rollback_status",
+    # BUG-305: the explicit residue outcome plus its semantics note are outcome
+    # evidence and are never removed by a ``sections`` selection.
+    "cleanup_compensated",
+    "cleanup_compensation_note",
     # BUG-240: what the native result stated and the reconciliation route for an
     # unverified model state. Outcome evidence, never a selectable detail block.
     "native_outcome",

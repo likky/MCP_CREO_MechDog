@@ -247,6 +247,11 @@ SUMMARY_RESULT_KEYS = (
     "message",
     "rollback_succeeded",
     "rollback_status",
+    # BUG-305: the residue outcome of the failed job's own model and its
+    # semantics note, so the summary never shows rollback_succeeded=false
+    # beside an erased cleanup without the explanation.
+    "cleanup_compensated",
+    "cleanup_compensation_note",
     "rollback_message",
     "native_outcome",
     "model_unchanged",

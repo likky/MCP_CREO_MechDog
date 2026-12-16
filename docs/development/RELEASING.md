@@ -33,7 +33,9 @@
 
 ## 版本约定
 
-当前版本为 0.84.1（2026-12-16 PATCH，公开工具 130 / 默认 compact 20，内置种子 12 枚）。本版修复 worker daemon 单测直连本机 `config.json`（经 `bridge.native_environment`）在无本机配置的 CI 上抛 `Missing config.json` 使全量单测报错的问题，补 `bridge.native_environment` 桩后单测全环境自洽，恢复 CI 全绿。[BUG-301](../work-items/BUG-301.md) · [版本说明](../release-notes/RELEASE_NOTES_0.84.1.md) · [发布记录](../validation/RELEASE-0.84.1.md)
+当前版本为 0.85.0（2026-12-16 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。本版按当日两份反馈一次交付 9 张工作卡：三位小数圆弧闭合不再需要手写容差（闭合判定镜像执行链 auto-weld，端点形/角度形圆弧均默认可用）、`chamfer(d1_d2)` 一个操作给多端配不同参考面（per-set `reference_surface`）、compact 工具面 golden 快照环境无关、圆柱包络少报自动降级提示、`near_point_mm` 自动 closest、失败回执补偿语义，并新增解压冒烟门禁与文档澄清。[BUG-303](../work-items/BUG-303.md)、[FEAT-177](../work-items/FEAT-177.md) · [版本说明](../release-notes/RELEASE_NOTES_0.85.0.md) · [发布记录](../validation/RELEASE-0.85.0.md)
+
+此前的 0.84.1（2026-12-16 PATCH，公开工具 130 / 默认 compact 20，内置种子 12 枚）。修复 worker daemon 单测直连本机 `config.json`（经 `bridge.native_environment`）在无本机配置的 CI 上抛 `Missing config.json` 使全量单测报错的问题，补 `bridge.native_environment` 桩后单测全环境自洽，恢复 CI 全绿。[BUG-301](../work-items/BUG-301.md) · [版本说明](../release-notes/RELEASE_NOTES_0.84.1.md) · [发布记录](../validation/RELEASE-0.84.1.md)
 
 此前的 0.84.0（2026-12-16 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。本版补齐 Python 端静态几何/拓扑预检前置（草图闭合、重复点/零长度与 `b_spline` 退化结构化拒绝与自愈提示，回执带 `label`/`reason`/`suggested_fix` 且 `native_called=false`）并实机核查 `verify_mode` 延迟磁盘重载；修复终态大作业 `detail='full'` 翻页被逐读装饰字段锁死（游标快照只覆盖持久化作业记录）与 `dev_check` 门禁短路（风格回归不再吞掉离线验收与全量单测），并适配实机草图稳定性驱动的分页/侧车读回与刚性求解剖面契约。[FEAT-176](../work-items/FEAT-176.md)、[DEV-128](../work-items/DEV-128.md)、[DEV-129](../work-items/DEV-129.md)、[BUG-300](../work-items/BUG-300.md) · [版本说明](../release-notes/RELEASE_NOTES_0.84.0.md) · [发布记录](../validation/RELEASE-0.84.0.md)
 
@@ -72,7 +74,7 @@
 0.22.0 与 0.23.0 都是先打标签、后回填 POSTCHECK，已发布的 `source.zip` 内因此留下准备态记录。从 0.23.1 起按以下顺序执行，任何一步不通过都不得发布：
 
 1. 提交版本、版本说明、发布记录与 POSTCHECK 段。预发布阶段就要写满：版本、范围、验证命令与结果、四个附件名、种子包 SHA256、两份 sidecar 是各自 ZIP 摘要的说明、Release URL 模板。包内不写 `source.zip` 自身 SHA256（ZIP 不能包含自身摘要），也不写打包时还不存在的 Release id/发布时间。**0.23.2 起这三份文档的本地相对链接必须可解析**：门禁同时检查工作树与源码 ZIP 内的同一批链接，外链、纯锚点和站点绝对路径跳过，`..` 逃出包根的链接直接判失败。
-2. `tools/package_seeds.py --output <new-seed.zip>` → 把实测摘要回填 `docs/seed_package.json` → 再构建一次确认哈希不变 → `tools/package.py --seed-archive <new-seed.zip> --output <new-source.zip>`。`package.py` 写出源码 ZIP 和 stage 前检查当前源码的发布记录及适用的单测证据，写出后复核四附件及 ZIP 内记录。
+2. `tools/package_seeds.py --output <new-seed.zip>` → 把实测摘要回填 `docs/seed_package.json` → 再构建一次确认哈希不变 → `tools/package.py --seed-archive <new-seed.zip> --output <new-source.zip>`。`package.py` 写出源码 ZIP 和 stage 前检查当前源码的发布记录及适用的单测证据，写出后复核四附件及 ZIP 内记录。**DEV-130 起**：ZIP 写出后还会把它解压到临时目录跑 golden 快照类单测（`GOLDEN_SMOKE_MODULES`：compact 工具面/字段分级/结果投影/IR 契约四个快照套件），任一失败即门禁红并要求删除 ZIP 重建——0.83.0 的「包内测试基准与代码不同步」因此不会再流入 Release。
 3. 打标签、发布、逐个上传四个附件；**不重传、不改 tag**。
 4. `tools/check_release_assets.py --tag vX.Y.Z` 必须 exit 0；版本 ≥ 0.23.1 时该命令会解压源码包并再次运行记录门禁。Release id 与发布时间只回填到 `main` 的 POSTCHECK，不要求进入已冻结的包。发布并完成回填后，在 `main` 上运行 `tools/check_release_records.py --version X.Y.Z --post-release`（[DEV-105](../work-items/DEV-105.md)），确认 `docs/releases/X.Y.Z.json` 已更新为 `"verified"` 且 `### vX.Y.Z 发布后核对` 已完整写入并推送远端 `main`。
 5. 发布说明或发布记录声明全量单测通过时，先运行 `tools/test_unit.py --report <本轮新路径>`，再将同一路径作为 `--unit-report` 传给 `tools/package.py` 和可选预检 `tools/check_release_records.py --version X.Y.Z`。每次尝试使用一个新报告路径；测试中断时报告保持 `running`，重新运行会拒绝覆盖旧报告。门禁核对完成状态、统计、版本、提交和受测源码指纹。常规 `build/unit_test_report.json` 继续提供开发诊断。只校验远端附件时，源码 ZIP 不包含本机报告，仍按包内记录和四附件检查。版本低于 0.23.1 时记录门禁跳过。

@@ -67,6 +67,96 @@ _COMPACT_DESCRIPTIONS: dict[str, str] = {
         "disk files). Use mode='inspect' first to obtain an evidence_token, then mode='apply' "
         "with targets and idempotency_key."
     ),
+    # BUG-302: every compact tool needs a static description here. Falling back to
+    # the FastMCP docstring rendering makes description_sha256 drift across mcp /
+    # FastMCP versions (multi-paragraph docstrings dedent differently), which broke
+    # the golden snapshot in the official 0.83.0 package. Keep these single-source
+    # and update the golden snapshot together with any wording change.
+    "creo_session_status": (
+        "Check the configured/unique Creo session through Toolkit without rebuilding. Every "
+        "return branch carries server_version; busy returns its occupying job, probe_timeout "
+        "returns recovery guidance, and an active panel guard returns its model_id plus "
+        "reconciliation steps. connected=true requires verification; ambiguous or stale session "
+        "selections never fall back to a random session. Includes a read-only "
+        "creo_process_snapshot (pid/name/created_at/matches). Use creo_startup_status(retry=true) "
+        "for a bounded recheck. session_health reuses this completed probe plus already recorded "
+        "job results; it never adds a connection, save or session probe. Pass detail='compact' "
+        "for a bounded status summary keeping blockers, panel guard and next steps."
+    ),
+    "creo_callback_status": (
+        "Read resident Blend readiness without building, loading a DLL, launching Creo or "
+        "changing models. Each native probe launch has a 9-second budget and verifies a fresh "
+        "nonce, module/loader hashes, protocol, command and resource root. Returns "
+        "ready/not_loaded/version_mismatch/unknown with identities, affected_operations, "
+        "unaffected_alternatives and recovery_steps; not_loaded is provable and its instruction "
+        "leads with the one-time registration entry, unknown means the loaded state cannot be "
+        "confirmed, and a failed probe never changes channel health "
+        "(modeling_admission_affected=false). Old protocol-2 registration requires a one-time "
+        "migration. Do not replay unknown_outcome. Pass detail='compact' for a bounded summary."
+    ),
+    "creo_server_info": (
+        "Return read-only server identity, version, tool count, and channel policy without "
+        "connecting Toolkit."
+    ),
+    "creo_capabilities": (
+        "Describe capability boundaries, tool families, operation syntax, and hidden-tool routes. "
+        "Default detail=compact returns one bounded summary page. Pass category ('surface', "
+        "'solid', 'sketch', 'sheetmetal', 'assembly', 'drawing', 'pattern', 'datum', 'feature') "
+        "and/or keyword (e.g. 'flange', 'drawing', 'airfoil') to search execute_plan operation "
+        "fields, recipes, and compact/full routing on demand. detail=full pages one section at a "
+        "time with limit and next_cursor."
+    ),
+    "creo_get_recipe": (
+        "Lazy-load engineering process recipes for complex Creo operations (no Creo connection). "
+        "Omit topic to list available recipes with summaries; pass a topic (e.g. "
+        "'boundary_blend', 'variable_section_sweep', 'surface_trim_merge', "
+        "'solid_blend_and_seeds', 'ir_and_semantic_refs') to read the full rules on demand."
+    ),
+    "creo_new_part": (
+        "Create a new metric native part with datum planes and coordinate system. Returns "
+        "model_id and job_id. model_name: 1-31 chars of lowercase letters/digits/underscores, "
+        "letter or digit first; uppercase input is normalized to lowercase."
+    ),
+    "creo_list_seeds": (
+        "Discover bundled/registered native Blend seeds and verify their SHA256. available means "
+        "matching file bytes only, not current Creo compatibility; listing never connects to "
+        "Creo and never trial-loads a seed. seed_build_version is null when provenance is "
+        "unknown; native_compatibility contains bounded historical loads tied to seed SHA256 and "
+        "native release/session. No manual paths/feature IDs are needed for auto-selected lofts."
+    ),
+    "creo_execute_ir": (
+        "Validate and execute a declarative Creo Feature Graph JSON IR batch. Requires "
+        "schema_version='creo-ir/1.0', units='mm', and ordered nodes with unique labels and "
+        "optional semantic_ref selectors (bbox_mm, normal, length_mm). Invalid IR is rejected "
+        "offline with zero Creo calls. Call creo_get_recipe(topic='ir_and_semantic_refs') for the "
+        "full IR grammar and examples."
+    ),
+    "creo_set_dimensions": (
+        "Modify native model dimensions by IDs returned in inspection. values=[{id:int, "
+        "value:float, expected_value?:float, expected_symbol?:str, expected_owner?:str|int}]. "
+        "Optional expected_* pins are checked against the live dimension before the first write: "
+        "a mismatch, an unknown pin target (symbol/owner/value not readable) or a "
+        "relation-driven dimension refuses the whole plan, so a stale plan cannot move a shifted "
+        "dimension. Regenerate, save and verify."
+    ),
+    "creo_new_sheetmetal": (
+        "Prepare a metric sheetmetal model; `template` decides which first wall it can host. "
+        "template='conversion' (default) starts from the solid template, where the first wall "
+        "created by creo_sheetmetal_wall converts the body to sheetmetal; template='native_planar' "
+        "starts from Creo's own sheetmetal template, the only kind of part that can host "
+        "creo_sheetmetal_planar_wall (the native unattached planar wall). Wait for this job's "
+        "terminal state before submitting wall operations. creo_execute_plan without model_id "
+        "creates a plain part by default and never converts an existing solid part into "
+        "sheetmetal implicitly."
+    ),
+    "creo_new_assembly": (
+        "Create a native metric assembly with default datum planes from the locally installed "
+        "template."
+    ),
+    "creo_set_sketch_dimensions": (
+        "Modify named explicit sketch dimensions, or numeric sketch dimension IDs, and "
+        "regenerate dependent features."
+    ),
 }
 
 _COMPACT_PROPERTY_DESCRIPTIONS: dict[str, dict[str, str]] = {

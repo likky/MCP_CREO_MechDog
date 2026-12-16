@@ -537,7 +537,7 @@ def _mirror_round_or_chamfer_op(
             mir_edge = _mirror_geometry_selector(ref["edge"], mirror_plane)
             if mir_edge is None:
                 return None
-            mirrored_refs.append({**copy.deepcopy(ref), "edge": mir_edge})
+            mirrored = {**copy.deepcopy(ref), "edge": mir_edge}
         elif "surfaces" in ref:
             surfs = ref["surfaces"]
             if not isinstance(surfs, list) or len(surfs) != 2:
@@ -545,9 +545,17 @@ def _mirror_round_or_chamfer_op(
             mir_surfs = [_mirror_geometry_selector(s, mirror_plane) for s in surfs]
             if any(s is None for s in mir_surfs):
                 return None
-            mirrored_refs.append({**copy.deepcopy(ref), "surfaces": mir_surfs})
+            mirrored = {**copy.deepcopy(ref), "surfaces": mir_surfs}
         else:
             return None
+        # FEAT-177: a per-set reference_surface follows the same mirroring rules
+        # as the operation-level one; a raw topology ID cannot be mirrored here.
+        if mirrored.get("reference_surface") is not None:
+            mir_set_surface = _mirror_geometry_selector(mirrored["reference_surface"], mirror_plane)
+            if mir_set_surface is None:
+                return None
+            mirrored["reference_surface"] = mir_set_surface
+        mirrored_refs.append(mirrored)
 
     mir_op = copy.deepcopy(src_op)
     mir_op["label"] = new_label

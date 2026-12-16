@@ -1566,40 +1566,48 @@ std::vector<int> expand_edge_filter_ids(const J &filter, const J &state, double 
     const auto surface_type_by_id =
         wanted_adj_types.empty() ? std::map<int, int>{} : build_surface_type_map(state);
 
-    // BUG-263: expected_count_mode decides how expected_count compares to the matched
-    // set — exact (default, refuse a mismatch), at_least (refuse only when fewer), or
-    // closest (rank by distance to near_point_mm and keep the expected_count nearest).
-    const std::string count_mode = filter.value("expected_count_mode", std::string("exact"));
+    // BUG-263: expected_count_mode compares expected_count to the matched set —
+    // exact (default), at_least, or closest (rank by near_point_mm distance).
+    // FEAT-178: an omitted expected_count_mode is derived as 'closest' from
+    // near_point_mm; an explicit value always wins (exact/at_least unchanged).
+    const bool has_near = filter.contains("near_point_mm") &&
+                          filter.at("near_point_mm").is_array() &&
+                          filter.at("near_point_mm").size() == 3;
+    const bool mode_explicit = filter.contains("expected_count_mode");
+    const std::string count_mode = mode_explicit
+                                       ? filter.value("expected_count_mode", std::string("exact"))
+                                       : (has_near ? std::string("closest") : std::string("exact"));
     if (count_mode != "exact" && count_mode != "at_least" && count_mode != "closest") {
         throw std::runtime_error(
             "edge_filter expected_count_mode must be 'exact', 'at_least', or 'closest' (got '" +
             count_mode + "')");
     }
-    const bool has_near = filter.contains("near_point_mm") &&
-                          filter.at("near_point_mm").is_array() &&
-                          filter.at("near_point_mm").size() == 3;
-    if (count_mode == "closest" && !has_near) {
+    if (count_mode == "closest" && !has_near)
         throw std::runtime_error(
             "edge_filter expected_count_mode='closest' requires near_point_mm:[x,y,z] to rank "
             "matched edges by distance");
-    }
     if (has_near && count_mode != "closest") {
         throw std::runtime_error(
             "edge_filter near_point_mm is only meaningful with expected_count_mode='closest'");
     }
     if (count_mode == "closest" &&
         (!filter.contains("expected_count") || filter.at("expected_count").is_null())) {
+        const std::string derived_note =
+            mode_explicit ? std::string()
+                          : std::string("; expected_count_mode was derived as 'closest' from "
+                                        "near_point_mm (FEAT-178), so also declare "
+                                        "expected_count or pass expected_count_mode explicitly");
         throw std::runtime_error(
             "edge_filter expected_count_mode='closest' requires expected_count (how many "
-            "nearest edges to keep)");
+            "nearest edges to keep)" +
+            derived_note);
     }
     V near_point{};
     if (has_near)
         near_point = vec(filter.at("near_point_mm"));
 
-    // BUG-263: per-match summaries (id/curve_type/length_mm/endpoints_mm/distance_mm)
-    // surfaced in the receipt and in count-mismatch refusals so callers can rewrite a
-    // rejected filter as explicit edge id references without another inspection round.
+    // BUG-263: per-match summaries in receipts/count-mismatch refusals name every
+    // candidate edge so a rejected filter can be rewritten as explicit id references.
     struct MatchRow {
         int id;
         std::string curve_type;
@@ -1930,6 +1938,9 @@ std::vector<int> expand_edge_filter_ids(const J &filter, const J &state, double 
                 {"expected_count_mode", count_mode},
                 {"merge_same_circle", merge_same_circle},
                 {"exclude_tangent_edges", exclude_tangent_edges}};
+    // FEAT-178: receipt marks a mode derived from near_point_mm, not declared.
+    if (!mode_explicit && count_mode == "closest")
+        diag_out["expected_count_mode_source"] = "derived_near_point";
     if (!dropped_same_circle_ids.empty())
         diag_out["dropped_same_circle_ids"] = J(dropped_same_circle_ids);
     if (!rows.empty())

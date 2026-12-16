@@ -134,9 +134,26 @@ class ArcSeatingAuditTests(unittest.TestCase):
         # tolerance remediation must not be offered for this profile.
         self.assertNotIn("set closure_tolerance_mm", message)
 
-    def test_a_weldable_seam_still_recommends_weld(self):
+    def test_a_weldable_seam_is_auto_welded_by_default(self):
+        # BUG-303: the closure verdict now judges the auto-welded geometry the
+        # submission path really builds (seams up to AUTO_MICRO_GAP_SNAP_MM are
+        # welded closed and reported), so a 5e-5 mm arc seam no longer forces a
+        # manual endpoint_policy='weld' round trip.
+        dumped = validate_operations(plan(weldable_seam(), dimensioning="coordinates"))
+        self.assertEqual(len(dumped), 2)
+
+    def test_a_weldable_seam_still_recommends_weld_when_welding_is_opted_out(self):
+        # The advice survives for callers who pinned endpoint movement to a
+        # negligible bound: nothing may move, so the near join is judged as
+        # written and the weld route is recommended.
         with self.assertRaises(ValueError) as caught:
-            validate_operations(plan(weldable_seam(), dimensioning="coordinates"))
+            validate_operations(
+                plan(
+                    weldable_seam(),
+                    dimensioning="coordinates",
+                    max_endpoint_move_mm=1e-12,
+                )
+            )
         message = str(caught.exception)
         self.assertIn("All 1 near join(s) are weldable", message)
         self.assertIn("endpoint_policy='weld'", message)

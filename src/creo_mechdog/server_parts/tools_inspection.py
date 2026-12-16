@@ -434,7 +434,10 @@ async def creo_inspect_model(
     radius_mm, unit axis_world, origin_mm and the span_mm/start_mm/end_mm measured on that face;
     these are cylinder faces, not necessarily holes) and native_outline_mm with
     outline_vs_tessellation (the kernel's regeneration outline compared with the tessellated
-    bounds, so the audit is a three-way check).
+    bounds, so the audit is a three-way check). When outline_vs_tessellation.state='mismatch',
+    the summary adds recommended_envelope_key (bounding_box_extremes, or bounding_box_mm when
+    extremes are absent) and envelope_basis_note flags that native_outline_mm under-reports
+    cylinder envelopes.
     surface_areas_available (with surface_areas_state complete|partial|unknown) states whether
     every surfaces[].area_mm2 is readable; the compact job inspection_summary carries the same
     verdict. snapshot.at is the original save timestamp; snapshot.measured_at (with

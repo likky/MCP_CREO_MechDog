@@ -79,6 +79,8 @@ EXPECTED_PROTECTED_RESULT_KEYS = frozenset(
         "panel_execution_unconfirmed",
         "rollback_succeeded",
         "rollback_status",
+        "cleanup_compensated",
+        "cleanup_compensation_note",
         "native_outcome",
         "recovery_guidance",
         "model_unchanged",

@@ -568,15 +568,26 @@ def select_profile_check_entities(source: dict[str, Any]) -> tuple[list[dict], A
     max_move = source.get("max_endpoint_move_mm")
     if want_weld and max_move is None:
         max_move = 0.01
-    want_micro_default = (not want_snap) and policy == "report" and max_move is None
+    # BUG-303: "report" without snap is exactly endpoint_welding.prepare_operations'
+    # micro default, including a caller-supplied max_endpoint_move_mm bound.
+    want_micro_default = (not want_snap) and policy == "report"
     if want_snap or want_weld or want_micro_default:
         from creo_mechdog import endpoint_welding
         from creo_mechdog.profile_diagnostics import CLOSURE_TOLERANCE_MM
 
         preview_tol = source.get("closure_tolerance_mm")
         if want_micro_default:
-            preview_max_move: float | None = 5e-7
-            preview_tol_eff: float | None = 5e-7
+            # Mirror the submission path's auto-weld scales (BUG-303): pairs up to
+            # AUTO_MICRO_GAP_SNAP_MM are welded closed before the native build, so
+            # the verdict must judge that geometry, not a 5e-7 stub that rejected
+            # seams the pipeline actually fixes. The caller's own
+            # max_endpoint_move_mm stays the rewrite bound, exactly like
+            # prepare_operations.
+            preview_max_move = max_move
+            preview_tol_eff = max(
+                float(preview_tol) if preview_tol is not None else CLOSURE_TOLERANCE_MM,
+                endpoint_welding.AUTO_MICRO_GAP_SNAP_MM,
+            )
         else:
             preview_max_move = max_move
             if preview_tol is None and isinstance(max_move, (int, float)):
@@ -588,6 +599,8 @@ def select_profile_check_entities(source: dict[str, Any]) -> tuple[list[dict], A
             max_move_mm=preview_max_move,
             snap=True,
             cluster_tolerance_mm=preview_tol_eff,
+            overrides=endpoint_welding._endpoint_overrides(source),
+            normalization=source.get("arc_endpoint_normalization"),
         )
         snapped = preview.get("_snapped_entities")
         snap_failed = bool((preview.get("snap") or {}).get("failure_reason"))

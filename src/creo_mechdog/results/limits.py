@@ -149,6 +149,8 @@ def compact_edge_filter_matches(matches: Any) -> Any:
                 "matched_count",
                 "expected_count",
                 "expected_count_mode",
+                # FEAT-178: keeps the derived-mode marker visible in compact receipts.
+                "expected_count_mode_source",
                 "merge_same_circle",
                 "exclude_tangent_edges",
                 "selected_count",

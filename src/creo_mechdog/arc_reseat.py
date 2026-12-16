@@ -304,7 +304,10 @@ def summary(receipt: dict[str, Any]) -> str:
     if receipt.get("reason") == REASON_NO_ENDPOINTS:
         return (
             "arc_reseat='fit_endpoints' had no effect: no arc supplied both start and end "
-            "endpoints (use the start/end form, or three_points for an exact circle)"
+            "endpoints. Angle-form arcs (center/radius/start_angle/end_angle) cannot be "
+            "re-seated because they declare no requested endpoint to keep (use the start/end "
+            "form or three_points for an exact circle, or rely on the default auto-weld / "
+            "closure_tolerance_mm for sub-micrometre seams)"
         )
     if receipt.get("reason") == REASON_WITHIN_TOLERANCE:
         return (

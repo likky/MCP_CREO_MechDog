@@ -342,6 +342,15 @@ def _read_job(
         # from "the outcome is unknown", and name the reconciliation route when
         # the model state is still unverified. The protective status is kept.
         rollback_status.ensure_native_outcome(manifest)
+    # BUG-305: a failed new-model job with no checkpoint leaves
+    # rollback_succeeded=false (never attempted) beside an erased cleanup
+    # receipt, which reads as "the rollback failed" = residue. Name the
+    # residue outcome explicitly (cleanup_compensated + note) without
+    # rewriting either legacy field.
+    if manifest.get("kind") == "generic" and manifest["status"] == "failed":
+        from creo_mechdog import failed_model_cleanup
+
+        failed_model_cleanup.ensure_cleanup_compensation(manifest)
     # BUG-158: running/terminal job views expose the same two budgets the submit
     # receipt froze, so a caller never has to probe with timeout_seconds to learn
     # whether the stall watchdog moved. Read the frozen manifest fields; querying

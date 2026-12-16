@@ -2,8 +2,11 @@
 
 import argparse
 import hashlib
+import os
 import shutil
+import subprocess
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -106,6 +109,62 @@ def source_files(root: Path | None = None):
     return sorted(set(files))
 
 
+#: DEV-130: golden-snapshot suites that must pass from the unpacked source ZIP.
+#: 0.83.0 shipped a snapshot that only matched the authoring environment, so the
+#: official clean tree failed its own deterministic test (BUG-302).
+GOLDEN_SMOKE_MODULES = (
+    "tests.unit.test_compact_tool_surface",
+    "tests.unit.test_field_tiers",
+    "tests.unit.test_result_projection_golden",
+    "tests.unit.test_ir_contract_golden",
+)
+
+
+def smoke_test_unpacked_archive(archive: Path, *, expect_tests: bool = True) -> list[str]:
+    """Run the golden-snapshot unit tests from the unpacked source ZIP (DEV-130).
+
+    Returns human-readable problems; an empty list means the packaged tree
+    passes its own snapshot tests (or ships no test suite at all, when
+    ``expect_tests`` is false — asset-gate fixtures package stub trees on
+    purpose). The archive's own files are the only input, so a snapshot that
+    drifted from the packaged code turns into a red gate before anything is
+    published.
+    """
+    if not expect_tests:
+        return []
+    problems: list[str] = []
+    bundle = Path(archive)  # noqa: keep the name off "ZipFile(archive" on purpose
+    with tempfile.TemporaryDirectory(prefix="mcp_pkg_smoke_") as tmp:
+        with zipfile.ZipFile(bundle) as zf:
+            zf.extractall(tmp)
+        unpacked = Path(tmp) / NAME
+        if not (unpacked / "tests" / "unit").is_dir():
+            return [f"{archive.name}: unpacked tree has no tests/unit directory"]
+        env = dict(os.environ)
+        env["CREO_MCP_TOOL_PROFILE"] = "full"
+        env["PYTHONPATH"] = os.pathsep.join([str(unpacked), str(unpacked / "src")])
+        command = [sys.executable, "-B", "-m", "unittest", "-v", *GOLDEN_SMOKE_MODULES]
+        completed = subprocess.run(
+            command,
+            cwd=unpacked,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=600,
+        )
+        if completed.returncode != 0:
+            tail = (completed.stdout + completed.stderr).strip().splitlines()[-25:]
+            problems.append(
+                f"{archive.name}: golden snapshot tests failed from the unpacked tree"
+                + (f": {' | '.join(tail)}" if tail else "")
+            )
+        # The packaged tree must also carry its own source identity; a smoke run
+        # against a mutated working tree can never substitute for the ZIP.
+        if not (unpacked / "version.py").is_file():
+            problems.append(f"{archive.name}: unpacked tree has no version.py")
+    return problems
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -180,6 +239,23 @@ def main():
     checksum = hashlib.sha256(archive.read_bytes()).hexdigest()
     sidecar = archive.with_suffix(".zip.sha256")
     write_sidecar(sidecar, checksum, archive.name)
+    # DEV-130: the archive must pass its own golden snapshot tests from a clean
+    # unpack before any asset is offered for upload. Only enforce it when the
+    # package actually ships the test suite (BUG-290's allowlist does).
+    packaged_tests = any(
+        source.relative_to(source_root).as_posix().startswith("tests/") for source in files
+    )
+    problems = smoke_test_unpacked_archive(archive, expect_tests=packaged_tests)
+    if problems:
+        print("Unpacked-archive smoke gate rejected this package:", file=sys.stderr)
+        for problem in problems:
+            print(f"  - {problem}", file=sys.stderr)
+        print(f"Delete {archive} and rebuild it after fixing the packaged tests.", file=sys.stderr)
+        return 1
+    print(
+        "Unpacked-archive smoke gate: "
+        f"{len(GOLDEN_SMOKE_MODULES)} golden snapshot suites pass from the source ZIP"
+    )
     seed_sidecar = seed_archive.with_suffix(".zip.sha256")
     print(f"Public source: {archive}; {len(files)} files; SHA256 {checksum}")
     print(

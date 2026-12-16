@@ -134,7 +134,7 @@ class ExtrudeThinSideTests(unittest.TestCase):
 class NearToleranceWeldConsistencyTests(unittest.TestCase):
     """BUG-251: endpoint_policy='weld' resolves near_tolerance line-arc and line-line seams."""
 
-    def test_line_arc_near_tolerance_rejected_under_report_and_accepted_under_weld(self):
+    def test_line_arc_near_tolerance_is_auto_welded_and_rejected_when_pinned_off(self):
         entities = _line_arc_near_tolerance_entities(4.38e-5)
         base_plan = [
             {
@@ -151,8 +151,16 @@ class NearToleranceWeldConsistencyTests(unittest.TestCase):
                 "depth": 20,
             },
         ]
+        # BUG-303: the default report mode now welds seams up to
+        # AUTO_MICRO_GAP_SNAP_MM closed before the closure verdict, so this
+        # 4.38e-5 mm seam is admitted without manual weld parameters.
+        self.assertEqual(len(schema.validate_operations(base_plan)), 2)
+
+        # Pinning endpoint movement off keeps the historical near_tolerance
+        # rejection for callers who forbid any geometry movement.
+        pinned_plan = [{**base_plan[0], "max_endpoint_move_mm": 1e-12}, base_plan[1]]
         with self.assertRaisesRegex(ValueError, "near_tolerance"):
-            schema.validate_operations(base_plan)
+            schema.validate_operations(pinned_plan)
 
         weld_plan = [
             {

@@ -77,8 +77,14 @@ class InvalidProfileAdmission(unittest.TestCase):
                 entities = factory()
                 report = analyze_profile(entities)
                 self.assertGreater(report["categories"][name]["count"], 0)
+                operations = plan(entities)
+                if name == "near_tolerance":
+                    # BUG-303: sub-micrometre seams are welded closed by the
+                    # default auto-weld now; pin endpoint movement off to judge
+                    # the near_tolerance category as written.
+                    operations[0]["max_endpoint_move_mm"] = 1e-12
                 with self.assertRaisesRegex(ValueError, name):
-                    validate_operations(plan(entities))
+                    validate_operations(operations)
 
     def test_rejection_reports_contour_entity_counts_and_position(self):
         with self.assertRaises(ValueError) as caught:

@@ -41,10 +41,17 @@ class SketchStability(unittest.TestCase):
             {"op": "sketch", "label": "s", "entities": entities},
             {"op": "extrude", "label": "e", "sketch": "s", "depth": 10},
         ]
-        # The published default stays 1e-4 mm and still rejects this gap.
-        with self.assertRaisesRegex(ValueError, "open contour"):
-            validate_operations(plan)
-        admitted = validate_operations([{**plan[0], "closure_tolerance_mm": 0.001}, plan[1]])
+        # BUG-303: the default verdict now auto-welds seams up to
+        # AUTO_MICRO_GAP_SNAP_MM (1e-3 mm), so this 5e-4 mm gap is admitted as
+        # written unless endpoint movement is pinned to nothing.
+        self.assertEqual(len(validate_operations(plan)), 2)
+        # With movement pinned the published default stays 1e-4 mm and still
+        # rejects this gap; the custom tolerance is then the only used scale.
+        pinned = {**plan[0], "max_endpoint_move_mm": 1e-12}
+        with self.assertRaisesRegex(ValueError, "open contour") as caught:
+            validate_operations([pinned, plan[1]])
+        self.assertIn("0.0001 mm", str(caught.exception))
+        admitted = validate_operations([{**pinned, "closure_tolerance_mm": 0.001}, plan[1]])
         self.assertEqual(admitted[0]["closure_tolerance_mm"], 0.001)
         for invalid in (0, -1, True, "0.001", float("nan"), float("inf")):
             with self.assertRaises(ValueError):
