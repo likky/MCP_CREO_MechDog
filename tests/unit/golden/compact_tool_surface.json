@@ -1,0 +1,255 @@
+{
+  "tool_count": 20,
+  "tool_order": [
+    "creo_session_status",
+    "creo_callback_status",
+    "creo_startup_status",
+    "creo_get_job",
+    "creo_erase_session_models",
+    "creo_server_info",
+    "creo_capabilities",
+    "creo_get_recipe",
+    "creo_new_part",
+    "creo_new_loft_part",
+    "creo_list_seeds",
+    "creo_execute_plan",
+    "creo_execute_ir",
+    "creo_set_dimensions",
+    "creo_new_sheetmetal",
+    "creo_new_assembly",
+    "creo_set_sketch_dimensions",
+    "creo_get_mass_properties",
+    "creo_inspect_model",
+    "creo_export_model"
+  ],
+  "tools": [
+    {
+      "description_sha256": "358b1ddd1a09ea92e54e826475c53b85e6f27f1a4a08d5451d29439eb98e0d53",
+      "name": "creo_session_status",
+      "property_names": [
+        "detail"
+      ],
+      "schema_sha256": "d6f6ab2347baffb11d01c53bbcef787ff199b5b538f3d672f5c55169c4c9afb0"
+    },
+    {
+      "description_sha256": "de807941a9564ee64b4243c597075bcad96c57e11750ebd2ba042549d8baf68d",
+      "name": "creo_callback_status",
+      "property_names": [
+        "detail"
+      ],
+      "schema_sha256": "0c61a94e993d5af92f24a8b0a96224cfbef5d2d07deab0bb31abcd87843ea0fc"
+    },
+    {
+      "description_sha256": "bfc596f082519995612a1f791c167db94cbc726bd07892679609a2052211ce4d",
+      "name": "creo_startup_status",
+      "property_names": [
+        "retry",
+        "force_ready",
+        "session_id",
+        "clear_session_id",
+        "force_new_session",
+        "detail"
+      ],
+      "schema_sha256": "be52f553e98461793ba9b69fd38aac1171bcf9179ca986786662970946ea13e5"
+    },
+    {
+      "description_sha256": "604ddaaf9a44734f0928126f9d859e3f488714f834ec7d84265bed806e8aa457",
+      "name": "creo_get_job",
+      "property_names": [
+        "job_id",
+        "detail",
+        "section",
+        "limit",
+        "cursor",
+        "sections",
+        "wait_seconds",
+        "response_detail"
+      ],
+      "schema_sha256": "9269db454f8694d394b5142fca9c11b7bad9f043b44429a710d8123246e98756"
+    },
+    {
+      "description_sha256": "21b8cd43150811a237deaa4d48ae0310a5a7dbdcfa2494738131ecc13e2645d2",
+      "name": "creo_erase_session_models",
+      "property_names": [
+        "mode",
+        "targets",
+        "evidence_token",
+        "idempotency_key",
+        "allow_empty_managed"
+      ],
+      "schema_sha256": "2fd4b6ff9dcb4ab0c105208164653196e6c5a6cdd50f574a92803c574d5122f7"
+    },
+    {
+      "description_sha256": "6824838a2fb7b44332ba5a35c86bc271e7b113b3417ead8413695d738d3cd2e9",
+      "name": "creo_server_info",
+      "property_names": [],
+      "schema_sha256": "43baaf107cf889c893b045ee4df1d561a031a81f266aa221b5c3e418ff554e63"
+    },
+    {
+      "description_sha256": "af6f33a1c4e03fbd74ae3333a54f8c548892f5c38fe52a7187eda2d2115a115d",
+      "name": "creo_capabilities",
+      "property_names": [
+        "detail",
+        "section",
+        "limit",
+        "cursor",
+        "category"
+      ],
+      "schema_sha256": "5781c09ef9db2af4270dcab7314f02b2e8a2e3ed45de5106ec82a72a769ba55a"
+    },
+    {
+      "description_sha256": "73997897182e4012150519c453e5636579b18b8c0bfd215445f8fbd58f30847e",
+      "name": "creo_get_recipe",
+      "property_names": [
+        "topic"
+      ],
+      "schema_sha256": "9c11647c24e67a5e9f27b5092d7d789c33e397967cb6aefccd8f6db33b013448"
+    },
+    {
+      "description_sha256": "16cb6c62ed85704397a07aef1610edc56c2ded2cd1d498c51870eb0329fe5820",
+      "name": "creo_new_part",
+      "property_names": [
+        "model_name"
+      ],
+      "schema_sha256": "18b24b7c8a756897f7410ef2445bb3fa4851d695c0450915c05996f580572255"
+    },
+    {
+      "description_sha256": "a72bb56ddb868a75b4bcf20865c0f12078fe38996da054d86d4d2e30a0d1a14f",
+      "name": "creo_new_loft_part",
+      "property_names": [
+        "sections",
+        "seed_file",
+        "seed_feature_id",
+        "label",
+        "model_name",
+        "assertions",
+        "interpolation",
+        "response_detail",
+        "plan_file",
+        "wait_seconds",
+        "replace_if_exists"
+      ],
+      "schema_sha256": "7c2d4376ed80e9e2e5efdb8d92a56072879b6d132cab449f87f2c8de0a7cd633"
+    },
+    {
+      "description_sha256": "deefcf965c384136f9e0c7712eb222f3daabb945189ffeb20aada635d076b20b",
+      "name": "creo_list_seeds",
+      "property_names": [],
+      "schema_sha256": "30a0f2160608fa5c7b8b6b96e474e686e9e3a4186a8856632e4ba410d8562c18"
+    },
+    {
+      "description_sha256": "6c01fc5c82d0a485314d2ad22f47a43d0ee3c8c3cc0e529e92781a3716d89516",
+      "name": "creo_execute_plan",
+      "property_names": [
+        "operations",
+        "model_id",
+        "model_name",
+        "expected_revision",
+        "assertions",
+        "model_type",
+        "timeout_seconds",
+        "plan_file",
+        "response_detail",
+        "wait_seconds",
+        "verify_mode",
+        "replace_if_exists",
+        "skip_preview"
+      ],
+      "schema_sha256": "c198af78275742c61f3c6a797c5925ca13cee3b0bdf4496fcb898b25f13fe066"
+    },
+    {
+      "description_sha256": "cc18de8887872db62b32f5a3ce6d531dcb3d07525f610236d695c0682a1bd69d",
+      "name": "creo_execute_ir",
+      "property_names": [
+        "ir",
+        "model_id",
+        "expected_revision",
+        "timeout_seconds",
+        "response_detail",
+        "wait_seconds",
+        "verify_mode",
+        "replace_if_exists",
+        "skip_preview"
+      ],
+      "schema_sha256": "54f3411197a837596c814d7b396aae4b18f011ba011d30ea3dbd185183687bf1"
+    },
+    {
+      "description_sha256": "a4630d7ad0229718e8fd42d136d410251c581c0567772c5c49578fa324e5a0d0",
+      "name": "creo_set_dimensions",
+      "property_names": [
+        "model_id",
+        "expected_revision",
+        "values",
+        "verify_mode"
+      ],
+      "schema_sha256": "2b061f11c24fc41d90414124af09d4a9f14830b32152f3dd8bda0818487bb4c6"
+    },
+    {
+      "description_sha256": "0f01dd1adcb0774bec5483fae482cf715d0087632c511f4601a1c03ebbcde65b",
+      "name": "creo_new_sheetmetal",
+      "property_names": [
+        "model_name",
+        "template"
+      ],
+      "schema_sha256": "b4222a5cf978b7d4ac9b54f4db4bf591e2d3e05b52588fb45f7551e941f55fcc"
+    },
+    {
+      "description_sha256": "dae4d1f3b3b857dd44b02af0e766d20d37e97bd7a0b8867aca09fc3e7fa2d7d8",
+      "name": "creo_new_assembly",
+      "property_names": [
+        "model_name"
+      ],
+      "schema_sha256": "6cf1147ccafe952e9bb928c939e1f635ad5fb9767a0fa407894199bdb05ac413"
+    },
+    {
+      "description_sha256": "7c991299ac074f869e5b82c884551639965cc4b289138dcae22c9f1742b506fc",
+      "name": "creo_set_sketch_dimensions",
+      "property_names": [
+        "model_id",
+        "expected_revision",
+        "sketch",
+        "values",
+        "verify_mode"
+      ],
+      "schema_sha256": "8f8c47bb3ded2564d202b1140c72ee9a4a7719972bb318750e19768a867beb80"
+    },
+    {
+      "description_sha256": "ececdbb0eadc2db653cd3c080d9e81d7d8418f97ac6e86d800e84c82428093be",
+      "name": "creo_get_mass_properties",
+      "property_names": [
+        "model_id",
+        "density_g_cm3"
+      ],
+      "schema_sha256": "e3292f386263f813373ca5bbb326f8feebeed3e6a32c3134f03401b86fab9963"
+    },
+    {
+      "description_sha256": "cc7cd059b6b541914ca3e2fbec81944481e19b23baa1d4bd0201b00baa0f8f47",
+      "name": "creo_inspect_model",
+      "property_names": [
+        "model_id",
+        "detail",
+        "section",
+        "limit",
+        "cursor",
+        "near",
+        "max_distance_mm",
+        "label",
+        "surface_filter",
+        "include_extent"
+      ],
+      "schema_sha256": "9c0692a452917c7399cde8a87d41f449d871c7a80d747ff025cc27959aed34ff"
+    },
+    {
+      "description_sha256": "c5ee57245dba4ccd312c0851fcf33dad60d8a93cd2b61306cac5f2d481dcd04d",
+      "name": "creo_export_model",
+      "property_names": [
+        "model_id",
+        "format",
+        "stl_options",
+        "jpeg_options",
+        "timeout_seconds"
+      ],
+      "schema_sha256": "86dca4cafb83240dadbb66287c5fd907e9b9e1e043c0b452a50eee7762ef4f75"
+    }
+  ]
+}

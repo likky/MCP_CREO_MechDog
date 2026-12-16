@@ -142,45 +142,13 @@ class ValidationMCPServer(MCPServer):
         return await super().list_tools()
 
     async def list_tools(self) -> list[Any]:
+        from creo_mechdog.compact_tool_schema import slim_compact_tool
         from creo_mechdog.config import COMPACT_TOOL_SET
 
         all_tools = await super().list_tools()
         profile, _ = self.current_tool_profile()
         if profile == "compact":
-            compact_list = []
-            for tool in all_tools:
-                if tool.name not in COMPACT_TOOL_SET:
-                    continue
-                if tool.name == "creo_execute_plan" and isinstance(tool.input_schema, dict):
-                    # Avoid shipping the 200+ KiB 60-way Operation $defs union on every
-                    # tools/list handshake in compact mode; full Pydantic validation still
-                    # runs inside call_tool / creo_execute_plan, and callers can query
-                    # per-category syntax via creo_capabilities(category=...).
-                    props = dict(tool.input_schema.get("properties") or {})
-                    props["operations"] = {
-                        "anyOf": [
-                            {
-                                "type": "array",
-                                "items": {
-                                    "type": "object",
-                                    "properties": {"op": {"type": "string"}},
-                                    "required": ["op"],
-                                    "additionalProperties": True,
-                                },
-                            },
-                            {"type": "null"},
-                        ],
-                        "default": None,
-                        "description": (
-                            "Ordered list of feature operations (each dict has 'op'). "
-                            "Query exact fields on demand with creo_capabilities(category=...)."
-                        ),
-                    }
-                    slim_schema = {k: v for k, v in tool.input_schema.items() if k != "$defs"}
-                    slim_schema["properties"] = props
-                    tool = tool.model_copy(update={"input_schema": slim_schema})
-                compact_list.append(tool)
-            return compact_list
+            return [slim_compact_tool(tool) for tool in all_tools if tool.name in COMPACT_TOOL_SET]
         return all_tools
 
     async def call_tool(self, name: str, arguments: dict[str, Any], context: Any = None) -> Any:

@@ -140,6 +140,7 @@ _SOURCE_NAMES = (
     "src/creo_mechdog/open_file.py",
     "src/creo_mechdog/capability_pages.py",
     "src/creo_mechdog/capability_summary.py",
+    "src/creo_mechdog/compact_tool_schema.py",
     "src/creo_mechdog/model_queries.py",
     "src/creo_mechdog/appearance.py",
     "src/creo_mechdog/startup_state.py",
