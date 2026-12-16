@@ -13,6 +13,19 @@
 
 种子包 SHA256 为 `2f8e36d628e10b07d04ad65909598b617c4c5abbd1972a7c739ea19009c04084`，12 枚种子共 30 个文件，两次独立构包一致。源码包与种子包的摘要分别位于同名 sidecar。发布后执行，当前未验证。[GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.84.1)
 
+### v0.84.1 发布后核对
+
+2026-12-16（UTC `2026-12-16T15:15:11Z` / 北京时间 `2026-12-16T23:15:11+08:00`）核对 GitHub Release（Release `485004399`，发布于 `2026-12-16T15:15:11Z`，非草稿、非 Pre-release；附注标签 `v0.84.1` 指向目标提交 `7fb2c8bb4c63bf45080ab4c7df640d6d31109628`）：四附件与 Release 正文均已通过 `tools/check_release_assets.py --tag v0.84.1` 从远端逐个下载复核并退出码 0，输出 `v0.84.1: four assets downloaded and verified; both sidecars match; release body self-proof verified`。
+
+| 附件 | 字节数 | 远端 API SHA256 |
+| --- | ---: | --- |
+| `MCP_CREO_MechDog-0.84.1-source.zip` | 6,597,558 | `00510613023b62e9c45ef6f802ca80a60fdb1b21b439c8721dcf69fb33848617` |
+| `MCP_CREO_MechDog-0.84.1-source.zip.sha256` | 101 | `0223633f68568e5a1e28a4f51dfc476fafb096d164b323cc07b4e73074d49811` |
+| `MCP_CREO_MechDog-0.84.1-seed-library.zip` | 672,494 | `2f8e36d628e10b07d04ad65909598b617c4c5abbd1972a7c739ea19009c04084` |
+| `MCP_CREO_MechDog-0.84.1-seed-library.zip.sha256` | 107 | `6945296f5bb43f58f8b3d758362c74181cc221890c0219c97fec0193f6d8c9db` |
+
+发布提交 `7fb2c8bb4c63bf45080ab4c7df640d6d31109628` 上运行 `tools/test_unit.py`（run_id `b7716d141174418a9494b8ecd84f1b2d`）共登记 5615 项，其中 14 项跳过，失败与错误均为 0。GitHub Actions Development checks（run `49829971493`，提交 `7fb2c8bb`）全绿：`Check backlog ID counts`、`Check active documentation links and anchors`、`Check style regressions and run unit validation` 三步均通过，`development_check.json` 记录 `success=True`、`unit_tests=passed`（非 `not_run`）、`style_regressions=False`，确认 BUG-301 修复后单测在无本机配置的 CI 上全环境自洽、DEV-129 门禁汇总使 `unit_tests` 不再被风格回归短路。
+
 ## v0.84.0（2026-12-16，打包时点）
 
 交付 4 张工作卡（公开工具 130 / 默认 compact 20，内置种子 12 枚）：补齐 Python 端静态几何/拓扑预检前置与 IR 结构化自愈回执（`label`/`reason`/`suggested_fix`，`native_called=false`）并实机核查 `verify_mode` 延迟磁盘重载；修复终态大作业 `detail='full'` 翻页被逐读装饰字段锁死（游标快照只覆盖持久化作业记录）与 `dev_check` 门禁短路（风格回归不再吞掉离线验收与全量单测，CI `unit_tests` 不再 `not_run`），适配实机草图稳定性驱动的分页/侧车读回与刚性求解剖面契约。[版本说明](../release-notes/RELEASE_NOTES_0.84.0.md) · [发布记录](../validation/RELEASE-0.84.0.md)
