@@ -1,6 +1,6 @@
 # FEAT-173：axis_pattern 自动前置独立 datum_axis 与无回调回转/种子放样实战配方同步
 
-分类：**已有修复但待验收** · 优先级：P1 · 目标版本：0.82.0
+分类：**开发者黑盒已过，WorkBuddy 待抽检** · 优先级：P1 · 目标版本：0.82.0
 
 来源：2026-12-15 四旋翼无人机复建反馈 `2026-12-15_CREO10.0.0.0_MCP_CREO_MechDog_0.81.0_放样回调未加载与种子放样路线受限.md`（P0-1、P0-2、P1-2）
 
@@ -21,3 +21,5 @@
   - **正向（种子放样件追加特征 + 免手工重排轴阵列）**：在 `creo_new_loft_part` 产物（job `929c194e56cb4cbd9db82dc4e0f69377`）上通过 `creo_execute_plan` 直接追加 `extrude` 轮毂 + `datum_axis` + `axis_pattern(leader="p03_wing", count=2, increment_deg=180)`（**不传 `reorder_features`**），job `74a2a60cbdeb47f3903b7e0a7125205d`（rev2）一次成功：`axis_auto_reordered=true`、`auto_reordered_feature_ids=[185]`、`body_counts.with_material=1`、`bounding_box_mm.z=[-158.7500, 158.7500]`、`saved_file_reloaded_and_verified=true`（`compact` 回执同步保留 `axis_auto_reordered`）。
   - **负向（依赖后序非基准特征的轴不可前移）**：在两段拉伸零件上对 `ext1` 发起依赖后序 `ext2` 圆柱面的 `datum_axis` 轴阵列（job `37ae9651267f4dccb93cbfd27b22e51f`），正确拒绝返回 `AXIS_PATTERN_AXIS_AFTER_LEADER` 并完成回滚（`rollback_succeeded=true`）。
 - 未测范围：Creo 9/12.4、WorkBuddy 黑盒验收、合入 `main` 与 Release 发版。
+
+- 2026-12-17 DEV-138 收敛：开发者公开 MCP 黑盒已通过（DEV-136 `9a0af9` + `s19_axis_pattern_auto_reorder_and_mirror`），WorkBuddy 人工抽检待做（互不替代）。其他 Creo 版本（9/11/12.4）按项目规则不要求双版本验收，收到反馈再跟进。

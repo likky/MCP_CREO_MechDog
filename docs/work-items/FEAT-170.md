@@ -1,6 +1,6 @@
 # FEAT-170：镜像展开逐操作标记与作业汇总、新建同名冲突溯源、墓碑标签建议名、圆柱面轴向跨度与 Skill 同步
 
-分类：**已有修复但待验收** · 优先级：P2 · 目标版本：0.81.0
+分类：**开发者黑盒已过，WorkBuddy 待抽检** · 优先级：P2 · 目标版本：0.81.0
 
 来源：2026-12-15 指甲刀 v2.8 复建反馈 `2026-12-15_CREO10_MCP0.80.0_解析平面偏移被丢弃与半圆定向无校验.md`（P2-1、P2-2、P2-3、P3-1 及 Skill 侧 5 条建议）
 
@@ -20,3 +20,5 @@
   - job `30b7b68247674fb6992877b6146f4aa5`（同名冲突，`replace_if_exists=false`）：报错含 `conflict_source='session_model'`，回执含 `name_conflict.source="session_model"` 与 `registry_record_exists=true`；
   - job `40b22c2ca72940f88cf80af96561142f`（同名覆写，`replace_if_exists=true`，`saved_file_reloaded_and_verified=true`）：回执含 `replaced_existing.source="session_model"`、`erased=true` 与 `registry_record_exists=true`。
 - 未测范围：Creo 9/12.4、WorkBuddy 黑盒验收、合入 `main` 与 Release 发版（当前位于开发分支 `codex/bug294-feat170-feedback-fixes` 未提交）。
+
+- 2026-12-17 DEV-138 收敛：开发者公开 MCP 黑盒已通过（DEV-136 `9a0af9` + `s13_verify_mode_memory_and_replace_if_exists`、`s19_axis_pattern_auto_reorder_and_mirror`），WorkBuddy 人工抽检待做（互不替代）。其他 Creo 版本（9/11/12.4）按项目规则不要求双版本验收，收到反馈再跟进。

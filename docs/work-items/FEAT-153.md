@@ -1,6 +1,6 @@
 # FEAT-153：端点选择器空匹配返回 nearest_candidates 与圆角/倒角体积量级断言
 
-分类：**已有修复但待验收** · 优先级：P1 · 目标版本：0.67.0
+分类：**开发者黑盒已过，WorkBuddy 待抽检** · 优先级：P1 · 目标版本：0.67.0
 
 来源与关联：2026-12-11 娃娃机 16 零件 + 49 实例装配反馈（§二 布尔合并后端点选择器静默失效/静默错配）。
 
@@ -16,3 +16,5 @@
   - 失配端点选择器（job `31b8f9de…`）返回 `nearest edge(s): ...` 候选边提示；
   - `expected_material_delta_mm3` 越界（job `a4dfffbe…`）触发原子回滚 `rollback_succeeded=true`，区间匹配（job `f94da511…`）一次通过、`revision=2`、`saved_file_reloaded_and_verified=true`。
 - 未测范围：Creo 9 / Creo 12.4 实机与 WorkBuddy 黑盒验收。
+
+- 2026-12-17 DEV-138 收敛：开发者公开 MCP 黑盒已通过（DEV-136 `9a0af9` + `s15_round_dry_run_and_derived_closest`），WorkBuddy 人工抽检待做（互不替代）。其他 Creo 版本（9/11/12.4）按项目规则不要求双版本验收，收到反馈再跟进。

@@ -1,6 +1,6 @@
 # FEAT-179：check_interference 干涉对象直出业务身份
 
-分类：**已有修复但待验收**（2026-12-17）。类型：功能。优先级：P1。目标版本：0.87.0。登记日期：2026-12-17。
+分类：**开发者黑盒已过，WorkBuddy 待抽检**（2026-12-17）。类型：功能。优先级：P1。目标版本：0.87.0。登记日期：2026-12-17。
 
 来源与关联：2026-12-17 gripper 反馈 §二.3（6 对干涉仅见 `C_CDDABB2A10624613_1` 等 Creo 内部拷贝名）；关联 FEAT-023/T09A（`component_identity` 业务身份投影）、BUG-276（`CHECK_INTERFERENCE_KEYS` compact 保留）。
 
@@ -29,3 +29,5 @@
 - 门禁：`tools/dev_check.py --skip-unit` 全绿；全量单测见批次收尾提交。
 - 实机（Creo 10，本批实机脚本 case 2）：总装 3 实例（i001/i002 重叠、i003 分离）`check_interference` 直出 `pair ['i001','i002']`（`label_state="single"`、`source_model_id`/`source_revision` 齐全、`component_path`/`model_name` 保留），干涉体积 1000.000 mm³ 与解析 5×20×10 一致（job `518a2598…`）。
 - 未测：`aabb_overlaps` 身份装饰（明确不在范围）；WorkBuddy 黑盒。
+
+- 2026-12-17 DEV-138 收敛：开发者公开 MCP 黑盒已通过（DEV-136 `9a0af9` + `s22_assembly_interference_identity_and_paging_cursor`），WorkBuddy 人工抽检待做（互不替代）。

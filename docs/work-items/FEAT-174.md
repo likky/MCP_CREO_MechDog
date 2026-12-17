@@ -1,6 +1,6 @@
 # FEAT-174：`sweep` 枢轴方向与框架对齐、`helical_sweep` 自动分块回执、`summary` 顶层质心及 `creo-modeling` 螺纹指南
 
-分类：**已有修复但待验收** · 优先级：P1 · 目标版本：0.82.0
+分类：**开发者黑盒已过，WorkBuddy 待抽检** · 优先级：P1 · 目标版本：0.82.0
 
 ## 变更内容
 
@@ -14,3 +14,5 @@
 - 单测：`tests/unit/test_bug298_feat174_helical_sweep_summary.py` 覆盖 `constant_axis`、360 圈自动分块、斜轴辅助基准面、截断回执、`compact` 保护键与 `summary` 顶层质心。
 - Creo 10 实机：见 `BUG-298`（jobs `fc5911bf…` / `0cb1794c…` 及独立复测 `p01_screw_v4` `4974fc8c…` / `gripper_asm` `54e47639…`，`summary` 均直出 `center_of_gravity_mm`、`compact` 保留 `sweep_geometry.section_frame` 与 `helical_sweep`）。
 - 剩余未测：Creo 9/12.4、WorkBuddy 黑盒验收。
+
+- 2026-12-17 DEV-138 收敛：开发者公开 MCP 黑盒已通过（DEV-136 `9a0af9` + `s05_plate_hole_summary_and_compact_dedup`、`s21_helical_sweep_constant_axis_thread`），WorkBuddy 人工抽检待做（互不替代）。其他 Creo 版本（9/11/12.4）按项目规则不要求双版本验收，收到反馈再跟进。

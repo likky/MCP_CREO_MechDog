@@ -1,6 +1,6 @@
 # FEAT-171：creo_execute_plan response_detail 语义对齐、compact 计划 op 说明与护卫舰实战 Skill 同步
 
-分类：**已有修复但待验收** · 优先级：P1 · 目标版本：0.81.0
+分类：**开发者黑盒已过，WorkBuddy 待抽检** · 优先级：P1 · 目标版本：0.81.0
 
 来源：2026-12-15 简易护卫舰复建反馈 `2026-12-15_CREO10.0.0.0_MCP_CREO_MechDog0.80.0_核心问题.md`（问题 4、问题 5、问题 8 及 Skill 建议 1–4）
 
@@ -14,3 +14,5 @@
 
 - 离线单测：`tests/unit/test_bug294_feat170_feedback_fixes.py`（12/12 通过）、`tests/unit/test_inline_wait.py`（5/5 通过）、`tests/unit/test_compact_sections.py`（14/14 通过）；`ruff check`/`ruff format` 0 告警；`tools/check_doc_links.py` 与 `tools/check_backlog_counts.py` 通过。
 - 未测范围：Creo 9/12.4、WorkBuddy 黑盒验收、合入 `main` 与 Release 发版（当前位于开发分支 `codex/bug294-feat170-feedback-fixes` 未提交）。
+
+- 2026-12-17 DEV-138 收敛：开发者公开 MCP 黑盒已通过（DEV-136 `9a0af9` + `s05_plate_hole_summary_and_compact_dedup`、`s11_revolve_and_shell`），WorkBuddy 人工抽检待做（互不替代）。其他 Creo 版本（9/11/12.4）按项目规则不要求双版本验收，收到反馈再跟进。

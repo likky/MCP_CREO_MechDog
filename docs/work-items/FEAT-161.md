@@ -1,6 +1,6 @@
 # FEAT-161：圆弧劣弧策略、按几何平面选边、单侧半板厚预检、均匀 B 样条与分页首页摘要
 
-分类：**已有修复但待验收** · 优先级：P1 · 目标版本：0.73.0
+分类：**开发者黑盒已过，WorkBuddy 待抽检** · 优先级：P1 · 目标版本：0.73.0
 
 ## 目标与范围
 
@@ -24,3 +24,5 @@
   - 同几何平面选择器执行真实 `round(size=0.5)`（job `a341381f…`）：体积 `199.1416 → 196.0131 mm³`（`ΔV = -3.1285 mm³`），`saved_file_reloaded_and_verified=true`。
   - `b_spline.through_points` + `parameterization="uniform"`（job `fe64b66d…`）：体积 `425.9735 mm³`，`saved_file_reloaded_and_verified=true`。
 - **未测范围**：Creo 9 / 11 / 12.4 实机与 WorkBuddy 黑盒复测。
+
+- 2026-12-17 DEV-138 收敛：开发者公开 MCP 黑盒已通过（DEV-136 `9a0af9` + `s18_edge_filter_on_face_plane`），WorkBuddy 人工抽检待做（互不替代）。其他 Creo 版本（9/11/12.4）按项目规则不要求双版本验收，收到反馈再跟进。

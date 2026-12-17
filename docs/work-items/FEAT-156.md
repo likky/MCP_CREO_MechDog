@@ -1,6 +1,6 @@
 # FEAT-156：B 样条向心插值与光顺度/残差回执、切轮廓外原生语义（`cut_side`）、`edge_filter` 全边与排除相切边、镜像能力声明与大扫角弧建议
 
-分类：**已有修复但待验收** · 优先级：P0 · 目标版本：0.69.0
+分类：**开发者黑盒已过，WorkBuddy 待抽检** · 优先级：P0 · 目标版本：0.69.0
 
 来源：2026-12-11/12 指甲刀 5 件 + 装配跨软件实机重建反馈（0.64.0 现场，第 2/3/4/5/6/8/18.4 节）。
 
@@ -26,3 +26,5 @@
   - 场景 C（`extrude(mode="cut", cut_side="outside")`，job `ca08549b4ff647ecbe72a7531ccc754a`）：40×40×10 块保留内部 20×20，实测剩余体积 `4000.000 mm³`（切除 `12000.000 mm³`），`material_side_readback={pro_e_std_matrlside: 1, applied_cut_side: "outside", matches_request: true}`，重载 true。
   - 场景 D2（`edge_filter(curve_type="any", expected_count="all", exclude_tangent_edges=true)`，job `01466e81c0b749bfa2f447a62aaba28f`）：全边 15 条 → 排除圆角 G1 相切边后 13 条，精准过滤 2 条相切缝边。
 - 未测范围：Creo 9 / 12.4、WorkBuddy 黑盒验收。
+
+- 2026-12-17 DEV-138 收敛：开发者公开 MCP 黑盒已通过（DEV-136 `9a0af9` + `s07_bspline_through_points_tangents`、`s08_cut_side_outside_and_into_material`），WorkBuddy 人工抽检待做（互不替代）。其他 Creo 版本（9/11/12.4）按项目规则不要求双版本验收，收到反馈再跟进。

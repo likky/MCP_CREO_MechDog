@@ -1,6 +1,6 @@
 # FEAT-164：`chamfer` 支持 `reference_mode`、圆角/倒角同圆重复弧自动去重、`max_feasible_size_mm` 上限建议与 `category="solid"` 暴露 `loft`/`sweep`
 
-分类：**已有修复但待验收** · 优先级：P1 · 目标版本：0.76.0
+分类：**开发者黑盒已过，WorkBuddy 待抽检** · 优先级：P1 · 目标版本：0.76.0
 
 ## 目标与范围
 
@@ -26,3 +26,5 @@
   - `chamfer(reference_mode="sequential")`：双直边顺序生成 `[78, 115]`，`material_delta_mm3=-120.0 mm³`，重载 `true`。
   - `dry_run` + `radius_too_large` 上限建议（job `01ae265c…`）：`limiting_geometry_mm=10.0`、`max_feasible_size_mm=9.5`，失败回滚 `true`。
 - **未测范围**：Creo 9 / 11 / 12.4 实机与 WorkBuddy 黑盒复测。
+
+- 2026-12-17 DEV-138 收敛：开发者公开 MCP 黑盒已通过（DEV-136 `9a0af9` + `s16_chamfer_per_set_reference_surface`），WorkBuddy 人工抽检待做（互不替代）。其他 Creo 版本（9/11/12.4）按项目规则不要求双版本验收，收到反馈再跟进。

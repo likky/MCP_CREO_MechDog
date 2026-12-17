@@ -1,6 +1,6 @@
 # FEAT-159：建模性能与 Token 消耗深度优化（分级校验 `verify_mode`、RAII 显示冻结、`compact` 工具集与曲面配方懒加载）
 
-分类：**已有修复但待验收** · 优先级：P1 · 目标版本：0.71.0
+分类：**开发者黑盒已过，WorkBuddy 待抽检** · 优先级：P1 · 目标版本：0.71.0
 
 ## 目标与范围
 
@@ -23,3 +23,5 @@
   - 8 特征复合零件（验证体积 `57575.1326 mm³`，18 特征 / 11 面 / 27 边 / 2 曲面片）：`every_step_reload` `7,452 ms`（原生 `5,828 ms`）→ `final_reload` + 显示冻结 `4,793 ms`（原生 `3,172 ms`，端到端提速 **35.68%** / 原生提速 **45.57%**，`saved_file_reloaded_and_verified=true`）→ `memory` `4,575 ms`（原生 `2,969 ms`，端到端提速 **38.61%** / 原生提速 **49.06%**）。
   - 工具列表握手 Token：`full` 130 工具 / 491,525 bytes / ~122,869 tokens → `compact` 14 工具 / 33,046 bytes / ~8,261 tokens（削减 **93.28%**）。
 - **未测范围**：Creo 9 / 11 / 12.4 实机与 WorkBuddy 黑盒复测。
+
+- 2026-12-17 DEV-138 收敛：开发者公开 MCP 黑盒已通过（DEV-136 `9a0af9` + `s01_protocol_server_and_compact_surface`、`s11_revolve_and_shell`、`s13_verify_mode_memory_and_replace_if_exists`），WorkBuddy 人工抽检待做（互不替代）。其他 Creo 版本（9/11/12.4）按项目规则不要求双版本验收，收到反馈再跟进。

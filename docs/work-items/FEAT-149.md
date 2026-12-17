@@ -1,6 +1,6 @@
 # FEAT-149：`creo_delete_feature` 支持 `purge_label` 复用标签与特征树节点数去阵列展开计数
 
-分类：**已有修复但待验收** · 优先级：P3 · 目标版本：0.66.0
+分类：**观察中** · 优先级：P3 · 目标版本：0.66.0
 
 ## 背景与目标
 
@@ -25,3 +25,5 @@
   - 随即以完全相同的标签 `sk_reuse` 重建矩形板并做 4×90° 孔圆周阵列（job `5a45dad1f4154e94abd520e9fef896f6`）成功，回读 `counts={features: 17, pattern_instances: 3, native_feature_nodes: 14}`，重载 true。
 - WorkBuddy 黑盒验收（2026-12-11，Creo 10.0.0.0，125 工具）：场景 4 `creo_delete_feature(targets="sk_reuse", purge_label=true)`（job `e8a321c4…`）回报 `purged_labels=["sk_reuse"]`、`tombstone_count=0`，同名 `sk_reuse` 立即重建并完成 4×90° 孔阵列（job `59091588…`），`counts={features: 17, pattern_instances: 3, native_feature_nodes: 14}`，全部写操作重载 true。
 - 剩余范围：Creo 9 / 12.4 实机验收。
+
+- 2026-12-17 DEV-138 收敛：目标版本 v0.66.0 已交付；剩余缺口仅剩其他 Creo 版本实机对照（无未实现子功能、无缺失外部原件/夹具、无本机未验证项）；按项目规则“不要求双版本验收，收到反馈再跟进”转**观察中**；触发条件=收到 Creo 9/11/12.4 实际反馈时再跟进。

@@ -1,6 +1,6 @@
 # FEAT-160：草图双面积交叉校验、圆角预检与孪生边分组、同名覆盖 `replace_if_exists` 及按需跳过预览/紧致取景
 
-分类：**已有修复但待验收** · 优先级：P1 · 目标版本：0.72.0
+分类：**开发者黑盒已过，WorkBuddy 待抽检** · 优先级：P1 · 目标版本：0.72.0
 
 ## 目标与范围
 
@@ -23,3 +23,5 @@
   - N5 `round(dry_run=True)`（job `abe88de2…`）：1.0 mm 薄板 R0.5 准确输出 `estimated_material_delta_mm3=-8.5841`、`half_thickness_warning=true`、`twin_pair_count=2` 及 `suggested_groups`（`[54,56]` / `[59,61]`）。
   - A9 JPEG 导出（job `4dd00505…`）：`fit="tight", zoom=2.0` 返回 `pan_zoom=0`、`effective_zoom=3.6`、`raster=0` 且文件落盘。
 - **未测范围**：Creo 9 / 11 / 12.4 实机与 WorkBuddy 黑盒复测。
+
+- 2026-12-17 DEV-138 收敛：开发者公开 MCP 黑盒已通过（DEV-136 `9a0af9` + `s13_verify_mode_memory_and_replace_if_exists`、`s14_export_preview_tight_fit`、`s15_round_dry_run_and_derived_closest`），WorkBuddy 人工抽检待做（互不替代）。其他 Creo 版本（9/11/12.4）按项目规则不要求双版本验收，收到反馈再跟进。

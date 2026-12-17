@@ -1,6 +1,6 @@
 # FEAT-163：`compact` 自救放样三工具、盲切实切区间 `cut_interval_mm`、`circle_policy="all_arcs"` 与统一边端点 `endpoints_mm`
 
-分类：**已有修复但待验收** · 优先级：P1 · 目标版本：0.75.0
+分类：**开发者黑盒已过，WorkBuddy 待抽检** · 优先级：P1 · 目标版本：0.75.0
 
 ## 目标与范围
 
@@ -25,3 +25,5 @@
   - 同心 4 散热槽单草图切除 + `cut_interval_mm` + `endpoints_mm`（job `412bd882…`）：`cut_interval_mm` 精确回报 `[0,0,10]→[0,0,7]`、`edges_with_endpoints_mm=34/34`、`saved_file_reloaded_and_verified=true`。
   - 被打断 Ø25.4 圆盘缘 `circle_policy="all_arcs"` 圆角（job `adcf7d26…`）：`material_delta_mm3=-15.5226 mm³`、`saved_file_reloaded_and_verified=true`。
 - **未测范围**：Creo 9 / 11 / 12.4 实机与 WorkBuddy 黑盒复测。
+
+- 2026-12-17 DEV-138 收敛：开发者公开 MCP 黑盒已通过（DEV-136 `9a0af9` + `s01_protocol_server_and_compact_surface`），WorkBuddy 人工抽检待做（互不替代）。其他 Creo 版本（9/11/12.4）按项目规则不要求双版本验收，收到反馈再跟进。

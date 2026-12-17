@@ -1,6 +1,6 @@
 # FEAT-162：`usable_now` 单一可用判定、切/增料双侧材料探测、单 op 子树直出与 JPEG 聚焦参数
 
-分类：**已有修复但待验收** · 优先级：P1 · 目标版本：0.74.0
+分类：**开发者黑盒已过，WorkBuddy 待抽检** · 优先级：P1 · 目标版本：0.74.0
 
 ## 目标与范围
 
@@ -30,3 +30,5 @@
   - 零去料切割双侧区间诊断（job `099cc9fd…`，`rollback_succeeded=true`、`material_interval_mm=[-10, 0]`、`summary` 含 `direction="negative"` 与 `into_material=true`）+ `into_material=true` 重提成功（job `8cc3b5aa…`，体积 `7500.0 mm³`、`applied_direction="negative"`、`saved_file_reloaded_and_verified=true`）。
   - `mode="add", into_material=true` 向内增料 + 悬空背向增料告警（job `83b76d42…`：`applied_direction="negative"`、`direction_may_be_flipped=true`、`reason="add_extruded_away_from_existing_solid"`、`saved_file_reloaded_and_verified=true`）。
 - **未测范围**：Creo 9 / 11 / 12.4 实机与 WorkBuddy 黑盒复测。
+
+- 2026-12-17 DEV-138 收敛：开发者公开 MCP 黑盒已通过（DEV-136 `9a0af9` + `s08_cut_side_outside_and_into_material`、`s14_export_preview_tight_fit`），WorkBuddy 人工抽检待做（互不替代）。其他 Creo 版本（9/11/12.4）按项目规则不要求双版本验收，收到反馈再跟进。

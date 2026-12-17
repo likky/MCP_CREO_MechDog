@@ -1,6 +1,6 @@
 # FEAT-145：`axis_pattern` 轴/实例/体积符号诊断、`shell` 几何选面、`surfaces` 过滤与 compact 回执增强
 
-分类：**已有修复但待验收** · 优先级：P1 · 目标版本：0.65.0
+分类：**观察中** · 优先级：P1 · 目标版本：0.65.0
 
 ## 背景与目标
 
@@ -26,3 +26,5 @@
   - 环形件 `surface_filter={type:'cylinder', radius_mm:20, axis:[0,0,1]}` 精确命中两半圆柱 `[68, 70]`；`shell(thickness=2.0, remove_surfaces=[{kind:'cylinder', radius_mm:20, axis:[0,0,1]}])`（job `71420b6081e54f39b5436577f605155f`）自动展开 `resolved_remove_surface_ids=[68, 70]`，体积 `113097.34 → 27821.94 mm³`，重载 true；`compact` 摘要返回 `primary_envelope_key="native_outline_mm"`。
 - WorkBuddy 黑盒验收（2026-12-11，Creo 10.0.0.0，124 工具）：场景 3 阵列 `compact` 回执（job `958adc0…`，`instance_count=4`/`angles_deg=[0,90,180,270]`/`axis_direction=[0,0,-1]`/`leader_has_cut=true`）、场景 4 `surface_filter` 命中 `[68, 70]` + `creo_shell` 自动展开 `resolved_remove_surface_ids=[68, 70]`（job `dad08b9…`，体积 `113097.34→27821.94 mm³`，重载 true）与 `compact` `primary_envelope_key`/`operations_summary` 全部通过。
 - 剩余范围：Creo 9 / 12.4 实机验收。
+
+- 2026-12-17 DEV-138 收敛：目标版本 v0.65.0 已交付；剩余缺口仅剩其他 Creo 版本实机对照（无未实现子功能、无缺失外部原件/夹具、无本机未验证项）；按项目规则“不要求双版本验收，收到反馈再跟进”转**观察中**；触发条件=收到 Creo 9/11/12.4 实际反馈时再跟进。
