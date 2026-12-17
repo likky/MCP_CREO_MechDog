@@ -15,6 +15,17 @@
 
 发布提交 `dc986c12212d593b691cbce0583a15db614fcc83` 上运行 `tools/test_unit.py`（run_id `5cf29023dee14a4fa04d1dacb8a422ef`）共登记 5663 项，其中 14 项跳过，失败与错误均为 0；DEV-130 解压冒烟在 `tools/package.py` 内实跑（4 个 golden 快照套件从源码 ZIP 解压后通过）。`tools/check_release_records.py --version 0.86.0` 与 `--post-release` 均通过。
 
+## v0.87.0（2026-12-17，打包时点）
+
+交付 5 张工作卡（公开工具 130 / 默认 compact 20，内置种子 12 枚）：只读查询不再打断 `creo_inspect_model` 翻页游标、`check_interference` 干涉对直出业务身份、倒角共面分离面按边邻接消歧（单 op 成解）并补齐能力检索高亮与字段描述、`center_of_gravity_mm`/`radius_mm` 别名与 compact 重复摘要去重、`creo-modeling` Skill 同步 0.87.0。[版本说明](../release-notes/RELEASE_NOTES_0.87.0.md) · [发布记录](../validation/RELEASE-0.87.0.md)
+
+- `MCP_CREO_MechDog-0.87.0-source.zip`
+- `MCP_CREO_MechDog-0.87.0-source.zip.sha256`
+- `MCP_CREO_MechDog-0.87.0-seed-library.zip`
+- `MCP_CREO_MechDog-0.87.0-seed-library.zip.sha256`
+
+种子包 SHA256 为 `8407784a29698f55ef1252831073e4f25e8bcffaef0cf6f4e8315eee8d73e351`（种子库内容未变更，仅种子清单版本随 0.87.0 对齐），12 枚种子共 30 个文件，两次独立构包一致。源码包与种子包的摘要分别位于同名 sidecar。发布后执行，当前未验证。[GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.87.0)
+
 ## v0.86.0（2026-12-17，打包时点）
 
 交付 2 张工程整理工作卡（公开工具 130 / 默认 compact 20，内置种子 12 枚）：新增 `creo-mechdog` 控制台入口与 7 个根垫片 import 时弃用提示，统一 native Toolkit RAII 守卫并迁移 18 个 Worker 原生源码文件，同步迁移/架构文档。[版本说明](../release-notes/RELEASE_NOTES_0.86.0.md) · [发布记录](../validation/RELEASE-0.86.0.md)

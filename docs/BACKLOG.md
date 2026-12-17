@@ -1,6 +1,6 @@
 # 统一开发台账
 
-最新正式版 **0.86.0**（2026-12-17 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 [DEV-133](work-items/DEV-133.md) 与 [DEV-134](work-items/DEV-134.md)：新增 `native/toolkit_raii.h` 统一 RAII 守卫并迁移 18 个 Worker 原生源码文件，补 `creo-mechdog` 标准控制台入口与根垫片 import 时弃用提示，同步迁移与架构文档。完整近况见 [近期动态](#近期动态)，当前分类统计见 [使用与计数](#使用与计数)，更早记录见 Git 历史与各版本发布记录。
+最新正式版 **0.87.0**（2026-12-17 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 [BUG-306](work-items/BUG-306.md)、[BUG-307](work-items/BUG-307.md)、[FEAT-179](work-items/FEAT-179.md)、[FEAT-180](work-items/FEAT-180.md) 与 [DEV-135](work-items/DEV-135.md)：只读查询不打断 `creo_inspect_model` 翻页游标、`check_interference` 干涉对直出业务身份、倒角共面分离面按边邻接消歧并补齐能力检索高亮/字段描述、`center_of_gravity_mm`/`radius_mm` 别名与 compact 重复摘要去重、`creo-modeling` Skill 同步 0.87.0。完整近况见 [近期动态](#近期动态)，当前分类统计见 [使用与计数](#使用与计数)，更早记录见 Git 历史与各版本发布记录。
 
 ## 使用与计数
 
