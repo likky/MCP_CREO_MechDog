@@ -1,13 +1,13 @@
 # 统一开发台账（按功能域）
 
-最新正式版 **0.87.1**（2026-12-17 PATCH，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 `BUG-308`：修复 `v0.87.0` 实机测试脚本的 Ruff 回归，全库风格 0 回归；功能能力全景与黑盒回归覆盖见[功能能力地图](CAPABILITY_MATRIX.md)，更早历史卡与版本记录归档于 [完成档案](BACKLOG_COMPLETED.md) 与 Git 标签 `archive/pre-feature-ledger-v0.87.1`。
+最新正式版 **0.88.0**（2026-12-17 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付公开 MCP 56 场景自动化黑盒回归基准、按 9 域组织的[功能能力地图](CAPABILITY_MATRIX.md)与轻量化台账流程（`DEV-136`–`DEV-140`），并修复 `creo_execute_ir` 二次校验拒绝（`BUG-309`）与已核验发布归档门禁误拒（`BUG-310`）。更早历史卡与版本记录归档于 [完成档案](BACKLOG_COMPLETED.md) 与 Git 标签 `archive/pre-feature-ledger-v0.87.1`。
 
 ## 使用与计数
 
 - **轻量规则（DEV-140）**：本台账只追踪**真正待办或尚未合入发版**的事项，按 9 大功能域分组；日常小缺陷/小改进直接记一行（可不建独立 `docs/work-items/<ID>.md`），仅跨模块/大改动按需建卡。
 - **验收标准**：本地自动化门禁（`tools/dev_check.py` + `tools/blackbox/` 公开 MCP 黑盒 / Creo 10 实机）+ AI Agent 实际建新模型、视觉与几何合理即可关闭；已取消 WorkBuddy 人工黑盒与 Creo 9/12.4 跨版本对照门槛（收到新反馈再开新缺陷）。
 
-当前唯一 ID **22**（BUG **3**、FEAT **14**、DEV **5**）；按功能域统计如下（供 `tools/check_backlog_counts.py` 自检）：
+当前唯一 ID **15**（BUG **1**、FEAT **14**、DEV **0**）；按功能域统计如下（供 `tools/check_backlog_counts.py` 自检）：
 
 | 当前分类 | 唯一 ID 数 |
 | --- | --- |
@@ -19,7 +19,7 @@
 | 钣金 | 1 |
 | 装配与干涉 | 1 |
 | 工程图、检测与视觉预览 | 2 |
-| MCP 协议、IR 与工程治理 | 9 |
+| MCP 协议、IR 与工程治理 | 2 |
 
 ## 草图与约束
 
@@ -78,19 +78,12 @@
 
 | ID | 优先级 | 状态 | 目标版本 | 简短目标 / 下一步 |
 | --- | --- | --- | --- | --- |
-| [DEV-140](work-items/DEV-140.md) | P1 | 待发版 | 未排期 | 轻量化治理落地：废止 WorkBuddy/Creo 9/12.4 验收门槛、建立功能能力地图、裁剪 478 张旧卡与瘦身发布门禁；随本轮合入发版。 |
-| [DEV-139](work-items/DEV-139.md) | P1 | 待发版 | 未排期 | DEV-136 公开 MCP 黑盒场景库扩充第二批 32 场景（`s25`–`s56`，全量 56/56 通过 `run_id=5b0c68`）；随本轮合入发版。 |
-| [BUG-309](work-items/BUG-309.md) | P1 | 待发版 | 未排期 | 修复 `creo_execute_ir` 二次校验必拒（`CompiledIR.raw_operations`，单测 + `s30` 实机通过）；随本轮合入发版。 |
-| [BUG-310](work-items/BUG-310.md) | P1 | 待发版 | 未排期 | 修复 `release_integrity` 在已核验发布交付 ID 事后归档时拒绝冻结 `主台账` 单元格差异；随本轮合入发版。 |
-| [DEV-136](work-items/DEV-136.md) | P1 | 待发版 | 未排期 | 公开 MCP stdio 黑盒回归代理 `tools/blackbox/` 基础设施与 56 场景基准；随本轮合入发版。 |
-| [DEV-137](work-items/DEV-137.md) | P2 | 待发版 | 未排期 | 只读分诊工具 `tools/triage_acceptance.py`（已支撑 DEV-138 收敛）；随本轮合入发版。 |
-| [DEV-138](work-items/DEV-138.md) | P2 | 待发版 | 未排期 | 历史台账首轮收敛（2026-12-17）；随本轮合入发版。 |
 | FEAT-137 | P2 | 待规划 | 未排期 | `creo_capabilities` 分页同时兼容游标与 `offset:limit` 格式。 |
 | FEAT-021 | P1 | 待规划 | 未排期 | 受控长任务安全取消契约与通道中断恢复状态机（如后续确有长操作刚需再实施）。 |
 
 ## 近期动态
 
-- 2026-12-17（[DEV-140](work-items/DEV-140.md)）：正式采纳方案 B 轻量化治理——取消 WorkBuddy 人工黑盒与 Creo 9/12.4 跨版本对照要求，在本地打下归档标签 `archive/pre-feature-ledger-v0.87.1` 后，将 485 份历史工作卡裁剪至 8 份（409 个历史条目紧凑索引进 [完成档案](BACKLOG_COMPLETED.md)）、裁剪 `0.82.0`–`0.87.0` 历史发布记录，新建 9 大功能域 [功能能力地图](CAPABILITY_MATRIX.md) 并简化 `release_integrity.py`（保留 4 道硬安全门禁，取消强迫建卡和三方字面单元格同步）。
+- 2026-12-17（v0.88.0）：合并并发布 `v0.88.0` MINOR，完成 `DEV-136`–`DEV-140`、`BUG-309`、`BUG-310` 交付（移入 [完成档案](BACKLOG_COMPLETED.md)）：建立 56 场景公开 MCP 黑盒自动化回归体系（`run_id=5b0c68` 56/56 通过）、9 大功能域 [功能能力地图](CAPABILITY_MATRIX.md) 与轻量化台账流程（废止 WorkBuddy/多 Creo 前置门槛并简化 `release_integrity` 门禁），修复 `creo_execute_ir` 二次校验拒绝与已核验发布归档门禁误拒。
 - 2026-12-17（[DEV-139](work-items/DEV-139.md)、[BUG-309](work-items/BUG-309.md)、[BUG-310](work-items/BUG-310.md)）：新增第二批 32 个黑盒场景（`s25`–`s56`，全量 `run_id=5b0c68` 56/56 在 Creo 10 实机通过），并修复 `creo_execute_ir` 二次校验拒绝与已核验发布事后归档打包门禁误拒。
 - 2026-12-17（v0.87.1）：修复 `v0.87.0` 新增实机脚本 Ruff 回归，全库 0 风格问题并发布 GitHub Release `v0.87.1`。
 

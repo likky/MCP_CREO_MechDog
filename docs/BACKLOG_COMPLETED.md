@@ -8,6 +8,13 @@
 
 | ID | 优先级 | 状态 | 目标版本 | 完成摘要与证据 |
 | --- | --- | --- | --- | --- |
+| [DEV-140](work-items/DEV-140.md) | P1 | 已完成（0.88.0 交付） | 0.88.0 | 轻量化治理：废止 WorkBuddy/Creo 9/12.4 门槛，建立 9 大功能域 [功能能力地图](CAPABILITY_MATRIX.md) 与轻量台账，裁剪 478 旧卡与 `0.82.0`–`0.87.0` 发布记录（留存 `archive/pre-feature-ledger-v0.87.1`），并精简 `release_integrity` 仅守四道硬安全门禁。 |
+| [DEV-139](work-items/DEV-139.md) | P1 | 已完成（0.88.0 交付） | 0.88.0 | 扩充 DEV-136 公开 MCP 黑盒场景库第二批 32 场景（`s25`–`s56`，总量 24→56），Creo 10.0.0.0 全量 56/56 通过（`run_id=5b0c68`，317.953s）。 |
+| [BUG-309](work-items/BUG-309.md) | P1 | 已完成（0.88.0 交付） | 0.88.0 | 新增 `CompiledIR.raw_operations` 修复 `creo_execute_ir` 二次 `validate_operations` 必拒（`defaulted_fields`），单测与实机 `s30`（job `e168698b…`）通过。 |
+| [BUG-310](work-items/BUG-310.md) | P1 | 已完成（0.88.0 交付） | 0.88.0 | 修复 `release_integrity._work_item_problems` 在已核验发布交付 ID 事后归档时仍拒绝冻结 `主台账` 单元格字面差异；正反回归单测与 `SeedPackagingGateTests` 通过。 |
+| [DEV-136](work-items/DEV-136.md) | P1 | 已完成（0.88.0 交付） | 0.88.0 | 新增仅走公开 MCP stdio 协议的黑盒回归代理 `tools/blackbox/`、断言框架、报告生成与打包集成。 |
+| [DEV-137](work-items/DEV-137.md) | P2 | 已完成（0.88.0 交付） | 0.88.0 | 新增只读待验收分诊工具 `tools/triage_acceptance.py`，支持规则分桶并联动黑盒回归覆盖。 |
+| [DEV-138](work-items/DEV-138.md) | P2 | 已完成（0.88.0 交付） | 0.88.0 | 完成首轮历史待验收台账收敛（21 项转待抽检、10 项转观察中、7 项归档），为 DEV-140 轻量化改版提供干净基线。 |
 | [BUG-308](work-items/BUG-308.md) | P1 | 已完成（0.87.1 交付） | 0.87.1 | 修复 `tools/live_tests/test_bug306_feat179_feat180_bug307_live.py` 的 2 处 Ruff 导入排序与格式回归，恢复全库风格 0 回归与 GitHub Actions `Development checks` 全绿。v0.87.1 已正式发布并完成发布后核对（Release `485907229`，`check_release_assets --tag v0.87.1` 退出码 0；`docs/releases/0.87.1.json` `remote_verification=verified`、`delivery_ids=["BUG-308"]`）；无未完成代码/实机/黑盒余项、无保留范围，按台账规则归档。 |
 | DEV-130 | P2 | 已完成（0.85.0 交付） | 0.85.0 | 发布门禁新增官方 source ZIP 解压后 golden 快照单测冒烟（`GOLDEN_SMOKE_MODULES` 4 套件），正例过、篡改 golden 负例红并点名失败用例。v0.85.0 发布后核对（Release `485264607`，退出码 0）记录 DEV-130 解压冒烟在 `tools/package.py` 内实跑通过，CI run `49871337086` 全绿；`docs/releases/0.85.0.json` `remote_verification=verified`、`delivery_ids` 含 DEV-130；无保留范围，按台账规则归档。 |
 | BUG-301 | P1 | 已完成（0.84.1 交付） | 0.84.1 | `tests/unit/test_worker_daemon.py` 两个 `run_generic_via_daemon` 用例补 `bridge.native_environment` 桩，单测全环境自洽、CI 不再读取本机 `config.json`。v0.84.1 发布后核对（Release `485004399`，退出码 0）记录 GitHub Actions Development checks run `49829971493` 全绿、`unit_tests=passed`；`docs/releases/0.84.1.json` `remote_verification=verified`、`delivery_ids=["BUG-301"]`；无保留范围，按台账规则归档。 |

@@ -41,6 +41,17 @@
 
 发布提交 `dc986c12212d593b691cbce0583a15db614fcc83` 上运行 `tools/test_unit.py`（run_id `5cf29023dee14a4fa04d1dacb8a422ef`）共登记 5663 项，其中 14 项跳过，失败与错误均为 0；DEV-130 解压冒烟在 `tools/package.py` 内实跑（4 个 golden 快照套件从源码 ZIP 解压后通过）。`tools/check_release_records.py --version 0.86.0` 与 `--post-release` 均通过。
 
+## v0.88.0（2026-12-17，打包时点）
+
+交付 7 个条目（公开工具 130 / 默认 compact 20，内置种子 12 枚）：新增公开 MCP stdio 黑盒代理与 56 个金标场景（`run_id=5b0c68`，Creo 10 56/56 通过）、建立[功能能力地图](../CAPABILITY_MATRIX.md)与轻量化[统一台账](../BACKLOG.md)（废止 WorkBuddy/Creo 9/12.4 人工前置门槛并瘦身发布门禁），并修复 `creo_execute_ir` 二次校验必拒与已核验发布事后归档打包门禁误拒。[版本说明](../release-notes/RELEASE_NOTES_0.88.0.md) · [发布记录](../validation/RELEASE-0.88.0.md)
+
+- `MCP_CREO_MechDog-0.88.0-source.zip`
+- `MCP_CREO_MechDog-0.88.0-source.zip.sha256`
+- `MCP_CREO_MechDog-0.88.0-seed-library.zip`
+- `MCP_CREO_MechDog-0.88.0-seed-library.zip.sha256`
+
+种子包 SHA256 为 `70a1d16872b19d0eb6f82eb2794f508253415c2a74425a1cbbc479ea7543f658`（种子库内容未变更，仅种子清单版本随 0.88.0 对齐），12 枚种子共 30 个文件，两次独立构包一致。源码包与种子包的摘要分别位于同名 sidecar。发布后执行，当前未验证。[GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.88.0)
+
 ## v0.87.1（2026-12-17，打包时点）
 
 交付 1 张工作卡（公开工具 130 / 默认 compact 20，内置种子 12 枚）：修复 `v0.87.0` 新增实机测试脚本 `tools/live_tests/test_bug306_feat179_feat180_bug307_live.py` 的 2 处 Ruff 导入排序与格式回归，恢复全库风格 0 回归与 CI 全绿。[版本说明](../release-notes/RELEASE_NOTES_0.87.1.md) · [发布记录](../validation/RELEASE-0.87.1.md)

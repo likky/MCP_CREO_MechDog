@@ -33,7 +33,9 @@
 
 ## 版本约定
 
-当前版本为 0.87.1（2026-12-17 PATCH，公开工具 130 / 默认 compact 20，内置种子 12 枚）。修复 `v0.87.0` 新增实机测试脚本 `tools/live_tests/test_bug306_feat179_feat180_bug307_live.py` 的 2 处 Ruff 导入排序与格式回归，恢复全库风格 0 回归与 GitHub Actions `Development checks` 全绿；工具面、原生二进制与模型语义与 `0.87.0` 完全一致。BUG-308 · [版本说明](../release-notes/RELEASE_NOTES_0.87.1.md) · [发布记录](../validation/RELEASE-0.87.1.md)
+当前版本为 0.88.0（2026-12-17 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付公开 MCP stdio 56 场景自动化黑盒回归框架、按 9 大功能域构建的[功能能力地图](../CAPABILITY_MATRIX.md)与轻量化研发流程（废止 WorkBuddy/多 Creo 人工前置门槛并瘦身发布门禁），并修复 `creo_execute_ir` 二次校验拒绝（`BUG-309`）与已核验发布事后归档门禁误拒（`BUG-310`）。[DEV-136](../work-items/DEV-136.md)、[DEV-139](../work-items/DEV-139.md)、[DEV-140](../work-items/DEV-140.md)、[BUG-309](../work-items/BUG-309.md)、[BUG-310](../work-items/BUG-310.md) · [版本说明](../release-notes/RELEASE_NOTES_0.88.0.md) · [发布记录](../validation/RELEASE-0.88.0.md)
+
+此前的 0.87.1（2026-12-17 PATCH，公开工具 130 / 默认 compact 20，内置种子 12 枚）。修复 `v0.87.0` 新增实机测试脚本 `tools/live_tests/test_bug306_feat179_feat180_bug307_live.py` 的 2 处 Ruff 导入排序与格式回归，恢复全库风格 0 回归与 GitHub Actions `Development checks` 全绿；工具面、原生二进制与模型语义与 `0.87.0` 完全一致。BUG-308 · [版本说明](../release-notes/RELEASE_NOTES_0.87.1.md) · [发布记录](../validation/RELEASE-0.87.1.md)
 
 更早版本（`0.87.0` 及以前）的版本说明、交付快照与验收记录已随 `DEV-140` 轻量化治理从工作区主干裁剪，完整历史保留在 Git 标签 `archive/pre-feature-ledger-v0.87.1`（更早保留在 `archive/pre-docs-cleanup-v0.82.1` 与 `archive/pre-docs-cleanup-v0.60.1`）及对应版本的 GitHub Release。
 
