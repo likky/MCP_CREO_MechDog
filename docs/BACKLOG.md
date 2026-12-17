@@ -1,6 +1,6 @@
 # 统一开发台账
 
-最新正式版 **0.84.1**（2026-12-16 PATCH，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 [BUG-301](work-items/BUG-301.md)：修复 worker daemon 单测直连本机 `config.json`（经 `bridge.native_environment`）在无本机配置的 CI 上抛 `Missing config.json` 使全量单测报错的问题（此前被 dev_check 风格短路掩盖），补 `bridge.native_environment` 桩后单测全环境自洽，恢复 CI 全绿。完整近况见 [近期动态](#近期动态)，当前分类统计见 [使用与计数](#使用与计数)，更早记录见 Git 历史与各版本发布记录。
+最新正式版 **0.86.0**（2026-12-17 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 [DEV-133](work-items/DEV-133.md) 与 [DEV-134](work-items/DEV-134.md)：新增 `native/toolkit_raii.h` 统一 RAII 守卫并迁移 18 个 Worker 原生源码文件，补 `creo-mechdog` 标准控制台入口与根垫片 import 时弃用提示，同步迁移与架构文档。完整近况见 [近期动态](#近期动态)，当前分类统计见 [使用与计数](#使用与计数)，更早记录见 Git 历史与各版本发布记录。
 
 ## 使用与计数
 
@@ -75,8 +75,8 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 
 | ID / 工作卡 | 优先级 | 当前状态 | 目标版本 | 简短剩余工作 / 依赖 |
 | --- | --- | --- | --- | --- |
-| [DEV-133](work-items/DEV-133.md) | P1 | 已有修复但待验收 | 未排期 | 新增 `native/toolkit_raii.h` 统一 RAII 守卫并迁移 Worker TU 的 ProArray/ProSelection/ProElement/ProElempath 分配点；离线原生单测、MSVC 构建与实机 5 个作业通过；剩：合入发版与更多实机回归。 |
-| [DEV-134](work-items/DEV-134.md) | P2 | 已有修复但待验收 | 未排期 | 补 `creo-mechdog` 控制台入口与根垫片 import 时 `DeprecationWarning`（脚本入口零告警），补回归单测并同步迁移/架构文档；剩：合入发版与旧客户端配置复核。 |
+| [DEV-133](work-items/DEV-133.md) | P1 | 已有修复但待验收 | 0.86.0 | 新增 `native/toolkit_raii.h` 统一 RAII 守卫并迁移 Worker TU 的 ProArray/ProSelection/ProElement/ProElempath 分配点；离线原生单测、MSVC 构建与实机 5 个作业通过；剩：更多实机回归。 |
+| [DEV-134](work-items/DEV-134.md) | P2 | 已有修复但待验收 | 0.86.0 | 补 `creo-mechdog` 控制台入口与根垫片 import 时 `DeprecationWarning`（脚本入口零告警），补回归单测并同步迁移/架构文档；剩：旧客户端配置复核。 |
 | [BUG-302](work-items/BUG-302.md) | P1 | 已有修复但待验收 | 0.85.0 | compact 工具面 golden 描述指纹随 docstring 渲染漂移（3/20）致官方包单测失败。修复：20/20 静态 `_COMPACT_DESCRIPTIONS` + golden 重生成 + 禁止回落回归；剩：WorkBuddy 黑盒/反馈方干净树复测（DEV-130 门禁已自证）。 |
 | [BUG-303](work-items/BUG-303.md) | P1 | 已有修复但待验收 | 0.85.0 | 三位小数圆弧闭合默认被拒：闭合判定预览（5e-7 桩值）与执行链 auto-weld（≤1e-3 mm）不一致。修复：判定镜像执行链自动焊（端点形/角度形均默认通过），>1e-3 仍拒；实机 3 次 V 恒等、重载过；剩：WorkBuddy 黑盒。 |
 | [FEAT-177](work-items/FEAT-177.md) | P2 | 已有修复但待验收 | 0.85.0 | `chamfer(d1_d2)` per-set `reference_surface`（schema/op payload/原生逐特征 `PRO_E_RNDCH_REFERENCE_SURFACE`），一个 op 多组倒角。实机 P03 单 op 与拆两 op V/A 逐位一致、重载过；剩：WorkBuddy 黑盒、非轴对齐面 D1/D2 复核。 |

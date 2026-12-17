@@ -33,7 +33,9 @@
 
 ## 版本约定
 
-当前版本为 0.85.0（2026-12-16 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。本版按当日两份反馈一次交付 9 张工作卡：三位小数圆弧闭合不再需要手写容差（闭合判定镜像执行链 auto-weld，端点形/角度形圆弧均默认可用）、`chamfer(d1_d2)` 一个操作给多端配不同参考面（per-set `reference_surface`）、compact 工具面 golden 快照环境无关、圆柱包络少报自动降级提示、`near_point_mm` 自动 closest、失败回执补偿语义，并新增解压冒烟门禁与文档澄清。[BUG-303](../work-items/BUG-303.md)、[FEAT-177](../work-items/FEAT-177.md) · [版本说明](../release-notes/RELEASE_NOTES_0.85.0.md) · [发布记录](../validation/RELEASE-0.85.0.md)
+当前版本为 0.86.0（2026-12-17 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。本版为阶段四工程加固：新增 `creo-mechdog` 标准控制台入口与根垫片 import 时 `DeprecationWarning`（脚本/MCP 入口保持静默），统一 native Toolkit RAII 守卫并迁移 18 个 Worker 原生源码文件，现有 50 个域翻译单元保持 2000 行门禁内。[DEV-133](../work-items/DEV-133.md)、[DEV-134](../work-items/DEV-134.md) · [版本说明](../release-notes/RELEASE_NOTES_0.86.0.md) · [发布记录](../validation/RELEASE-0.86.0.md)
+
+此前的 0.85.0（2026-12-16 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。本版按当日两份反馈一次交付 9 张工作卡：三位小数圆弧闭合不再需要手写容差（闭合判定镜像执行链 auto-weld，端点形/角度形圆弧均默认可用）、`chamfer(d1_d2)` 一个操作给多端配不同参考面（per-set `reference_surface`）、compact 工具面 golden 快照环境无关、圆柱包络少报自动降级提示、`near_point_mm` 自动 closest、失败回执补偿语义，并新增解压冒烟门禁与文档澄清。[BUG-303](../work-items/BUG-303.md)、[FEAT-177](../work-items/FEAT-177.md) · [版本说明](../release-notes/RELEASE_NOTES_0.85.0.md) · [发布记录](../validation/RELEASE-0.85.0.md)
 
 此前的 0.84.1（2026-12-16 PATCH，公开工具 130 / 默认 compact 20，内置种子 12 枚）。修复 worker daemon 单测直连本机 `config.json`（经 `bridge.native_environment`）在无本机配置的 CI 上抛 `Missing config.json` 使全量单测报错的问题，补 `bridge.native_environment` 桩后单测全环境自洽，恢复 CI 全绿。[BUG-301](../work-items/BUG-301.md) · [版本说明](../release-notes/RELEASE_NOTES_0.84.1.md) · [发布记录](../validation/RELEASE-0.84.1.md)
 

@@ -1,8 +1,8 @@
-# MCP_CREO_MechDog 0.85.0
+# MCP_CREO_MechDog 0.86.0
 
-![version](https://img.shields.io/badge/version-0.85.0-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey) ![python](https://img.shields.io/badge/python-3.12%2B-blue) ![Creo](https://img.shields.io/badge/Creo-9%20%2F%2010%20%2F%2012-orange) ![MCP](https://img.shields.io/badge/MCP-stdio-purple)
+![version](https://img.shields.io/badge/version-0.86.0-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey) ![python](https://img.shields.io/badge/python-3.12%2B-blue) ![Creo](https://img.shields.io/badge/Creo-9%20%2F%2010%20%2F%2012-orange) ![MCP](https://img.shields.io/badge/MCP-stdio-purple)
 
-当前正式版 **0.85.0**（2026-12-16 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。本版按当日两份反馈一次交付 9 张工作卡：三位小数圆弧闭合不再需要手写容差（默认自动焊）、`chamfer(d1_d2)` 一个操作即可给多端配不同参考面、compact 工具面 golden 快照环境无关（官方包单测不再自败）、圆柱包络少报自动降级提示、`near_point_mm` 自动 closest、失败回执补偿语义、发布门禁增加解压冒烟与文档澄清。[BUG-303](docs/work-items/BUG-303.md) · [FEAT-177](docs/work-items/FEAT-177.md) · [版本说明](docs/release-notes/RELEASE_NOTES_0.85.0.md) · [GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.85.0)
+当前正式版 **0.86.0**（2026-12-17 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。本版完成阶段四工程加固：新增 `creo-mechdog` 控制台入口与根垫片 import 弃用提示，统一 native Toolkit RAII 守卫（异常/提前返回路径自动释放句柄与数组），并同步迁移/架构文档。[DEV-133](docs/work-items/DEV-133.md) · [DEV-134](docs/work-items/DEV-134.md) · [版本说明](docs/release-notes/RELEASE_NOTES_0.86.0.md) · [GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.86.0)
 
 > 让 AI 客户端通过 MCP，直接在 Creo Parametric 里创建**原生可编辑的参数化特征**——不是导出死网格，也不是脚本录屏模拟。
 
