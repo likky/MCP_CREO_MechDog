@@ -2433,6 +2433,22 @@ def run_generic_job(job_id: str, manifest: dict):
                         result, request.get("mirror_adaptation")
                     )
                     operation_results.annotate_plane_reuse_warnings(result)
+                    # FEAT-179: the native interference report only carries copy
+                    # names and component paths; project the managed business
+                    # identity onto each pair here so creo_check_interference
+                    # and creo_execute_plan + creo_get_job read the same
+                    # decorated result.
+                    from creo_mechdog import component_identity
+
+                    for entry in result.get("operations") or []:
+                        if (
+                            isinstance(entry, dict)
+                            and entry.get("op") == "check_interference"
+                            and isinstance(entry.get("interferences"), list)
+                        ):
+                            entry["interferences"] = component_identity.decorate_interference_parts(
+                                model, entry["interferences"]
+                            )
                     if isinstance(result.get("name_conflict"), dict) or isinstance(
                         result.get("replaced_existing"), dict
                     ):

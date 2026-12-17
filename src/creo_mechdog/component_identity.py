@@ -82,6 +82,22 @@ def _is_component_binding(entry: Any, component_ids: set[int]) -> bool:
     return feature_id is not None and feature_id in component_ids
 
 
+def _bindings_by_feature_id(
+    aliases: Any, component_ids: set[int]
+) -> dict[int, list[dict[str, Any]]]:
+    if not isinstance(aliases, dict):
+        aliases = {}
+    bindings_by_id: dict[int, list[dict[str, Any]]] = {}
+    for label, entry in aliases.items():
+        if not isinstance(label, str) or not _is_component_binding(entry, component_ids):
+            continue
+        feature_id = _binding_feature_id(entry)
+        if feature_id is None:
+            continue
+        bindings_by_id.setdefault(feature_id, []).append(_binding_record(label, entry))
+    return bindings_by_id
+
+
 def project_component_identities(
     model: dict[str, Any], components: Any, aliases: Any = None
 ) -> dict[str, Any]:
@@ -104,14 +120,7 @@ def project_component_identities(
         for feature_id in (_binding_feature_id(record) for record in records)
         if feature_id is not None
     }
-    bindings_by_id: dict[int, list[dict[str, Any]]] = {}
-    for label, entry in aliases.items():
-        if not isinstance(label, str) or not _is_component_binding(entry, component_ids):
-            continue
-        feature_id = _binding_feature_id(entry)
-        if feature_id is None:
-            continue
-        bindings_by_id.setdefault(feature_id, []).append(_binding_record(label, entry))
+    bindings_by_id = _bindings_by_feature_id(aliases, component_ids)
     projected = []
     for record in records:
         item = dict(record) if isinstance(record, dict) else {}
@@ -157,3 +166,94 @@ def decorate_component_records(
 ) -> list[dict[str, Any]]:
     """Decorated component records only (the query-section projection)."""
     return project_component_identities(model, components, aliases)["components"]
+
+
+_INTERFERENCE_PART_KEYS = ("part_1", "part_2")
+
+
+def _interference_top_id(side: Any) -> int | None:
+    path = side.get("component_path") if isinstance(side, dict) else None
+    if isinstance(path, list):
+        for entry in path:
+            if type(entry) is int:
+                return entry
+    return None
+
+
+def _decorate_interference_side(
+    side: dict[str, Any], model_id: Any, bindings_by_id: dict[int, list[dict[str, Any]]]
+) -> dict[str, Any]:
+    item = dict(side)
+    path = item.get("component_path")
+    depth = sum(1 for entry in path if type(entry) is int) if isinstance(path, list) else 0
+    top = _interference_top_id(side)
+    bindings = sorted(bindings_by_id.get(top, []), key=lambda binding: binding["label"])
+    single = bindings[0] if len(bindings) == 1 else None
+    if depth > 1:
+        # A nested leaf copy name describes a subassembly member, never a bound
+        # top-level business instance: ownership is reported through the top
+        # component and the singular label stays null (no misbinding).
+        item["label"] = None
+        item["label_state"] = "nested_path"
+        item["top_component_label"] = single["label"] if single else None
+        item["top_source_model_id"] = single["source_model_id"] if single else None
+        return item
+    if not bindings:
+        label_state = "unlabeled"
+    elif single is not None:
+        label_state = "single"
+    else:
+        label_state = "multi"
+    item["label"] = single["label"] if single else None
+    item["label_state"] = label_state
+    item["source_model_id"] = single["source_model_id"] if single else None
+    item["source_revision"] = single["source_revision"] if single else None
+    return item
+
+
+def decorate_interference_parts(
+    model: dict[str, Any], interferences: Any, aliases: Any = None
+) -> list[dict[str, Any]]:
+    """Business identity for ``check_interference`` pairs (FEAT-179).
+
+    The native interference report names each side by its physical copy name
+    ("c_<token>_<n>") and a ``component_path``; callers must not have to page
+    through ``component_bounds`` to learn which business instances collide.
+    The same strict association rules as the component projection apply: joins
+    happen inside THIS model identity and by ``component_path[0]`` feature id.
+
+    * top-level side (``len(component_path) == 1``) -> ``label`` /
+      ``source_model_id`` / ``source_revision`` / ``label_state`` mirror the one
+      binding ("single"), stay null for "multi"/"unlabeled";
+    * nested side -> ``top_component_label`` / ``top_source_model_id`` from the
+      owning top component and ``label=None`` (``label_state="nested_path"``).
+
+    The native ``component_path`` and ``model_name`` are preserved verbatim and
+    the input list is never mutated.
+    """
+    model_id = model.get("model_id") if isinstance(model.get("model_id"), str) else None
+    if aliases is None:
+        from creo_mechdog.model_registry import aliases_of
+
+        aliases = aliases_of(model)
+    pairs = interferences if isinstance(interferences, list) else []
+    top_ids = {
+        top
+        for top in (
+            _interference_top_id(pair.get(key))
+            for pair in pairs
+            if isinstance(pair, dict)
+            for key in _INTERFERENCE_PART_KEYS
+        )
+        if top is not None
+    }
+    bindings_by_id = _bindings_by_feature_id(aliases, top_ids)
+    decorated = []
+    for pair in pairs:
+        item = dict(pair) if isinstance(pair, dict) else {}
+        for key in _INTERFERENCE_PART_KEYS:
+            side = item.get(key)
+            if isinstance(side, dict):
+                item[key] = _decorate_interference_side(side, model_id, bindings_by_id)
+        decorated.append(item)
+    return decorated
