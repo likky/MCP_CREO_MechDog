@@ -8,7 +8,7 @@
 
 诊断交付不等于根因修复；部分交付不关整卡；缺其他版本证据不自动判未修。观察项等自然新现场，不制造故障。已完成且无保留范围的行移入 [完成档案](BACKLOG_COMPLETED.md#已完成事项)。原进展/证据保留日期，不再回填第二份待办。小修复沿用卡与证据，复杂跨模块任务才另建完整计划。
 
-当前唯一 ID **491**（BUG **251**、FEAT **175**、DEV **65**）；2026-11-07整理时移入完成档案23项（含DEV-073、DEV-075），该句为历史时点，归档项不计入当前行数。DEV-077起运行 `python tools/check_backlog_counts.py` 自检声明行、表行与分类表三方计数，不一致exit 1；该脚本只校验计数，不替代逐ID人工核对。
+当前唯一 ID **497**（BUG **253**、FEAT **178**、DEV **66**）；2026-11-07整理时移入完成档案23项（含DEV-073、DEV-075），该句为历史时点，归档项不计入当前行数。DEV-077起运行 `python tools/check_backlog_counts.py` 自检声明行、表行与分类表三方计数，不一致exit 1；该脚本只校验计数，不替代逐ID人工核对。
 
 | 当前分类 | 唯一 ID 数 |
 | --- | --- |
@@ -17,10 +17,10 @@
 | 已有修复但待验收 | 284 |
 | 观察中 | 5 |
 | 其它 agent 处理范围 | 20 |
-| 开发中 | 0 |
+| 开发中 | 5 |
 | 部分交付，剩余待验收 | 64 |
 | 部分交付，剩余待规划 | 28 |
-| 待规划 | 55 |
+| 待规划 | 56 |
 
 BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与真实缺口，勿重复派工。
 
@@ -400,6 +400,11 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 
 | ID / 工作卡 | 优先级 | 当前状态 | 目标版本 | 简短剩余工作 / 依赖 |
 | --- | --- | --- | --- | --- |
+| [BUG-306](work-items/BUG-306.md) | P1 | 开发中 | 0.87.0 | 只读作业改写 `last_query_at`/`last_live_inspection*`/`last_job` 簿记键使 `creo_inspect_model` 分页游标报「Snapshot or query changed」。修复：模型快照指纹只覆盖已保存快照本体（细节对按 ref/内联内容归一），`creo_list_models` 翻页指纹同缺陷类剔除簿记键。 |
+| [FEAT-179](work-items/FEAT-179.md) | P1 | 开发中 | 0.87.0 | `check_interference` 干涉对 `part_1`/`part_2` 直出 `label`/`source_model_id`/`label_state`（复用 `component_identity` 严格绑定），嵌套路径仅出顶层归属；compact 保留。 |
+| [FEAT-180](work-items/FEAT-180.md) | P1 | 开发中 | 0.87.0 | 倒角 `d1_d2`/`distance_angle` 的 `{kind:"plane"}` 参考面在同平面分离多面时报 2 candidates：按待倒角边相邻面（`ProEdgeNeighborsGet`）邻接消歧，唯一命中才通过；`creo_capabilities` 补 `boundary_highlights` 与字段描述透出。 |
+| [BUG-307](work-items/BUG-307.md) | P2 | 开发中 | 0.87.0 | `center_of_gravity`/`radius` 与 `center_of_gravity_mm`/`radius_mm` 双键名并存补别名；默认 compact 消除 `inspection`/`inspection_summary` 重复拷贝（显式 sections 保留兼容）。 |
+| [DEV-135](work-items/DEV-135.md) | P2 | 开发中 | 0.87.0 | `creo-modeling` Skill 基线同步 0.87.0，补 `semantic_ref.bbox_mm` 全边包含、倒角共面分离面与 D1/D2 方向、`response_detail="summary"` 首选、`check_interference` 身份与只读游标注意。 |
 
 ## 部分交付，剩余待验收
 
@@ -510,6 +515,7 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 
 | ID / 工作卡 | 优先级 | 当前状态 | 目标版本 | 简短剩余工作 / 依赖 |
 | --- | --- | --- | --- | --- |
+| [FEAT-181](work-items/FEAT-181.md) | P3 | 待规划 | 未排期 | 评估原生 `PRO_E_HELICAL_SWEEP` 连续解析螺旋特征（2026-12-17 反馈 §二.5）：SDK 元素树查证与参照取样，量化细牙长螺纹精度/耗时收益后决定是否实施；现有 `helical_sweep` 已稳定（ΔV=+0.14%），不阻塞当前批次。 |
 | [FEAT-137](work-items/FEAT-137.md) | P2 | 待规划 | 未排期 | `creo_capabilities` 分页同时接受 cursor 与 `offset:limit` 字符串（2026-12-10 反馈 B6）；对齐 `next_page` 与 `creo_get_job` 契约。 |
 | [FEAT-114](work-items/FEAT-114.md) | P2 | 待规划 | 未排期 | 同草图相切/相交轮廓 2D 布尔外环合并（`contours="union"`）、`feature_state delete` 伴随系统基准面自动策略与独立 `creo_linear_pattern` 工具（2026-12-02 护卫舰 9 项反馈问题 6/7/8a；换版组件已见 `BUG-167`，免回调追加放样已见 `FEAT-094`）。 |
 | [FEAT-113](work-items/FEAT-113.md) | P3 | 待规划 | 未排期 | `creo_list_jobs` 17.1 s / `creo_list_models` 7.4 s / `creo_get_mass_properties` 8.2–9.1 s 偏慢（2026-12-02 娃娃机反馈问题 5）；先计时分解（文件扫描/JSON 解析/Toolkit 往返）再定缓存或索引策略，本轮不实施。 |
