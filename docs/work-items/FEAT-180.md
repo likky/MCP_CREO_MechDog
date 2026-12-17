@@ -1,6 +1,6 @@
 # FEAT-180：倒角共面分离面按边邻接消歧 + 能力检索补齐
 
-分类：**开发中**（2026-12-17）。类型：功能。优先级：P1。目标版本：0.87.0。登记日期：2026-12-17。
+分类：**已有修复但待验收**（2026-12-17）。类型：功能。优先级：P1。目标版本：0.87.0。登记日期：2026-12-17。
 
 来源与关联：2026-12-17 gripper 反馈 §二.1（P11 钳指盖板 C 型槽，job `26b2a89b…`）、§二.5 补充观察（D1/D2 落面方向不明）、§三.3；关联 FEAT-177（per-set `reference_surface`，`PRO_E_RNDCH_REFERENCE_SURFACE`）。
 
@@ -25,4 +25,7 @@
 
 ## 实现与证据
 
-实现中；完成后回填提交号、dirty 状态、源码指纹、命令与未测范围。
+- 实现（提交 `48375e52`）：`native/generic_refs.cpp` 抽出共享平面匹配谓词（`plane_desired_direction`/`plane_matches`，与全局 `{kind:"plane"}` 分支同 1e-7/1e-6 容差）并新增 `resolve_plane_reference_within`（候选面限定解析，0/2 命中报相邻面 id+法向+逐面 verdict）与 `resolve_chamfer_reference_surface`（单边 set + plane 形式走 `ProEdgeNeighborsGet` 邻接消歧，其余形式/失败路径回落全局 `resolve` 零回归）；`native/generic_round.cpp` 倒角 `PRO_E_RNDCH_REFERENCE_SURFACE` 写入点接入。`tools_server.py`：`matching_operations[*]["fields"]` 增一行 `description`（Pydantic schema 截取 140 字符）、`matching_boundary_highlights` 按关键词匹配 `KNOWN_LIMITATIONS`；预算阶梯裁剪顺序：字段 description → 边界高亮 → fields → 工具/op/类目列表（截断标记前置计入体积，防标记字节把已压进预算的载荷再顶出）。`capabilities.py` `chamfer_d1_d2_direction` 补 FEAT-180 语义。
+- 单测：`tests/unit/test_feat180_chamfer_coplanar_and_capabilities.py` 7 例（chamfer 高亮透出含 FEAT-177/180、字段 description、裸查询无高亮、32 KiB 预算确定性、裁剪阶梯 3 例）。
+- 门禁：`bridge.py build` 编译过（`build\creo_worker.exe`）；clang-format 23.1.3 无外溢；native TU 行数门禁过（generic_round.cpp 1967 行 ≤2000）；`tools/dev_check.py --skip-unit` 全绿。
+- 未测：Creo 10 实机 P11 C 型槽单 op 对照拆两 op（本批实机验收覆盖，含 `single_feature` 与 `sequential` 两模式多 set 挂分离共面 `PRO_E_RNDCH_REFERENCE_SURFACE` 对照）；非轴对齐面 D1/D2 方向（FEAT-177 遗留）；WorkBuddy 黑盒。

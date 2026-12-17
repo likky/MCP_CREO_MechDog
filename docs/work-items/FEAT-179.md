@@ -1,6 +1,6 @@
 # FEAT-179：check_interference 干涉对象直出业务身份
 
-分类：**开发中**（2026-12-17）。类型：功能。优先级：P1。目标版本：0.87.0。登记日期：2026-12-17。
+分类：**已有修复但待验收**（2026-12-17）。类型：功能。优先级：P1。目标版本：0.87.0。登记日期：2026-12-17。
 
 来源与关联：2026-12-17 gripper 反馈 §二.3（6 对干涉仅见 `C_CDDABB2A10624613_1` 等 Creo 内部拷贝名）；关联 FEAT-023/T09A（`component_identity` 业务身份投影）、BUG-276（`CHECK_INTERFERENCE_KEYS` compact 保留）。
 
@@ -24,4 +24,7 @@
 
 ## 实现与证据
 
-实现中；完成后回填提交号、dirty 状态、源码指纹、命令与未测范围。
+- 实现（提交 `61f1fb79`）：`component_identity.py` 新增 `decorate_interference_parts`（与组件投影共用 `_bindings_by_feature_id` 严格绑定：model_identity+`component_path[0]`；顶层对出 `label`/`source_model_id`/`source_revision`/`label_state`，多绑定/未绑定 `label=None`；嵌套路径仅出 `top_component_label`/`top_source_model_id` 且 `label_state="nested_path"`；原 `component_path`/`model_name` 原样保留、输入不被就地改写）；`generic_bridge.py` 作业结果注释链接入，`creo_check_interference` 与 `creo_execute_plan` 两入口同源；`compact_operation` 对 `interferences` 整块保留（无需改 `CHECK_INTERFERENCE_KEYS`）。
+- 单测：`tests/unit/test_feat179_interference_identity.py` 6 例（单绑定/未绑定/多绑定/嵌套/模型内联别名解析/compact 透出）。
+- 门禁：`tools/dev_check.py --skip-unit` 全绿；全量单测见批次收尾提交。
+- 未测：Creo 10 实机总装 6 对干涉直出 label（本批实机验收覆盖）；`aabb_overlaps` 身份装饰（明确不在范围）；WorkBuddy 黑盒。

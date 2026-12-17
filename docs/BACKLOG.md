@@ -14,10 +14,10 @@
 | --- | --- |
 | 仍需修复 | 3 |
 | 待复现/待核实 | 32 |
-| 已有修复但待验收 | 284 |
+| 已有修复但待验收 | 289 |
 | 观察中 | 5 |
 | 其它 agent 处理范围 | 20 |
-| 开发中 | 5 |
+| 开发中 | 0 |
 | 部分交付，剩余待验收 | 64 |
 | 部分交付，剩余待规划 | 28 |
 | 待规划 | 56 |
@@ -75,6 +75,11 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 
 | ID / 工作卡 | 优先级 | 当前状态 | 目标版本 | 简短剩余工作 / 依赖 |
 | --- | --- | --- | --- | --- |
+| [BUG-306](work-items/BUG-306.md) | P1 | 已有修复但待验收 | 0.87.0 | 只读作业改写簿记键使 `creo_inspect_model` 游标失效。修复：模型快照指纹只覆盖已保存快照本体（细节对 ref/内联归一），列表身份剔除簿记键（`mtime` 重排仍按设计拒绝）。单测 5 例 + 门禁过（`7f8a1584`）；剩：Creo 10 实机翻页链、WorkBuddy 黑盒。 |
+| [FEAT-179](work-items/FEAT-179.md) | P1 | 已有修复但待验收 | 0.87.0 | `check_interference` 干涉对直出 `label`/`source_model_id`/`label_state`（严格绑定不误绑，嵌套仅顶层归属）。单测 6 例（`61f1fb79`）；剩：Creo 10 实机总装干涉直出对照、WorkBuddy 黑盒。 |
+| [FEAT-180](work-items/FEAT-180.md) | P1 | 已有修复但待验收 | 0.87.0 | 倒角 `{kind:"plane"}` 参考面按待倒角边相邻面消歧（共面分离面单 op 成解，0/2 命中明确拒绝）；`creo_capabilities` 透出 `matching_boundary_highlights` 与字段 description（预算阶梯内）。单测 7 例 + 编译/格式/行数门禁过（`48375e52`）；剩：Creo 10 实机 P11 单 op 对照拆两 op、WorkBuddy 黑盒。 |
+| [BUG-307](work-items/BUG-307.md) | P2 | 已有修复但待验收 | 0.87.0 | 补 `center_of_gravity_mm`/`radius_mm` 兼容别名（旧键保留）；默认 compact 消除 `inspection`/`inspection_summary` 相同摘要重复拷贝（与 poll P2-1 同向，显式 sections 两块名可命中）。单测 7 例 + golden 7/7 免重生成（`7f8a1584`）；剩：Creo 10 实机字节数对照、WorkBuddy 黑盒。 |
+| [DEV-135](work-items/DEV-135.md) | P2 | 已有修复但待验收 | 0.87.0 | `creo-modeling` Skill 同步 0.87.0（`semantic_ref` 全边包含、倒角方向与共面分离面、`response_detail="summary"` 首选、干涉身份与只读游标边界）。文档链接门禁过（`0e04428b`）；剩：调用端实读验证。 |
 | [DEV-133](work-items/DEV-133.md) | P1 | 已有修复但待验收 | 0.86.0 | 新增 `native/toolkit_raii.h` 统一 RAII 守卫并迁移 Worker TU 的 ProArray/ProSelection/ProElement/ProElempath 分配点；离线原生单测、MSVC 构建与实机 5 个作业通过；剩：更多实机回归。 |
 | [DEV-134](work-items/DEV-134.md) | P2 | 已有修复但待验收 | 0.86.0 | 补 `creo-mechdog` 控制台入口与根垫片 import 时 `DeprecationWarning`（脚本入口零告警），补回归单测并同步迁移/架构文档；剩：旧客户端配置复核。 |
 | [BUG-302](work-items/BUG-302.md) | P1 | 已有修复但待验收 | 0.85.0 | compact 工具面 golden 描述指纹随 docstring 渲染漂移（3/20）致官方包单测失败。修复：20/20 静态 `_COMPACT_DESCRIPTIONS` + golden 重生成 + 禁止回落回归；剩：WorkBuddy 黑盒/反馈方干净树复测（DEV-130 门禁已自证）。 |
@@ -400,11 +405,6 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 
 | ID / 工作卡 | 优先级 | 当前状态 | 目标版本 | 简短剩余工作 / 依赖 |
 | --- | --- | --- | --- | --- |
-| [BUG-306](work-items/BUG-306.md) | P1 | 开发中 | 0.87.0 | 只读作业改写 `last_query_at`/`last_live_inspection*`/`last_job` 簿记键使 `creo_inspect_model` 分页游标报「Snapshot or query changed」。修复：模型快照指纹只覆盖已保存快照本体（细节对按 ref/内联内容归一），`creo_list_models` 翻页指纹同缺陷类剔除簿记键。 |
-| [FEAT-179](work-items/FEAT-179.md) | P1 | 开发中 | 0.87.0 | `check_interference` 干涉对 `part_1`/`part_2` 直出 `label`/`source_model_id`/`label_state`（复用 `component_identity` 严格绑定），嵌套路径仅出顶层归属；compact 保留。 |
-| [FEAT-180](work-items/FEAT-180.md) | P1 | 开发中 | 0.87.0 | 倒角 `d1_d2`/`distance_angle` 的 `{kind:"plane"}` 参考面在同平面分离多面时报 2 candidates：按待倒角边相邻面（`ProEdgeNeighborsGet`）邻接消歧，唯一命中才通过；`creo_capabilities` 补 `boundary_highlights` 与字段描述透出。 |
-| [BUG-307](work-items/BUG-307.md) | P2 | 开发中 | 0.87.0 | `center_of_gravity`/`radius` 与 `center_of_gravity_mm`/`radius_mm` 双键名并存补别名；默认 compact 消除 `inspection`/`inspection_summary` 重复拷贝（显式 sections 保留兼容）。 |
-| [DEV-135](work-items/DEV-135.md) | P2 | 开发中 | 0.87.0 | `creo-modeling` Skill 基线同步 0.87.0，补 `semantic_ref.bbox_mm` 全边包含、倒角共面分离面与 D1/D2 方向、`response_detail="summary"` 首选、`check_interference` 身份与只读游标注意。 |
 
 ## 部分交付，剩余待验收
 
@@ -574,6 +574,7 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 
 ## 近期动态
 
+- 2026-12-17：按当日机械爪反馈（`2026-12-17_CREO_0.86.0_…`）完成 5 项修复/整理并登记 FEAT-181 评估卡（目标 0.87.0）：BUG-306 只读作业不再打断 `creo_inspect_model` 翻页游标（快照指纹只覆盖已保存快照本体）、FEAT-179 `check_interference` 干涉对直出业务身份、FEAT-180 倒角共面分离面按边邻接消歧 + `creo_capabilities` 边界高亮/字段描述检索、BUG-307 字段别名与 compact 重复摘要去重、DEV-135 `creo-modeling` Skill 同步 0.87.0；离线单测与门禁全绿，Creo 10 实机验收与发版随后续提交。
 - 2026-12-16（晚）：按当日两份反馈完成 9 项修复/整理并实机取证（目标 0.85.0）：BUG-302 compact golden 描述指纹环境漂移（20/20 静态化）、BUG-303 三位小数圆弧闭合默认拒绝（判定镜像执行链 auto-weld，端点形/角度形均默认通过）、FEAT-177 `chamfer(d1_d2)` per-set 参考面（单 op 与拆两 op V/A 逐位一致）、BUG-304 圆柱包络少报降级提示、FEAT-178 `near_point_mm` 自动 closest、BUG-305 失败回执 `cleanup_compensated` 语义、DEV-130 打包冒烟门禁（篡改 golden 负例红）、DEV-131 Arc `dir`/cut_tip 文档澄清、DEV-132 本地 `work/` 草稿风格排除；Creo 10 实机 `tools/live_tests/test_bug303_feat177_feat178_bug304_live.py` 4/4 CASE_PASS。
 - 2026-12-16：v0.84.1（BUG-301）worker daemon 单测隔离本机 `config.json`，补 `bridge.native_environment` 桩后恢复 CI 全绿（style + offline + 全量单测）。
 - 2026-12-16：v0.84.0（FEAT-176、DEV-128、DEV-129、BUG-300）静态几何/拓扑预检前置与 IR 自愈回执、终态大作业 `detail='full'` 翻页游标只覆盖持久化记录、`dev_check` 门禁不再短路（CI `unit_tests` 不再 `not_run`）、草图稳定性驱动分页/侧车读回与刚性求解契约适配。
