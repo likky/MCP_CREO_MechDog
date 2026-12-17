@@ -2,6 +2,19 @@
 
 本文件补记 DEV-075 指出的缺口：`RELEASING.md` 第 7 步要求「发布后用 `gh release view` 或 `tools/check_release_assets.py --tag <tag>` 核对远端恰有四个附件、两个 sidecar 与对应远端 ZIP 摘要一致，核对结果写入发布记录」，但此前只在各版 `RELEASE-*.md` 里记结论，没有可复核的发布后留存。原有小节记录**发布之后**对远端实际对象的重新下载与重算结果；2026-11-08新增小节另标历史索引、外部元数据和未核验事实；发布前的本地打包、CI 与验收结论仍以各版版本说明和发布记录为准。
 
+### v0.87.1 发布后核对
+
+2026-12-17（UTC `2026-12-17T06:03:17Z` / 北京时间 `2026-12-17T14:03:17+08:00`）核对 GitHub Release（Release `485907229`，发布于 `2026-12-17T06:02:20Z`，非草稿、非 Pre-release；附注标签 `v0.87.1` 解引用为目标提交 `0dc10af4488263e6dfdf5dcaa4356e6324bf8ad1`）：四附件与 Release 正文均已通过 `tools/check_release_assets.py --tag v0.87.1` 从远端逐个下载复核并退出码 0，输出 `v0.87.1: four assets downloaded and verified; both sidecars match; release body self-proof verified`。
+
+| 附件 | 字节数 | 远端 API SHA256 |
+| --- | ---: | --- |
+| `MCP_CREO_MechDog-0.87.1-source.zip` | 6,672,097 | `45192c7e97ed86ae8a046fca719f5d5fb89488aa7873ffafa70c8dfffef394d3` |
+| `MCP_CREO_MechDog-0.87.1-source.zip.sha256` | 101 | `8b8569f47a0377b3b99b54ecf1587d0deea085425b8f3b38b6ec73464ab07aa8` |
+| `MCP_CREO_MechDog-0.87.1-seed-library.zip` | 672,494 | `cbaa6b6130b4ffcac225714ee8fcb29a7e4c793805549e3979227d03d9b0bc7c` |
+| `MCP_CREO_MechDog-0.87.1-seed-library.zip.sha256` | 107 | `dcfaa291f06cc24f6731ef5a1d2321aa43f6e1b5700a86fcd8c46cef560ef030` |
+
+发布提交 `0dc10af4488263e6dfdf5dcaa4356e6324bf8ad1` 上运行 `tools/test_unit.py`（run_id `4ff8610a6b3b4a5c81fd09aee78db086`）共登记 5689 项，其中 14 项跳过，失败与错误均为 0；DEV-130 解压冒烟在 `tools/package.py` 内实跑（4 个 golden 快照套件从源码 ZIP 解压后通过）。`tools/check_release_records.py --version 0.87.1` 与 `--post-release` 均通过。
+
 ### v0.87.0 发布后核对
 
 2026-12-17（UTC `2026-12-17T05:17:40Z` / 北京时间 `2026-12-17T13:17:40+08:00`）核对 GitHub Release（Release `485872609`，发布于 `2026-12-17T05:16:19Z`，非草稿、非 Pre-release；附注标签 `v0.87.0` 解引用为目标提交 `bd000f23adc2a1b6385f1c857b5f4dbc64d21fc7`）：四附件与 Release 正文均已通过 `tools/check_release_assets.py --tag v0.87.0` 从远端逐个下载复核并退出码 0，输出 `v0.87.0: four assets downloaded and verified; both sidecars match; release body self-proof verified`。
