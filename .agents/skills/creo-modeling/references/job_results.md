@@ -1,6 +1,6 @@
 # 读 job 结果
 
-基线 0.83.0（含 DEV-127 / FEAT-175；0.82.1 含 BUG-299 / DEV-126）。字段以 `creo_get_job` schema 为准。
+基线 0.87.0（含 BUG-306 / BUG-307 / FEAT-179 / FEAT-180；此前 0.83.0 含 DEV-127 / FEAT-175、0.82.1 含 BUG-299 / DEV-126）。字段以 `creo_get_job` schema 为准。
 
 ## 读法选择
 
@@ -19,6 +19,8 @@
   - **`essential` 字段永不截断**（状态、修订号 `revision`、体积/面积/ΔV、`saved_file_reloaded_and_verified`、回滚与失败证据及 `round/chamfer` `precheck` 摘要、`edge_filter_matches[].matched_count`、`degenerate_full_round`、`sketch` `section_area_agreement`、`material_removed_mm3`/`cut_interval_mm`）；若出现 `result_budget.exceeded=true`，表示仅保底关键证据本身已超 32 KiB 并已完整保留。
 
 ## 每次必看字段
+
+- **常规批量建模首提传 `response_detail="summary"`（0.82.0+，2026-12-17 实战建议）**：`summary` 顶层直出 `center_of_gravity_mm`、`bounding_box_mm`、`counts`、`saved_file_reloaded_and_verified`，体量最小不落盘；`compact` 完整回执在多 op 作业下仍可能超 30 KB 被宿主截断落盘，只在要看逐 op 细节时切 `detail="compact", sections=["operations"]`。
 
 - 每个 op：`execution_status` / `effect_status`、`material_delta_mm3`（或 `material_removed_mm3`）
 - 草图：`section_area_agreement`（**注意盲区**：解析面积与内核面积用同一份输入计算，若 180° 半圆弧方向反转形成合法凹轮廓，两者会一起算错且 `section_area_agreement` 仍通过——它只证明求解器未漂移，不能代替体积/面积锚点核对）；解析平面草图同时核对 `plane_reused` / `origin_normal_offset_mm` 与拉伸后的 `feature_extent_mm`
@@ -43,6 +45,9 @@
   - `loft_seed_feature.before_save_geometry.bbox_mm` 在 0.80.0 及之前因轴初始化缺陷会把全负区间 Z/Y 上限误报为 `0.0`（BUG-296 已修复）；在 0.81.0 及之前因取 `ProSolidBodyOutlineGet` 带 ~0.12 mm 轮廓余量而与保存重载后的 `bounding_box_mm`（`solid_face_tessellation`）略有差异（**BUG-297 起**已统一优先采用 `solid_face_tessellation` 口径并标注 `bbox_mm.source`）；最终几何验收一律以保存重载后的 `reloaded_geometry` 或 `inspection_summary.bounding_box_mm` 为准；
   - `creo_inspect_model(section="features", include_extent=true)` 返回 `extent_basis="current_owned_surfaces"`，反映**当前 revision 合并后**该特征名下拓扑面的包围盒（若后续特征与该特征共面合并，范围会随合并面扩大）；核对单步特征刚建完时的局部包络请读作业回执 `operations_result[].feature_extent_mm`。
 - **`response_detail="summary"|"poll"` 的排队与内联回执（FEAT-171 起对齐）**：若作业在 `wait_seconds` 内完成（`inline_completed=true`），回执直接按 `summary`/`poll` 投影并回显 `response_detail`；若超时转为后台运行（`inline_completed=false`），排队回执采用 `compact` 形态并附 `requested_response_detail` 与 `response_detail_note`，后续轮询请传 `creo_get_job(job_id, detail="summary"|"poll")`。
+- **字段别名与重复块（0.87.0 / BUG-307）**：`inspection_summary` 质心现在同时出 `center_of_gravity`（历史键）与 `center_of_gravity_mm`（与 `detail="summary"` 顶层同名）；`creo_inspect_model(section="surfaces")` 的 `surfaces[]` 同时出 `radius` 与 `radius_mm`（与 `surface_filter.radius_mm` 同名）。默认 compact/poll 对分裂结果不再重复携带两份相同摘要（只留 `inspection_summary`）；要 `inspection` 块名请显式 `sections=["inspection"]`。
+- **`check_interference` 直出业务身份（0.87.0 / FEAT-179）**：干涉对 `part_1`/`part_2` 除 `component_path`/`model_name`（Creo 内部拷贝名）外直接带 `label`、`source_model_id`、`source_revision`、`label_state`（顶层组件；多绑定/未绑定 `label=null`）；嵌套子装配路径只给 `top_component_label`/`top_source_model_id` 且 `label=null`，不会误绑。
+- **只读查询不再打断翻页（0.87.0 / BUG-306）**：`check_interference`、`export` 等只读作业改写模型簿记键不再使 `creo_inspect_model` 的 `next_cursor` 报 `Snapshot or query changed`；真正改模（`revision`/`part_sha256`/快照刷新/`feature_state`）仍会使游标失效。注意 `creo_list_models` 按 `mtime` 排序，任何 `model.json` 重写若**重排**了列表顺序，列表游标仍会按设计拒绝续页。
 - **通道恢复 SOP（`recheck_required`）与共享 Creo 并发（`toolkit_busy`）**：
   - 遇到 `recheck_required` 时执行：`creo_startup_status(retry=true)` → 等待完成 → `creo_session_status` 确认 `connected=true` → 原样重提（**BUG-295 起**每次成功作业会自动刷新 `toolkit_health.json` 为 `connected=true`，不再被历史失败残留持续阻断）；若 `creo_server_info` 提示 `source_changed_since_startup=true`，通知用户重启 MCP 服务。
   - 遇到 `toolkit_busy` 且 `blocking_model_id` 不属于当前任务（多客户端共享同一 Creo）时，**不要轮询修改或恢复对方模型**，等待 `retry_after_seconds`（默认 5 s）后重提即可；绝不重提已返回 `job_id` 的任务。

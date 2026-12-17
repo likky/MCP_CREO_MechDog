@@ -5,7 +5,7 @@ description: 调用 MCP_CREO_MechDog 工具在 Creo 中建模、改模、装配�
 
 # Creo 调用端建模
 
-面向**调用方**：只通过 MCP 工具建模，不读、不改 MCP 源码。基线版本 **0.83.0**（含 DEV-127 / FEAT-175；此前 0.82.1 含 BUG-299 / DEV-126）；版本不同时先 `creo_server_info` 核对，参数以工具 schema、`creo_capabilities` 与 `creo_get_recipe` 为准，本 skill 只给决策顺序与经验。
+面向**调用方**：只通过 MCP 工具建模，不读、不改 MCP 源码。基线版本 **0.87.0**（含 BUG-306 只读查询不打断翻页 / BUG-307 字段别名与 compact 去重 / FEAT-179 干涉业务身份 / FEAT-180 倒角共面分离面消歧；此前 0.83.0 含 DEV-127 / FEAT-175）；版本不同时先 `creo_server_info` 核对，参数以工具 schema、`creo_capabilities` 与 `creo_get_recipe` 为准，本 skill 只给决策顺序与经验。
 
 ## 先分模式
 
@@ -21,7 +21,7 @@ description: 调用 MCP_CREO_MechDog 工具在 Creo 中建模、改模、装配�
    - **无端相切外凸与回转替代**：`creo_new_loft_part` 支持同族平行主平面 `XY` 沿 Z / `YZ` 沿 X / `XZ` 沿 Y 严格递增偏移，但不暴露端点相切/切线因子控制（3 截面 `smooth` 易中段外鼓，可补中间过渡截面压住外凸）；轴对称/正交纺锤与臂端锥优先用三点圆弧 `revolve(mode="add")` 等价替代（正交相交体直接 `mode="add"` 自动并合，勿绕 `boolean_bodies(union)`）。薄壁 U 形绕尖环带须拆成单舷独立放样件（自交截面会在准入前直接拦截，见 [sweep](references/sweep.md)）。
 4. **合并提交与 `plan_file`**：每次提交都有固定的保存→重载→检查开销（约 40–90 s）。同一零件的低风险特征尽量放进一个 `creo_execute_plan`；对称特征在同一 plan 里用镜像展开（见 [cut](references/cut.md)）。大模型/多阶段计划或大截面放样优先写本地 JSON 数组文件，通过 `plan_file` 提交（`creo_execute_plan` 与 `creo_new_loft_part` 均支持 `plan_file`、`replace_if_exists`、`wait_seconds`），避免内联大载荷。
 5. **高风险操作先预演**：圆角/倒角先 `dry_run=true`，看完 `compact` 直出的 `precheck`（`non_tangent_edge_count`、`tangent_edge_count`、`estimated_material_delta_mm3`、`half_thickness_warning`）与 `edge_filter_matches[].matched_count` 再提交；已报 `half_thickness_warning` / `degenerate_full_round`（2×R 满板厚）直接按相邻面拆两次调用，绝不硬交整组（见 [round](references/round.md)）。
-6. **轮询与读结果**：用 `detail="poll"` 加 `wait_seconds` 轮询；要看单个 op 的细节用 `sections` 过滤（见 [job_results](references/job_results.md)），不要为读结果写一次性解析脚本。
+6. **轮询与读结果**：用 `detail="poll"` 加 `wait_seconds` 轮询；常规批量建模**首提传 `response_detail="summary"`**（顶层直出 `center_of_gravity_mm`/包络/重载校验，体量最小不落盘），要看单个 op 的细节再用 `detail="compact"` 加 `sections` 过滤（见 [job_results](references/job_results.md)），不要为读结果写一次性解析脚本。
 7. **逐工序验收**：每个 op 的 `material_delta_mm3` 对锚点表打勾，留意顶层 `zero_material_delta_count` / `warnings`（加料 op 落入已有实体内部会触发 `zero_material_delta` 告警）；最后核对体积、面积、质心（0.82.0+ `detail="summary"` 顶层已直出 `center_of_gravity_mm`）与 `saved_file_reloaded_and_verified=true`。JPEG 预览用 `fit="tight"` 已按 8 角点投影自适应贴边留边距，宽/竖屏大长宽比自动过采样居中裁切（回执顶层带 `effective_zoom`、`aspect_crop_applied` 与 `viewport_model_bbox_mm` 便于自查）。
 8. **收尾回写**：按下文规则追加经验条目。
 

@@ -1,6 +1,6 @@
 # 圆角 / 倒角（round、chamfer）
 
-基线 0.80.0（含 BUG-293 / FEAT-169）。字段名以 `creo_round` schema 为准（plan `round` op 用 `size`，standalone 别名才是 `radius`）。
+基线 0.87.0（含 FEAT-177 / FEAT-180 倒角参考面；此前 0.80.0 含 BUG-293 / FEAT-169）。字段名以 `creo_round` schema 为准（plan `round` op 用 `size`，standalone 别名才是 `radius`）。
 
 ## 标准流程（一次成型）
 
@@ -40,6 +40,16 @@
 
 - **0.70.0 起**：`edge_filter` 支持 `min_dihedral_deg` / `max_dihedral_deg`（相邻面法向夹角 `[0, 180]`）与 `exclude_coplanar_edges`（单独排除 180° 共面假边），一条过滤即可筛出逻辑锐边；**0.69.0** 无二面角过滤，需用 `adjacent_surface_ids` 自己算法向夹角再手选。
 - `curve_type` 没有“整圆”语义，只有 `arc`/`circle`。
+
+## semantic_ref 选边：`bbox_mm` 必须包住整条边（0.84.0+，2026-12-17 实战陷阱）
+
+`semantic_ref`（edge）默认 `bbox_mode="contains"`——`bbox_mm` 要求**整条边两端点都被完全包含**，只框边中点附近（如边 `[0,3]` 只传 `[0.9, 2.1]`）会直接 `semantic_ref (edge) is UNRESOLVED`。正确做法：从 `creo_inspect_model(detail="full", section="edges")` 抄整条边的两端点范围放大一点再传；或退用 `{kind:"edge", id:N}` / `edge_filter`。
+
+## 倒角 d1_d2 / distance_angle 的参考面（FEAT-177 / FEAT-180，0.85.0 / 0.87.0）
+
+- **D1/D2 落面方向**：`reference_surface` 是 SDK（`ProChamfer.h PRO_CHM_D1_X_D2`）强制要求的方向参考。0.71.0 起实测（Creo 10 块探针）：**D1 落在未被 `reference_surface` 命名的另一相邻面，D2 落在 `reference_surface` 上**；换 `distance_1`/`distance_2` 会交换两条腿长。非轴对齐面、曲边与其他 Creo 版本未复核——方向存疑时建完看 `cg` 反推或拆小样验证（`creo_capabilities(keyword="chamfer")` 的 `chamfer_d1_d2_direction` 高亮有完整依据）。
+- **一个 op 倒多组不同参考面（FEAT-177）**：`reference_mode="sequential"` 下每条 `references[]` 可自带 `reference_surface`（set 值优先，操作级值兜底）；非 sequential 下 set 级键会被拒。
+- **同一平面被空腔切成多块分离面（FEAT-180）**：`reference_surface` 传 `{kind:"plane", normal:[…], offset:N}` 时，0.87.0 起按**每条待倒角边自身的两个相邻面**消歧——每条边唯一命中自己那块共面面片，一个 op 即可同时处理上下两条棱，不必再拆两个 `chamfer` op 用 `semantic_ref`+`bbox_mm` 分别锚定。相邻面 0 个或 2 个命中仍会拒绝并列出相邻面 id 与法向；要指名具体面片用 `{kind:"surface", id:N}`。`round`（圆角）无参考面概念，不受影响。
 
 ## 反例（P02 压力杆，R0.5，板厚 1.0）
 
