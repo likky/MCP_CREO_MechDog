@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 import time
 import uuid
@@ -21,6 +22,9 @@ from creo_mechdog.model_queries import decode_cursor, encode_cursor, fingerprint
 
 SNAPSHOT_SECONDS = 600
 PAGE_BYTES = 32 * 1024
+# FEAT-137: clients that do not persist opaque cursors may address a capabilities
+# page with an explicit "offset:limit" pair (for example "10:50").
+_OFFSET_LIMIT_CURSOR_RE = re.compile(r"^(\d+):(\d+)$")
 ENTRY_BUDGET = PAGE_BYTES - 2048
 # DEV-121: the references section carries the whole reference-syntax catalog
 # (~11 entries of several KiB each); 32 KiB pages forced three round trips for
@@ -468,6 +472,56 @@ def _compact(snapshot: dict) -> dict:
     return overview
 
 
+def _invalid_cursor_message(cursor: object) -> str:
+    return (
+        f"Invalid capabilities cursor {cursor!r}; pass a next_cursor from the current "
+        "snapshot or an 'offset:limit' pair with non-negative integers (e.g. '10:50')"
+    )
+
+
+def _resolve_cursor(
+    cursor: str | None, section: str, snapshot: dict, limit: int
+) -> tuple[int, int]:
+    """Resolve a snapshot cursor or an 'offset:limit' shorthand into (offset, limit)."""
+    if cursor is None:
+        return 0, limit
+    if not isinstance(cursor, str):
+        raise ValueError(_invalid_cursor_message(cursor))
+    candidate = cursor.strip()
+    if ":" in candidate:
+        match = _OFFSET_LIMIT_CURSOR_RE.match(candidate)
+        if match is None:
+            raise ValueError(
+                f"Invalid capabilities cursor {cursor!r}; 'offset:limit' requires two "
+                "non-negative integers, e.g. '10:50'"
+            )
+        offset = int(match.group(1))
+        page_limit = int(match.group(2))
+        if not 1 <= page_limit <= 200:
+            raise ValueError(
+                f"Invalid capabilities cursor {cursor!r}; 'offset:limit' limit must be 1-200, "
+                f"got {page_limit}"
+            )
+        return offset, page_limit
+    try:
+        page = decode_cursor(cursor)
+    except ValueError as exc:
+        raise ValueError(_invalid_cursor_message(cursor)) from exc
+    if page is None:
+        return 0, limit
+    if (
+        page.get("kind") != _CURSOR_KIND
+        or page.get("section") != section
+        or page.get("snapshot_id") != snapshot["snapshot_id"]
+        or page.get("fingerprint") != snapshot["fingerprint"]
+    ):
+        raise ValueError(
+            "Capabilities cursor is invalid or the snapshot changed/expired; "
+            "query again without cursor"
+        )
+    return page["offset"], limit
+
+
 def capabilities_response(
     build_payload,
     *,
@@ -476,7 +530,11 @@ def capabilities_response(
     limit: int = 50,
     cursor: str | None = None,
 ) -> dict:
-    """Build the public capabilities response from a frozen payload snapshot."""
+    """Build the public capabilities response from a frozen payload snapshot.
+
+    ``cursor`` accepts a ``next_cursor`` from the same snapshot or an explicit
+    ``"offset:limit"`` pair; the pair's limit (1-200) becomes the page size.
+    """
     if detail not in ("compact", "full"):
         raise ValueError("detail must be compact or full")
     if type(limit) is not int or not 1 <= limit <= 200:
@@ -491,21 +549,7 @@ def capabilities_response(
 
     if section not in SECTIONS:
         raise ValueError(f"Unknown section {section!r}; choose one of {list(SECTIONS)}")
-    page = decode_cursor(cursor)
-    if page is None:
-        offset = 0
-    else:
-        if (
-            page.get("kind") != _CURSOR_KIND
-            or page.get("section") != section
-            or page.get("snapshot_id") != snapshot["snapshot_id"]
-            or page.get("fingerprint") != snapshot["fingerprint"]
-        ):
-            raise ValueError(
-                "Capabilities cursor is invalid or the snapshot changed/expired; "
-                "query again without cursor"
-            )
-        offset = page["offset"]
+    offset, limit = _resolve_cursor(cursor, section, snapshot, limit)
     entries = _section_entries(snapshot["payload"], section)
     # DEV-121: the page budget follows the requested section so references can
     # return the whole catalog in one request; oversize semantics are unchanged.
