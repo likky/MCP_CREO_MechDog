@@ -27,7 +27,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from creo_mechdog import bridge, generic_bridge as gb  # noqa: E402
+from creo_mechdog import bridge  # noqa: E402
+from creo_mechdog import generic_bridge as gb
 from tools.test_feedback0358_pattern_scope import wait_job  # noqa: E402
 
 #: The split coplanar front face of the C-slot channel (y = 0 plane).
@@ -305,9 +306,7 @@ def case_2_bug306_feat179(suffix: str) -> None:
 
     # Page 1 of component_bounds, then a read-only interference check, then
     # page 2 with the same cursor: BUG-306 must keep the cursor valid.
-    page1 = gb.inspect_model(
-        asm_id, detail="full", section="component_bounds", limit=1
-    )
+    page1 = gb.inspect_model(asm_id, detail="full", section="component_bounds", limit=1)
     assert page1["next_cursor"], page1
     interference = gb.check_interference(asm_id)
     assert interference["has_interference"] is True, interference
@@ -370,7 +369,9 @@ def case_3_bug307(suffix: str) -> None:
                 "label": "sk_h",
                 "plane": "XY",
                 "offset": 8.0,
-                "entities": [{"type": "circle", "name": "c", "center": [15.0, 15.0], "radius": 5.0}],
+                "entities": [
+                    {"type": "circle", "name": "c", "center": [15.0, 15.0], "radius": 5.0}
+                ],
             },
             {
                 "op": "extrude",
@@ -398,9 +399,7 @@ def case_3_bug307(suffix: str) -> None:
 
     surfaces = gb.inspect_model(created["model_id"], detail="full", section="surfaces")
     cylinders = [
-        item
-        for item in surfaces["data"]["surfaces"]
-        if isinstance(item, dict) and "radius" in item
+        item for item in surfaces["data"]["surfaces"] if isinstance(item, dict) and "radius" in item
     ]
     assert cylinders, surfaces["data"]["surfaces"]
     for item in cylinders:

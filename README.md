@@ -1,8 +1,8 @@
-# MCP_CREO_MechDog 0.87.0
+# MCP_CREO_MechDog 0.87.1
 
-![version](https://img.shields.io/badge/version-0.87.0-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey) ![python](https://img.shields.io/badge/python-3.12%2B-blue) ![Creo](https://img.shields.io/badge/Creo-9%20%2F%2010%20%2F%2012-orange) ![MCP](https://img.shields.io/badge/MCP-stdio-purple)
+![version](https://img.shields.io/badge/version-0.87.1-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey) ![python](https://img.shields.io/badge/python-3.12%2B-blue) ![Creo](https://img.shields.io/badge/Creo-9%20%2F%2010%20%2F%2012-orange) ![MCP](https://img.shields.io/badge/MCP-stdio-purple)
 
-当前正式版 **0.87.0**（2026-12-17 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。本版按机械爪反馈一次交付 5 张工作卡：只读查询不再打断 `creo_inspect_model` 翻页游标、`check_interference` 干涉对直出业务身份、倒角共面分离面按边消歧（单 op 成解）并补齐能力检索高亮与字段描述、`center_of_gravity_mm`/`radius_mm` 别名与 compact 重复摘要去重，`creo-modeling` Skill 同步 0.87.0。[BUG-306](docs/work-items/BUG-306.md) · [BUG-307](docs/work-items/BUG-307.md) · [FEAT-179](docs/work-items/FEAT-179.md) · [FEAT-180](docs/work-items/FEAT-180.md) · [DEV-135](docs/work-items/DEV-135.md) · [版本说明](docs/release-notes/RELEASE_NOTES_0.87.0.md) · [GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.87.0)
+当前正式版 **0.87.1**（2026-12-17 PATCH，公开工具 130 / 默认 compact 20，内置种子 12 枚）。本版修复 `v0.87.0` 新增实机测试脚本的 2 处 Ruff 导入排序与格式回归，恢复全库风格 0 回归与 GitHub Actions `Development checks` 全绿；工具面、原生二进制与模型语义与 `0.87.0` 完全一致。[BUG-308](docs/work-items/BUG-308.md) · [版本说明](docs/release-notes/RELEASE_NOTES_0.87.1.md) · [GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.87.1)
 
 > 让 AI 客户端通过 MCP，直接在 Creo Parametric 里创建**原生可编辑的参数化特征**——不是导出死网格，也不是脚本录屏模拟。
 

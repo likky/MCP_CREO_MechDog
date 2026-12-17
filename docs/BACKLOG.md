@@ -1,6 +1,6 @@
 # 统一开发台账
 
-最新正式版 **0.87.0**（2026-12-17 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 [BUG-306](work-items/BUG-306.md)、[BUG-307](work-items/BUG-307.md)、[FEAT-179](work-items/FEAT-179.md)、[FEAT-180](work-items/FEAT-180.md) 与 [DEV-135](work-items/DEV-135.md)：只读查询不打断 `creo_inspect_model` 翻页游标、`check_interference` 干涉对直出业务身份、倒角共面分离面按边邻接消歧并补齐能力检索高亮/字段描述、`center_of_gravity_mm`/`radius_mm` 别名与 compact 重复摘要去重、`creo-modeling` Skill 同步 0.87.0。完整近况见 [近期动态](#近期动态)，当前分类统计见 [使用与计数](#使用与计数)，更早记录见 Git 历史与各版本发布记录。
+最新正式版 **0.87.1**（2026-12-17 PATCH，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 [BUG-308](work-items/BUG-308.md)：修复 `v0.87.0` 新增实机测试脚本 `tools/live_tests/test_bug306_feat179_feat180_bug307_live.py` 的 2 处 Ruff 导入排序与格式回归，恢复全库风格 0 回归与 GitHub Actions `Development checks` 全绿；工具面、原生二进制与模型语义与 `0.87.0` 完全一致。完整近况见 [近期动态](#近期动态)，当前分类统计见 [使用与计数](#使用与计数)，更早记录见 Git 历史与各版本发布记录。
 
 ## 使用与计数
 
@@ -8,13 +8,13 @@
 
 诊断交付不等于根因修复；部分交付不关整卡；缺其他版本证据不自动判未修。观察项等自然新现场，不制造故障。已完成且无保留范围的行移入 [完成档案](BACKLOG_COMPLETED.md#已完成事项)。原进展/证据保留日期，不再回填第二份待办。小修复沿用卡与证据，复杂跨模块任务才另建完整计划。
 
-当前唯一 ID **497**（BUG **253**、FEAT **178**、DEV **66**）；2026-11-07整理时移入完成档案23项（含DEV-073、DEV-075），该句为历史时点，归档项不计入当前行数。DEV-077起运行 `python tools/check_backlog_counts.py` 自检声明行、表行与分类表三方计数，不一致exit 1；该脚本只校验计数，不替代逐ID人工核对。
+当前唯一 ID **498**（BUG **254**、FEAT **178**、DEV **66**）；2026-11-07整理时移入完成档案23项（含DEV-073、DEV-075），该句为历史时点，归档项不计入当前行数。DEV-077起运行 `python tools/check_backlog_counts.py` 自检声明行、表行与分类表三方计数，不一致exit 1；该脚本只校验计数，不替代逐ID人工核对。
 
 | 当前分类 | 唯一 ID 数 |
 | --- | --- |
 | 仍需修复 | 3 |
 | 待复现/待核实 | 32 |
-| 已有修复但待验收 | 289 |
+| 已有修复但待验收 | 290 |
 | 观察中 | 5 |
 | 其它 agent 处理范围 | 20 |
 | 开发中 | 0 |
@@ -75,6 +75,7 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 
 | ID / 工作卡 | 优先级 | 当前状态 | 目标版本 | 简短剩余工作 / 依赖 |
 | --- | --- | --- | --- | --- |
+| [BUG-308](work-items/BUG-308.md) | P1 | 已有修复但待验收 | 0.87.1 | 修复 `tools/live_tests/test_bug306_feat179_feat180_bug307_live.py` 的 2 处 Ruff 导入排序与格式回归（`v0.87.0` 推送后致 CI 失败）；`ruff check`/`ruff format --check` 与 `dev_check --skip-unit` 恢复 0 回归；最终验收=v0.87.1 推送后 GitHub Actions `Development checks` 全绿。 |
 | [BUG-306](work-items/BUG-306.md) | P1 | 已有修复但待验收 | 0.87.0 | 只读作业改写簿记键使 `creo_inspect_model` 游标失效。修复：模型快照指纹只覆盖已保存快照本体（细节对 ref/内联归一），列表身份剔除簿记键（`mtime` 重排仍按设计拒绝）。单测 5 例 + 门禁过（`7f8a1584`）；实机翻页链过（job `518a2598…`）；剩：WorkBuddy 黑盒。 |
 | [FEAT-179](work-items/FEAT-179.md) | P1 | 已有修复但待验收 | 0.87.0 | `check_interference` 干涉对直出 `label`/`source_model_id`/`label_state`（严格绑定不误绑，嵌套仅顶层归属）。单测 6 例（`61f1fb79`）；实机干涉直出 i001/i002 过（job `518a2598…`）；剩：WorkBuddy 黑盒。 |
 | [FEAT-180](work-items/FEAT-180.md) | P1 | 已有修复但待验收 | 0.87.0 | 倒角 `{kind:"plane"}` 参考面按待倒角边相邻面消歧（共面分离面单 op 成解，0/2 命中明确拒绝）；`creo_capabilities` 透出 `matching_boundary_highlights` 与字段 description（预算阶梯内）。单测 7 例 + 编译/格式/行数门禁过（`48375e52`）；实机单 op 对照拆两 op dV=0/dA=0 过（jobs `62f34001…`/`33142085…`）；剩：WorkBuddy 黑盒。 |

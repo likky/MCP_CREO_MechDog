@@ -33,7 +33,9 @@
 
 ## 版本约定
 
-当前版本为 0.87.0（2026-12-17 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。本版按 2026-12-17 机械爪反馈一次交付 5 张工作卡：只读作业不再打断 `creo_inspect_model` 翻页游标（快照指纹只覆盖已保存快照本体）、`check_interference` 干涉对直出业务身份、倒角 `{kind:'plane'}` 参考面按待倒角边相邻面消歧（共面分离面单 op 成解）并让 `creo_capabilities` 透出匹配边界高亮与字段描述、`center_of_gravity_mm`/`radius_mm` 兼容别名与 compact 重复摘要去重，`creo-modeling` Skill 同步 0.87.0。[BUG-306](../work-items/BUG-306.md)、[BUG-307](../work-items/BUG-307.md)、[FEAT-179](../work-items/FEAT-179.md)、[FEAT-180](../work-items/FEAT-180.md)、[DEV-135](../work-items/DEV-135.md) · [版本说明](../release-notes/RELEASE_NOTES_0.87.0.md) · [发布记录](../validation/RELEASE-0.87.0.md)
+当前版本为 0.87.1（2026-12-17 PATCH，公开工具 130 / 默认 compact 20，内置种子 12 枚）。修复 `v0.87.0` 新增实机测试脚本 `tools/live_tests/test_bug306_feat179_feat180_bug307_live.py` 的 2 处 Ruff 导入排序与格式回归，恢复全库风格 0 回归与 GitHub Actions `Development checks` 全绿；工具面、原生二进制与模型语义与 `0.87.0` 完全一致。[BUG-308](../work-items/BUG-308.md) · [版本说明](../release-notes/RELEASE_NOTES_0.87.1.md) · [发布记录](../validation/RELEASE-0.87.1.md)
+
+此前的 0.87.0（2026-12-17 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。本版按 2026-12-17 机械爪反馈一次交付 5 张工作卡：只读作业不再打断 `creo_inspect_model` 翻页游标（快照指纹只覆盖已保存快照本体）、`check_interference` 干涉对直出业务身份、倒角 `{kind:'plane'}` 参考面按待倒角边相邻面消歧（共面分离面单 op 成解）并让 `creo_capabilities` 透出匹配边界高亮与字段描述、`center_of_gravity_mm`/`radius_mm` 兼容别名与 compact 重复摘要去重，`creo-modeling` Skill 同步 0.87.0。[BUG-306](../work-items/BUG-306.md)、[BUG-307](../work-items/BUG-307.md)、[FEAT-179](../work-items/FEAT-179.md)、[FEAT-180](../work-items/FEAT-180.md)、[DEV-135](../work-items/DEV-135.md) · [版本说明](../release-notes/RELEASE_NOTES_0.87.0.md) · [发布记录](../validation/RELEASE-0.87.0.md)
 
 此前的 0.86.0（2026-12-17 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。本版为阶段四工程加固：新增 `creo-mechdog` 标准控制台入口与根垫片 import 时 `DeprecationWarning`（脚本/MCP 入口保持静默），统一 native Toolkit RAII 守卫并迁移 18 个 Worker 原生源码文件，现有 50 个域翻译单元保持 2000 行门禁内。[DEV-133](../work-items/DEV-133.md)、[DEV-134](../work-items/DEV-134.md) · [版本说明](../release-notes/RELEASE_NOTES_0.86.0.md) · [发布记录](../validation/RELEASE-0.86.0.md)
 
