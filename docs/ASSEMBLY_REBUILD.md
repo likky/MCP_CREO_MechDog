@@ -1,7 +1,7 @@
 # 装配重建官方管线
 
 适用范围：单层装配，健康、毫米单位、无外部依赖的独立零件/钣金源件。嵌套
-子装配与显式源件更新未开放（见 [FEAT-012](work-items/FEAT-012.md)）。
+子装配与显式源件更新未开放（见 FEAT-012）。
 
 完整可调用示例：[examples/assembly_rebuild_pipeline.json](../examples/assembly_rebuild_pipeline.json)
 （逐步工具调用）与 [examples/assembly_multicomponent_plan.json](../examples/assembly_multicomponent_plan.json)

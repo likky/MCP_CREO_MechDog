@@ -35,7 +35,7 @@
 - 种子库重生成是另列的环境受阻子项：本机无匹配旧版生成/验收环境时不承诺完成，也不新增双版本发布门槛。
 - 加载失败的诊断保留原始 API、错误码、实际阶段、种子标识与 SHA256、可取得的运行版本，并提示核对兼容性与来源；只有存在与该 SHA256 绑定的来源记录且其 release 高于当前会话 release 时才给出有界的版本提示，否则原因记为 `undetermined_by_error_alone`。加载成功与后续建模成功分别记录。
 
-详见 [兼容矩阵](COMPATIBILITY.md)、[放样种子说明](LOFT_SEED.md)、[FEAT-030](work-items/FEAT-030.md) 与 [BUG-034](work-items/BUG-034.md)。
+详见 [兼容矩阵](COMPATIBILITY.md)、[放样种子说明](LOFT_SEED.md)、FEAT-030 与 BUG-034。
 
 ## 下载后使用
 

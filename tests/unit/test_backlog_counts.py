@@ -77,13 +77,12 @@ class BacklogCountsTest(unittest.TestCase):
     def test_same_total_swapped_group_counts_fails_and_names_both_groups(self):
         text = BACKLOG.read_text(encoding="utf-8")
         baseline = summarize(text)
-        count_a = baseline["declared_categories"]["已有修复但待验收"]
-        count_b = baseline["declared_categories"]["部分交付，剩余待验收"]
-        old_a, new_a = f"| 已有修复但待验收 | {count_a} |", f"| 已有修复但待验收 | {count_a - 1} |"
-        old_b, new_b = (
-            f"| 部分交付，剩余待验收 | {count_b} |",
-            f"| 部分交付，剩余待验收 | {count_b + 1} |",
-        )
+        cats = [(k, v) for k, v in baseline["declared_categories"].items() if v >= 1]
+        self.assertGreaterEqual(len(cats), 2)
+        cat_a, count_a = cats[0]
+        cat_b, count_b = cats[1]
+        old_a, new_a = f"| {cat_a} | {count_a} |", f"| {cat_a} | {count_a - 1} |"
+        old_b, new_b = f"| {cat_b} | {count_b} |", f"| {cat_b} | {count_b + 1} |"
         self.assertIn(old_a, text)
         self.assertIn(old_b, text)
         mutated = text.replace(old_a, new_a, 1).replace(old_b, new_b, 1)
@@ -91,22 +90,22 @@ class BacklogCountsTest(unittest.TestCase):
         self.assertFalse(report["consistent"])
         self.assertEqual(report["category_total"], report["actual_total"])
         self.assertNotIn("category_total", report["problems"])
-        self.assertIn("category_mismatch:已有修复但待验收", report["problems"])
-        self.assertIn("category_mismatch:部分交付，剩余待验收", report["problems"])
+        self.assertIn(f"category_mismatch:{cat_a}", report["problems"])
+        self.assertIn(f"category_mismatch:{cat_b}", report["problems"])
         by_name = {item["category"]: item for item in report["category_mismatches"]}
         self.assertEqual(
-            by_name["已有修复但待验收"],
+            by_name[cat_a],
             {
-                "category": "已有修复但待验收",
+                "category": cat_a,
                 "declared": count_a - 1,
                 "actual": count_a,
                 "reason": "count_mismatch",
             },
         )
         self.assertEqual(
-            by_name["部分交付，剩余待验收"],
+            by_name[cat_b],
             {
-                "category": "部分交付，剩余待验收",
+                "category": cat_b,
                 "declared": count_b + 1,
                 "actual": count_b,
                 "reason": "count_mismatch",

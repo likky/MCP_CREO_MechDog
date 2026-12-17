@@ -16,7 +16,7 @@
 
 第一种是几何轴 ID；第二种是明确的轴特征标签，推荐使用。第三种是为报告 §7-N1 增加的兼容写法：**仅在 axis_pattern.axis 中**按轴参数上下文转换为 datum_axis_feature。它不会把一个实际基准平面变成轴；标签指向的特征仍必须包含一根可解析的轴。
 
-圆角用作 `axis_pattern.leader` 时，Creo 10 对照中的四孔盘（孔缘 R1、盘缘 R2）在 Toolkit 创建阶段返回 `-25` 并回滚，与再生方式无关；`creo_axis_pattern` 新增可选 `regen_method`（`general` / `varying` / `identical`，默认 `general`，与历史行为一致）。先做圆角再以孔为 leader 的阵列正常。已有各个孔缘时，可在一次 `creo_round` 的 `references` 中逐个传入边引用以应用同半径圆角。同圆拆分边选一个代表 ID。[BUG-211 实机记录](work-items/BUG-211.md)
+圆角用作 `axis_pattern.leader` 时，Creo 10 对照中的四孔盘（孔缘 R1、盘缘 R2）在 Toolkit 创建阶段返回 `-25` 并回滚，与再生方式无关；`creo_axis_pattern` 新增可选 `regen_method`（`general` / `varying` / `identical`，默认 `general`，与历史行为一致）。先做圆角再以孔为 leader 的阵列正常。已有各个孔缘时，可在一次 `creo_round` 的 `references` 中逐个传入边引用以应用同半径圆角。同圆拆分边选一个代表 ID。BUG-211 实机记录
 
 其它参数中的 datum_feature 继续代表基准平面。`{"kind":"datum_plane","axis":"z"}` 的 axis 表示平面法向，不能用作旋转轴。阵列轴必须先于 leader；必要时创建独立基准轴，再用 creo_reorder_features 调整顺序。高层工具和 execute_plan 使用同一规范化逻辑，非法轴类型、缺少 ID/标签会在入队前返回可操作示例，revision 防护保持有效。
 
@@ -28,7 +28,7 @@
 {"op": "linear_pattern", "label": "rows", "leader": "hole", "direction": [1, 0, 0], "spacing": 42, "count": 2, "flip": false}
 ```
 
-`leader` 必须指向拥有实体几何的特征（例如 `extrude`、`hole`、`sweep` 或 `feature_group`）。指向草图或基准特征会在提交前（或原生建特征前）以 `LINEAR_PATTERN_NON_SOLID_LEADER` 拒绝，避免静默生成 ΔV=0 的空转阵列；成功回执返回 `feature_id`、`leader_id`、`leader_kind`、`leader_surface_count` 与 `member_count`（[BUG-169](work-items/BUG-169.md)）。
+`leader` 必须指向拥有实体几何的特征（例如 `extrude`、`hole`、`sweep` 或 `feature_group`）。指向草图或基准特征会在提交前（或原生建特征前）以 `LINEAR_PATTERN_NON_SOLID_LEADER` 拒绝，避免静默生成 ΔV=0 的空转阵列；成功回执返回 `feature_id`、`leader_id`、`leader_kind`、`leader_surface_count` 与 `member_count`（BUG-169）。
 
 `direction` 必须是长度 1 的 `[x,y,z]`（容差 1e-6），`spacing` 为大于 0 的毫米中心距，`count` 含首例且至少 2，`flip` 只反转方向。Creo 仍需要一个真实方向参考，因此原生把向量绑定到与其平行（余弦 1-1e-9）的第一条直边（按 id 升序），没有直边时绑定到法向平行的第一个平面；参考自身的朝向决定元素树 flip，`flip` 不依赖假设的边方向。绑不到任何参考时明确拒绝并给出候选数，不发明基准轴。2026-11-15 Creo 12.4 实机：100×30×10 板上 Ø4 通孔沿 +X、间距 42、数量 2，两孔中心 x=10/52；`flip=true` 时同一 leader 从 x=52 得到 x=52/10，均保存重载通过。
 
@@ -93,15 +93,15 @@ set 内 `reference_surface` 与操作级同契约：显式面引用（`{"kind":"
 
 ## 加料体积保护与实体包围盒
 
-`extrude`、`revolve`、`sweep`、`loft` 的 `mode="add"` 会在再生后、保存前核对总体积。允许零净增量。下降超过 `max(1e-6 mm³, 加料前体积 × 1e-12)` 时返回 `add_reduced_volume`，可靠测量无法建立时返回 `add_volume_unverified`。写作业按原检查点整单回滚。`volume_before_mm3`、`volume_after_mm3`、`material_delta_mm3` 和 `add_volume_check` 提供测量和判据。 [BUG-191](work-items/BUG-191.md)
+`extrude`、`revolve`、`sweep`、`loft` 的 `mode="add"` 会在再生后、保存前核对总体积。允许零净增量。下降超过 `max(1e-6 mm³, 加料前体积 × 1e-12)` 时返回 `add_reduced_volume`，可靠测量无法建立时返回 `add_volume_unverified`。写作业按原检查点整单回滚。`volume_before_mm3`、`volume_after_mm3`、`material_delta_mm3` 和 `add_volume_check` 提供测量和判据。 BUG-191
 
-零件和装配的 `bounding_box_mm` 在当前模型坐标系内从裁剪后的实体面网格取边界。旋转装配先把实体面网格变换至装配坐标系再求极值。`bounding_box_source="solid_face_tessellation"`，`bounding_box_status` 披露采样目标弦高，以及 `measured`、`no_solid` 或 `unavailable`。旧快照的历史轮廓保存在 `legacy_regeneration_outline_mm`，用 `creo_refresh_model` 可重新测量。 [FEAT-078](work-items/FEAT-078.md)
+零件和装配的 `bounding_box_mm` 在当前模型坐标系内从裁剪后的实体面网格取边界。旋转装配先把实体面网格变换至装配坐标系再求极值。`bounding_box_source="solid_face_tessellation"`，`bounding_box_status` 披露采样目标弦高，以及 `measured`、`no_solid` 或 `unavailable`。旧快照的历史轮廓保存在 `legacy_regeneration_outline_mm`，用 `creo_refresh_model` 可重新测量。 FEAT-078
 
-装配另外发布几何审计块（零件不发布）：`component_bounds` 给出每个实例的世界包围盒（`feature_id`/`path`/`depth`/`state`/`cylindrical_axis_count`/`bounding_box_mm`，上界 1024 个实例，超出只截断列表并标记 `truncated`）；`bounding_box_extremes` 按轴给出 `min`/`max` 的 `value_mm`、`point_mm`（产生该极值的网格顶点）、`feature_id`、`surface_id` 与 `path`，即"极值点 → 实例 → 面"反查；`component_cylindrical_axes` 给出逐实例世界坐标圆柱面轴（`surface_id`/`radius_mm`/`axis_world` 单位向量/`origin_mm`/`span_mm`/`start_mm`/`end_mm`，每实例 64、全装配 512 条上限）；`envelope_consistency` 比较已发布包络与组件盒并集（`state`=`consistent`/`mismatch`、`max_delta_mm`）；`native_outline_mm` 是内核再生轮廓，`outline_vs_tessellation` 给出它与 tessellated 包络的 `state`/`max_delta_mm`/`tolerance_mm`，用于三口径对照。圆柱面不等于孔，`span_mm` 是该面沿轴的跨距。`creo_inspect_model` 摘要只带 `component_bounds` 与 `component_cylindrical_axes` 的计数与 `items_hint`，逐实例明细用 `detail="full"` 读取。 [FEAT-120](work-items/FEAT-120.md)
+装配另外发布几何审计块（零件不发布）：`component_bounds` 给出每个实例的世界包围盒（`feature_id`/`path`/`depth`/`state`/`cylindrical_axis_count`/`bounding_box_mm`，上界 1024 个实例，超出只截断列表并标记 `truncated`）；`bounding_box_extremes` 按轴给出 `min`/`max` 的 `value_mm`、`point_mm`（产生该极值的网格顶点）、`feature_id`、`surface_id` 与 `path`，即"极值点 → 实例 → 面"反查；`component_cylindrical_axes` 给出逐实例世界坐标圆柱面轴（`surface_id`/`radius_mm`/`axis_world` 单位向量/`origin_mm`/`span_mm`/`start_mm`/`end_mm`，每实例 64、全装配 512 条上限）；`envelope_consistency` 比较已发布包络与组件盒并集（`state`=`consistent`/`mismatch`、`max_delta_mm`）；`native_outline_mm` 是内核再生轮廓，`outline_vs_tessellation` 给出它与 tessellated 包络的 `state`/`max_delta_mm`/`tolerance_mm`，用于三口径对照。圆柱面不等于孔，`span_mm` 是该面沿轴的跨距。`creo_inspect_model` 摘要只带 `component_bounds` 与 `component_cylindrical_axes` 的计数与 `items_hint`，逐实例明细用 `detail="full"` 读取。 FEAT-120
 
 ## 启动未就绪与持续不可达
 
-自动发现会话时，已观察到 Creo 进程且 Toolkit 返回 `-4`（`PRO_TK_E_NOT_FOUND`），`waiting_for_connection` 与 `diagnosis=session_not_ready` 表示协调器会在原连接截止时间内再查。`probe_attempts` 统计已经返回的连接探针。现有进程在原预算内持续查询失败时，`timeout` 附 `stale_session_needs_restart` 和 `last_lookup_failure`。探针自身超时通过 `native.connection_state=probe_timeout` 表示。 [BUG-170](work-items/BUG-170.md)
+自动发现会话时，已观察到 Creo 进程且 Toolkit 返回 `-4`（`PRO_TK_E_NOT_FOUND`），`waiting_for_connection` 与 `diagnosis=session_not_ready` 表示协调器会在原连接截止时间内再查。`probe_attempts` 统计已经返回的连接探针。现有进程在原预算内持续查询失败时，`timeout` 附 `stale_session_needs_restart` 和 `last_lookup_failure`。探针自身超时通过 `native.connection_state=probe_timeout` 表示。 BUG-170
 
 ## 基准面角度的正负与位置
 
@@ -116,7 +116,7 @@ Creo 10.0.0.0 实测，默认 `flip=false`，`RIGHT` 面起始法向为 `(1, 0, 
 
 需要通过 `(−5.090109, −7.005933, 0)` 的平面时，先绕 `+Z` 转 `+54°`，再用第二个 `datum_plane` 沿旋转后的法向偏移 `−8.65981 mm`。把第一步角度换为 `−54°` 并使用相同偏移，得到镜像点 `(−5.090109, +7.005933, 0)`。
 
-外部报告曾用 `−54°` 得到正 Y 法向（原报告也记录该轴实测方向为 `−Z`），另有报告用 `+54°` 得到相同法向；本机在 Creo 10 已用 `−Z` 和 `+Z` 分别复现两种结果。轴方向足以解释这组差异，同一有向轴下两个 MCP 历史版本是否存在行为差异尚未对跑。 [BUG-094 实机与历史记录](work-items/BUG-094.md#2026-11-25-基准面角度与位置复核)
+外部报告曾用 `−54°` 得到正 Y 法向（原报告也记录该轴实测方向为 `−Z`），另有报告用 `+54°` 得到相同法向；本机在 Creo 10 已用 `−Z` 和 `+Z` 分别复现两种结果。轴方向足以解释这组差异，同一有向轴下两个 MCP 历史版本是否存在行为差异尚未对跑。 BUG-094 实机与历史记录
 
 ## 扫描（sweep）截面坐标系与偏差校验
 
@@ -380,7 +380,7 @@ python -m creo_mechdog.loft_chain_preflight examples/loft_preflight/cover_missed
 
 `creo_surface_loft`（`surface_loft`）已公开：2—32 个截面草图按提交顺序建一张边界混合曲面，两截面为直纹（`interpolation="straight"`），三截面及以上由内核拟合成一张光滑面，必须显式 `interpolation="smooth"`。`guides` 是可选第二方向：2—8 个草图、每条恰好一条非复合曲线、不得与截面重复；只给一条导线在校验层直接拒绝（实测单条 2DIR 曲线能建特征但不再生）。导线是否穿过截面由内核判定，不穿过就再生失败而不是被忽略。`creo_loft` 本身仍只接受 `mode="add"`，`mode="surface"`、`cut` 与 `new_body=true` 都在入队前拒绝，实体放样与曲面放样是两条独立路线。
 
-**`creation_route`（BUG-120）**：省略或传 `element_tree` 时保持上面的 2—32 截面、2—8 导线与边界条件语义。`resident_panel` 是 Creo 10 / release 42 的独立后端。0.28.0 的认证 profile 是 `creo10-bbl-candidate-2`（仅第一方向 2—8 个草图标签）；2026-11-19 起公开认证 profile 为 `creo10-bbl-candidate-3`（candidate-2 的超集，后者保留为独立认证记录）：第一方向 **2—8 个 MCP 自有草图标签**（每个标签一条开放非复合曲线），或把一个只在首/末的收敛点 `{"kind":"datum_point_feature","label":"..."}` 作为端点（每个放样最多一个）；可选第二方向 **2—8 条导线**；单次最多 **11 个位置**（7 曲线 + 1 点 + 3 导线的上限；已分别验收 7 曲线 + 3 导线 = 10 与 7 曲线 + 1 点 = 8）；2 截面直纹，3 截面及以上需 `interpolation="smooth"`；不接受边界条件或模板。**点与导线不能同时出现在一个特征里**：Creo 10 在该组合上选择成功后再生失败，所以点收敛段要作为共享末截面的第二个放样提交（两段式球鼻艏实例见 [BUG-120](work-items/BUG-120.md) T-D）。它需要已部署并注册的 panel callback（protocol 4 / loader ABI 2），缺 profile、部署不匹配或形式超出认证范围时在**提交前**拒绝（profile 没有 `second_direction_macro` 时，带 `guides` 的请求不会建作业），**不回退** `element_tree`。`creo10-bbl-candidate-1` 仍是未认证录制件，仅供开发驱动 `CREO_MECHDOG_PANEL_CANDIDATE` 使用。
+**`creation_route`（BUG-120）**：省略或传 `element_tree` 时保持上面的 2—32 截面、2—8 导线与边界条件语义。`resident_panel` 是 Creo 10 / release 42 的独立后端。0.28.0 的认证 profile 是 `creo10-bbl-candidate-2`（仅第一方向 2—8 个草图标签）；2026-11-19 起公开认证 profile 为 `creo10-bbl-candidate-3`（candidate-2 的超集，后者保留为独立认证记录）：第一方向 **2—8 个 MCP 自有草图标签**（每个标签一条开放非复合曲线），或把一个只在首/末的收敛点 `{"kind":"datum_point_feature","label":"..."}` 作为端点（每个放样最多一个）；可选第二方向 **2—8 条导线**；单次最多 **11 个位置**（7 曲线 + 1 点 + 3 导线的上限；已分别验收 7 曲线 + 3 导线 = 10 与 7 曲线 + 1 点 = 8）；2 截面直纹，3 截面及以上需 `interpolation="smooth"`；不接受边界条件或模板。**点与导线不能同时出现在一个特征里**：Creo 10 在该组合上选择成功后再生失败，所以点收敛段要作为共享末截面的第二个放样提交（两段式球鼻艏实例见 BUG-120 T-D）。它需要已部署并注册的 panel callback（protocol 4 / loader ABI 2），缺 profile、部署不匹配或形式超出认证范围时在**提交前**拒绝（profile 没有 `second_direction_macro` 时，带 `guides` 的请求不会建作业），**不回退** `element_tree`。`creo10-bbl-candidate-1` 仍是未认证录制件，仅供开发驱动 `CREO_MECHDOG_PANEL_CANDIDATE` 使用。
 
 已识别为 release 41 或 42 的会话中，`element_tree` 仅在当前执行器已有内核完成成功记录时开放。默认请求和 `accept_unverified_completion=true` 使用同一门槛。查询 `creo_capabilities` 可分别检查元素树准入与面板认证状态。
 
@@ -420,14 +420,14 @@ python -m creo_mechdog.loft_chain_preflight examples/loft_preflight/cover_missed
 - 回执 `boundary_conditions[]` 逐项回显 `boundary`、`condition`、`edge_id`、`surface_id`；写入的项另有 `status="written"`、`tnc_index`、`tan_cond_type`、`stretch`、`connect_chain="kernel_default"`。
 - 实测：两张 40×10 mm 竖直曲面带相距 20 mm，用两条顶边作截面、不加导线。自由时补面为 800 mm² 平面，与曲面带成 90°；两端 `tangent` 时补面成拱形，982.5888 mm²，包围盒 z 最高 15.12 mm，与两张曲面带分别 JOIN 后用 `creo_measure_surface_curvature` 测得接缝法向夹角均为 0.0°（`within_g1=true`）。
 
-**建面前网格预检（FEAT-101 3A/3B，`precheck`；两条路线共用，原生核心 `native/loft_precheck.h` 离线验证，实机证据见 [FEAT-101](work-items/FEAT-101.md)）**：请求带导线时，原生在特征尚未存在（面板路线：对话框尚未打开）时，按各路线已解析的真实几何采样截面与导线（曲线 `ProCurveXyzdataEval`、边 `ProEdgeXyzdataEval`；点截面保留位置不采样），检查每条导线是否与每个开放截面**恰好相交一次**、各导线穿过截面的**顺序是否一致**。
+**建面前网格预检（FEAT-101 3A/3B，`precheck`；两条路线共用，原生核心 `native/loft_precheck.h` 离线验证，实机证据见 FEAT-101）**：请求带导线时，原生在特征尚未存在（面板路线：对话框尚未打开）时，按各路线已解析的真实几何采样截面与导线（曲线 `ProCurveXyzdataEval`、边 `ProEdgeXyzdataEval`；点截面保留位置不采样），检查每条导线是否与每个开放截面**恰好相交一次**、各导线穿过截面的**顺序是否一致**。
 
 - 判定：最近距离 ≤ 0.5 mm（`tolerance_mm`，按模型单位换算为 `tolerance_native`）记一次相交，相邻采样段上的同一交点合并；折线报 0 次相交的对再用真实曲线做一次最小距离复核，擦边（相切）也算一次相交，不算漏交。漏交（`missed`）、多交（`multi_crossing`）、穿过顺序与截面顺序不一致（`mixed`）阻断；与多数导线方向相反（`reversed`）**只报告不阻断**：FEAT-101 3B 在本机 Creo 10 面板路线实测，同一条直线导线分别按正向与反向存储，放样得到的面在 400 个 UV 采样点、8 种 UV 朝向下最大偏差 0.0 mm、内部截线一致（`kernel_aligns_reversed_guide`），即内核按截面顺序自行对齐导线，因此该 finding 永远 `blocking=false`，`report.blocking` 也不因 `suggested_reverse` 非空而为真，`suggested_reverse` 仅作参考；全部导线同向（含全反向）同样不阻断。闭合截面（草图两曲线闭合轮廓，或采样端点重合）记 `closed_unchecked`、无法采样的曲线记 `unverified`，只列出不判定、不阻断。
 - 成功与失败记录都带 `precheck`：`summary`（`sections`/`guides`/`pairs`/`ok_pairs`/`missed_pairs`/`multi_crossing_pairs`/`closed_unchecked_pairs`/`unverified_pairs`/`findings`/`suggested_reverse`）、`orders[]`（每条导线的 `direction`=`forward|reverse|mixed|single|unknown`、`guide_parameters`、`section_numbers`、`section_order`、`reason`）、`findings[]`（`kind`、导线/截面序号与标签、`curve_id`/`feature_id`、`crossings`、`min_gap_mm`、`guide_t`/`section_t`、中文 `message`）、`suggested_reverse[]`（`index`/`number`，按请求的导线列表计）、`closed_unchecked[]`、`unverified[]`。完整记录另有逐对 `pairs[]`（`kind`、`crossings`、`min_gap_mm`、`hits[]` 含交点参数与 mm 坐标、`grazing`）；`creo_get_job` 紧凑视图与失败状态去掉 `pairs`。没有导线时 `status="skipped"`。
 - 阻断时作业以 `SURFACE_LOFT_PRECHECK_REJECTED` 失败，消息列出每条 finding 的中文文案与处置指引，例如 `第 2 条导线漏过第 2 个截面（最近距离 5.00 mm）`、`第 2 条导线与第 2 个截面相交 2 次（导线参数 t=0.40, 0.60）`、`第 2 条导线穿过截面的顺序为 2,3,1，与截面顺序不一致`；序号按请求里的截面/导线列表从 1 计（点截面占位）。此时不产生特征、面板未打开。`reversed` 不在其中：它出现在**成功**记录的 `findings[]`（`blocking=false`）里，文案为 `第 2 条导线方向（reverse）与第 1 条导线（forward）相反，不阻断（放样按截面顺序对齐导线）`，`orders[]` 如实记录该导线的 `direction="reverse"` 与 `section_order=[3,2,1]`，`suggested_reverse=[{index: 1, number: 2}]` 仍列出供调用方参考；作业照常放样、保存并重载验证。样条导线的存储方向由几何决定而非绘制点序（3B 样条组实测点序反转后存储方向与面均不变），因此想改变 `reversed` 报告只能改导线几何本身，但无需为此修改：面不受影响。元素树路线共用同一策略，但本机 Creo 10 的树路线放样本身无法完成 blend（BUG-135），其 reversed 行为未经实机验证。
 - **路线能力与相切边界（FEAT-101 3C）**：`resident_panel` 的录制序列只覆盖 Curves 页，没有 Constraints 页步骤，因此 `boundary_conditions` 与 `template` 在准入阶段（`surface_ops`）即被拒绝，消息为 `creation_route='resident_panel' does not accept boundary_conditions …`，不产生作业、面板不打开；本次实机复核确认 `refused=true`、`new_jobs=0`。相切边界只能走元素树路线（FEAT-065 M4），而本机 Creo 10 的元素树放样无法完成 blend（BUG-135），所以**本机无法获得相切边界**；能力声明见 `creo_capabilities` 的 `surface_loft.routes.resident_panel.capabilities`（`precheck=true`、`auto_reverse=false`、`guide_tangent=false`）与 `unsupported`。Constraints 页的控件名已在 Creo 资源中找到线索（`bbl_tanconds`、`BoundariesTbl`、`Ybbl_tanconds#edge_alignment@PANEL`），但仪表板属于 ODUI 功能区，本机合成输入无法点击、也无法通过 GUI 录制，故该原型停在“未验证”，不据此开放能力。
 
-`extrude(mode="surface")`、`revolve(mode="surface")`（含局部角度）以及曲面特征上的 `axis_pattern` 已有 Creo 10 报告方实机正证据；它们不替代多截面放样或 quilt 合并。`creo_quilt_merge` 自 0.19.0（FEAT-039 H03）起已公开：只支持两片相接/相交 quilt 的 JOIN，在 `target` 上原地重剪（`result_quilt_source="retrimmed_target_quilt"`）。**merge/mirror/trim 的结果在 BUG-143 起可由特征标签重新引用**：原生把该标签解析为操作实测的结果 quilt（同计划内），回执同时给出 `quilt_id`；无法唯一定位结果 quilt 时明确拒绝并附候选，不按 bbox 或最近 quilt 猜测。2026-11-21 本机 Creo 10 实机：`quilt_merge` 结果标签被同计划的 `solidify` 消费，`target_quilt_id=71`、体积 785.3981633974481 mm³、保存重载通过；`surface_fill` 标签同样可被引用（开放 quilt 被正确拒绝）。`creo_surface_loft` 的 `resident_panel` 路线自 2026-12-01（BUG-034）起同样登记放样标签：此前该路线从不登记别名，同计划 `trim` 与后续作业的 `thicken` 都报 `Unknown feature label`；修复后本机 Creo 10 实测同计划修剪 400 mm²、跨作业加厚 1600 mm³，均重载通过。该路线的放样记录同时给出保存重载后测得的 `surface_area_mm2`、`quilt_closed_native`、`feature_type`、`quilt_ids` 与 `has_solid_before`/`has_solid_after`（`outcome_measurement_source="saved_reloaded"`，同计划放样后再修剪时面积为修剪后的值）。标签别名按作业持有，**跨作业**应使用前一次回执发布的 `quilt_id`，或继续引用**原始 target** 的标签或几何 ID；旧版本解析 merge 特征标签会得到 `ProFeatureGeomitemVisit -4`（2026-11-10 Creo 10 上报，见 [BUG-115](work-items/BUG-115.md)）。修剪结果 quilt 通过特征标签再次引用、弯曲 quilt 的偏置距离读回与保留侧的几何判据仍未闭环；需要从当前模型的 `inspect_model(section="quilts")` 获取实际几何 ID，不能把请求值当成实测值。
+`extrude(mode="surface")`、`revolve(mode="surface")`（含局部角度）以及曲面特征上的 `axis_pattern` 已有 Creo 10 报告方实机正证据；它们不替代多截面放样或 quilt 合并。`creo_quilt_merge` 自 0.19.0（FEAT-039 H03）起已公开：只支持两片相接/相交 quilt 的 JOIN，在 `target` 上原地重剪（`result_quilt_source="retrimmed_target_quilt"`）。**merge/mirror/trim 的结果在 BUG-143 起可由特征标签重新引用**：原生把该标签解析为操作实测的结果 quilt（同计划内），回执同时给出 `quilt_id`；无法唯一定位结果 quilt 时明确拒绝并附候选，不按 bbox 或最近 quilt 猜测。2026-11-21 本机 Creo 10 实机：`quilt_merge` 结果标签被同计划的 `solidify` 消费，`target_quilt_id=71`、体积 785.3981633974481 mm³、保存重载通过；`surface_fill` 标签同样可被引用（开放 quilt 被正确拒绝）。`creo_surface_loft` 的 `resident_panel` 路线自 2026-12-01（BUG-034）起同样登记放样标签：此前该路线从不登记别名，同计划 `trim` 与后续作业的 `thicken` 都报 `Unknown feature label`；修复后本机 Creo 10 实测同计划修剪 400 mm²、跨作业加厚 1600 mm³，均重载通过。该路线的放样记录同时给出保存重载后测得的 `surface_area_mm2`、`quilt_closed_native`、`feature_type`、`quilt_ids` 与 `has_solid_before`/`has_solid_after`（`outcome_measurement_source="saved_reloaded"`，同计划放样后再修剪时面积为修剪后的值）。标签别名按作业持有，**跨作业**应使用前一次回执发布的 `quilt_id`，或继续引用**原始 target** 的标签或几何 ID；旧版本解析 merge 特征标签会得到 `ProFeatureGeomitemVisit -4`（2026-11-10 Creo 10 上报，见 BUG-115）。修剪结果 quilt 通过特征标签再次引用、弯曲 quilt 的偏置距离读回与保留侧的几何判据仍未闭环；需要从当前模型的 `inspect_model(section="quilts")` 获取实际几何 ID，不能把请求值当成实测值。
 
 ## 双边接缝的采样 G1
 
@@ -544,7 +544,7 @@ CLI 也可读取保存的质量回执或单接缝 `native_result.json`。输入�
 ### 几何选择、巡检与可用性约定（BUG-176 / FEAT-078 / FEAT-079 / BUG-177 / BUG-178）
 
 - **整圆棱边选择（BUG-176）**：Creo 将整圆拆分为两段半圆弧。在圆形边选择器（`center_mm` + `radius_mm` + 可选 `axis`）上设 `"full_circle": true` 可确定性选中该圆的最小边 ID（`round`/`chamfer` 会自动沿整圆传播）；若携带 `point_mm` 且点落在两段半圆弧的公共接缝/象限极值点上，同样确定性取最小边 ID（诊断输出 `seam_point_resolved=true`）；仅传 `point_mm` 的单点边选择器同时匹配有限直边与圆弧边。
-- **边的近点排序（FEAT-096）**：`creo_inspect_model(detail="full", section="edges", near=[x,y,z])` 按毫米边距排序。保存快照里的非直线、非圆弧实体边用 64 段折线算近点，结果标为 `curve_polyline`。每份快照最多采样 1024 条这类边。旧快照可用 `creo_refresh_model(write_back_snapshot=true)` 补采，再提交查询。`near_filter.skipped_edge_ids` 按快照顺序列出最多 512 条未计距边，`skipped_edge_ids_truncated=true` 表示还有 ID，`skipped_total` 仍是全部未计距条数。折线误差取决于曲率和采样分布，紧公差下可结合邻面与长度筛选。需要精确值时用 `creo_measure_edge_nearest(model_id, point, edges=None, limit=8, max_distance_mm=None, samples=64, local_minima_limit=4)`：它提交一个只读单通道作业，由 Toolkit 在边上按 `samples` 段均匀采样距离，对采样到的每个局部极小夹逼精化（每边最多列出 `local_minima_limit` 个）。搜索只对采样到的极小精确：复杂曲线上若更近的窄谷落在两个单调下降的采样点之间，会被漏掉，`local_minima` 只列找到的极小，不是“没有更近点”的保证；波动大的边提高 `samples`（上限 512）。`edges` 只接受 `{kind:'edge',id:N}`（裸整数或 `{id:N}` 提升为该形状），其它种类、小数/字符串/布尔 ID 或多余键在提交前拒绝，不会改写成别的边引用。回执每边给出 `distance_mm`、`nearest_point_mm`、`parameter`、`method`、`polyline_distance_mm` 与带符号的 `polyline_overestimate_mm`，以及 `kernel_param_eval` 内核对照；样条凹侧折线会低估（Creo 10 夹具实测约 0.005 mm），不能把快照折线值当作紧公差依据。[FEAT-096 实机记录](work-items/FEAT-096.md)
+- **边的近点排序（FEAT-096）**：`creo_inspect_model(detail="full", section="edges", near=[x,y,z])` 按毫米边距排序。保存快照里的非直线、非圆弧实体边用 64 段折线算近点，结果标为 `curve_polyline`。每份快照最多采样 1024 条这类边。旧快照可用 `creo_refresh_model(write_back_snapshot=true)` 补采，再提交查询。`near_filter.skipped_edge_ids` 按快照顺序列出最多 512 条未计距边，`skipped_edge_ids_truncated=true` 表示还有 ID，`skipped_total` 仍是全部未计距条数。折线误差取决于曲率和采样分布，紧公差下可结合邻面与长度筛选。需要精确值时用 `creo_measure_edge_nearest(model_id, point, edges=None, limit=8, max_distance_mm=None, samples=64, local_minima_limit=4)`：它提交一个只读单通道作业，由 Toolkit 在边上按 `samples` 段均匀采样距离，对采样到的每个局部极小夹逼精化（每边最多列出 `local_minima_limit` 个）。搜索只对采样到的极小精确：复杂曲线上若更近的窄谷落在两个单调下降的采样点之间，会被漏掉，`local_minima` 只列找到的极小，不是“没有更近点”的保证；波动大的边提高 `samples`（上限 512）。`edges` 只接受 `{kind:'edge',id:N}`（裸整数或 `{id:N}` 提升为该形状），其它种类、小数/字符串/布尔 ID 或多余键在提交前拒绝，不会改写成别的边引用。回执每边给出 `distance_mm`、`nearest_point_mm`、`parameter`、`method`、`polyline_distance_mm` 与带符号的 `polyline_overestimate_mm`，以及 `kernel_param_eval` 内核对照；样条凹侧折线会低估（Creo 10 夹具实测约 0.005 mm），不能把快照折线值当作紧公差依据。FEAT-096 实机记录
 - **模型列表（FEAT-103）**：`creo_list_models(status="failed")` 只显示失败记录，`status="ready"` 只显示就绪记录。分页须继续传相同 `status` 和 `detail`。
 - **巡检面积、包围盒与合并计数（FEAT-078）**：`creo_inspect_model` 摘要直接返回 `total_surface_area_mm2`、`bounding_box_mm`（`min`/`max`/`size`，零件与装配均支持）、`merged_counts`（将同轴拆半圆柱面与同圆拆半圆弧边分组计数）与 `counts_convention`；`detail="full", section="surfaces"` 逐面返回 `area_mm2`。
 - **多集圆角/倒角失败定位（FEAT-079）**：多引用 `round`/`chamfer` 再生失败时，原生在安全上限（前 20 集）内逐集探测并清理探针，失败回执输出 `failed_reference_index`、`failed_reference` 与 `round_failure`，事务仍完整回滚。
@@ -603,9 +603,9 @@ MCP 的 `Arc.dir` 是 **sketch-local 从 `start_angle` 到 `end_angle` 的扫掠
 | `scope.kind` | 只接受 `"bodies"` |
 | `scope.body_ids` | 1–100 个实体 ID，取自当前零件的 `creo_inspect_model` → `bodies[].id`；不得重复。接受 32 位正整数及 Creo 初始实体 ID `-5778`（0.35.8，BUG-150）。 |
 
-同一草图切除会作用到 `body_ids` 中的**每个**实体；全量和分页巡检在 `bodies[]` 返回 `cut_scope_id_eligible`，表示原始 `id` 是否满足作用域的格式要求。选择目标时还需核对 `state_name="active"` 和 `material=true`。初始实体在有材料和空体状态下都可能保有 `-5778`，执行器会在目标零件内按该 ID 查找活动实体，并由特征树回读确认实际选中 ID。见 [BUG-150](work-items/BUG-150.md)。
+同一草图切除会作用到 `body_ids` 中的**每个**实体；全量和分页巡检在 `bodies[]` 返回 `cut_scope_id_eligible`，表示原始 `id` 是否满足作用域的格式要求。选择目标时还需核对 `state_name="active"` 和 `material=true`。初始实体在有材料和空体状态下都可能保有 `-5778`，执行器会在目标零件内按该 ID 查找活动实体，并由特征树回读确认实际选中 ID。见 BUG-150。
 
-省略 `scope` 时行为不变，切除对全部实体生效。自 0.38.0（[FEAT-075](work-items/FEAT-075.md)）起，`scope` 同时支持 `depth_type="blind"` 与 `depth_type="through_all"`（含 `positive`、`negative`、`symmetric` 与初始实体 ID `-5778`）。以下组合仍在提交前拒绝，不产生作业：`kind` 不是 `bodies`、空的或重复的实体 ID、非 `cut` 模式、`new_body=true`、`revolve` 带 scope。多实体同孔示例：
+省略 `scope` 时行为不变，切除对全部实体生效。自 0.38.0（FEAT-075）起，`scope` 同时支持 `depth_type="blind"` 与 `depth_type="through_all"`（含 `positive`、`negative`、`symmetric` 与初始实体 ID `-5778`）。以下组合仍在提交前拒绝，不产生作业：`kind` 不是 `bodies`、空的或重复的实体 ID、非 `cut` 模式、`new_body=true`、`revolve` 带 scope。多实体同孔示例：
 
 ```json
 {"op": "extrude", "label": "bolt_hole", "sketch": "hole_profile", "mode": "cut",
@@ -619,7 +619,7 @@ MCP 的 `Arc.dir` 是 **sketch-local 从 `start_angle` 到 `end_angle` 的扫掠
 
 成功作业的该操作结果带 `scope_applied`：`requested_body_ids`、`applied_body_ids`（从创建后的特征树回读）、`source`、`query_code`、`non_target_bodies_unchanged`。`non_target_bodies_unchanged` 比较其余实体的面数与包围盒；任一侧查询无法完成时为 `null`，不会填 `true`。回读到的实体与请求不一致或特征中没有该选择时作业失败并回滚，错误码 `F08_SCOPE_RESOLVE_FAILED`；非目标实体发生变化时为 `F08_SCOPE_NON_TARGET_CHANGED`。
 
-本机实机验收（Creo 12.4.0.0）：两实体零件只切 body 52，body 90 的面数与包围盒不变，总体积 39214.6018 mm³（40000 − 250π），保存重载通过。装配内切除、三个以上实体与回读不匹配路径尚未实机验证，见 [DEV-081](work-items/DEV-081.md)。
+本机实机验收（Creo 12.4.0.0）：两实体零件只切 body 52，body 90 的面数与包围盒不变，总体积 39214.6018 mm³（40000 − 250π），保存重载通过。装配内切除、三个以上实体与回读不匹配路径尚未实机验证，见 DEV-081。
 
 ## 回转轴回显（revolve_axis）
 
@@ -637,7 +637,7 @@ MCP 的 `Arc.dir` 是 **sketch-local 从 `start_angle` 到 `end_angle` 的扫掠
 | `query_code` / `resolution` | 产出几何值的查询码与辅助证据（`feature_axis_query_code`、`axis_item_query_code`、`axis_surface_query_code`、`section_centerline_count`、`section_query_code`） |
 | `section_centerline_count` | 实测**用户中心线**根数。2026-10-30 修正计数口径：草图构建器必写的两条系统投影参考不再计入（此前一条用户线被计成 3），修复后一条用户线计 1 并给出 id；真实多中心线仍保留 `id=null`，不武断选第一条 |
 
-服务准入仍限一条草图中心线，因此「真实多用户中心线」夹具无法经本服务构造，需外部手工草绘模型；计数口径的验收记录见 [FEAT-008](work-items/FEAT-008.md)。
+服务准入仍限一条草图中心线，因此「真实多用户中心线」夹具无法经本服务构造，需外部手工草绘模型；计数口径的验收记录见 FEAT-008。
 
 ## 组件身份查询（list_components）
 
@@ -645,7 +645,7 @@ MCP 的 `Arc.dir` 是 **sketch-local 从 `start_angle` 到 `end_angle` 的扫掠
 
 `creo_remove_component(model_id=..., expected_revision=..., label="mount_a")` 接受插入时使用的装配标签。也可传 `component="mount_a"` 或 `component=特征ID`，两种字段任选其一。计划中的 `remove_component` 接受相同写法。
 
-label 永远不是身份：同名 label 可以存在于不同模型，删除重插后 label 不变但 feature_id 换新，因此求交只在同一模型身份内按 feature_id 进行。物理副本名 `c_<job>_<n>` 是原生身份，不做改写。组件身份投影及保存重载、删除重插后不误指已随 0.10.0 实机通过，见 [FEAT-023](work-items/FEAT-023.md)。
+label 永远不是身份：同名 label 可以存在于不同模型，删除重插后 label 不变但 feature_id 换新，因此求交只在同一模型身份内按 feature_id 进行。物理副本名 `c_<job>_<n>` 是原生身份，不做改写。组件身份投影及保存重载、删除重插后不误指已随 0.10.0 实机通过，见 FEAT-023。
 
 ## 圆角/倒角尺寸字段对照与部署核对（BUG-019）
 

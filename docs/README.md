@@ -5,7 +5,8 @@
 | 文档 | 用途 |
 | :--- | :--- |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | 开发者入口与当前开发边界 |
-| [BACKLOG.md](BACKLOG.md) / [BACKLOG_COMPLETED.md](BACKLOG_COMPLETED.md) | 唯一活跃工作台账 / 已完成台账归档 |
+| [CAPABILITY_MATRIX.md](CAPABILITY_MATRIX.md) | 按 9 大功能域整理的能力全景、已知边界与黑盒回归映射 |
+| [BACKLOG.md](BACKLOG.md) / [BACKLOG_COMPLETED.md](BACKLOG_COMPLETED.md) | 按功能域维护的轻量待办台账 / 已完成台账归档 |
 | [INSTALL.md](INSTALL.md) | 安装、环境配置与构建说明 |
 | [COMPATIBILITY.md](COMPATIBILITY.md) | Creo 版本与 Toolkit SDK 兼容边界 |
 | [REFERENCE_SYNTAX.md](REFERENCE_SYNTAX.md) | 建模计划、选择器与参考语法 |
@@ -16,14 +17,13 @@
 
 ## 2. 专题与门禁相关目录（受发布/单测门禁约束，勿随意改名或移动）
 
-- `release-notes/RELEASE_NOTES_<version>.md`、`releases/<version>.json`、`validation/RELEASE-<version>.md`、`development/RELEASE-POSTCHECK-2026-11-07.md`：由 `creo_mechdog.release_integrity` 与 `tests/unit/test_release_records.py` 强制校验。工作区主干仅保留当前次版本线（如 `0.82.x`）的发布记录、发布说明、交付快照与发布后核对段落。
-- `validation/`：仅保留当前次版本线的发布与实机验证记录；受 `pyproject.toml` Ruff 排除保护。
-- `work-items/`：活跃条目工作卡（与 `BACKLOG.md` 状态同步）。
+- `release-notes/RELEASE_NOTES_<version>.md`、`releases/<version>.json`、`validation/RELEASE-<version>.md`、`development/RELEASE-POSTCHECK-2026-11-07.md`：由 `creo_mechdog.release_integrity` 与 `tests/unit/test_release_records.py` 校验四道发布硬门禁。工作区主干仅保留当前正式版的发布记录与发布后核对段落，更早版本随裁剪归档至 Git 标签。
+- `validation/`：仅保留当前正式版的发布与实机验证记录；受 `pyproject.toml` Ruff 排除保护。
+- `work-items/`：仅按需保留复杂跨模块条目工作卡；日常小问题直接记入 `BACKLOG.md` 功能域表格，不再强迫建卡。
 
 ## 3. 历史版本与归档查阅
 
-- 更早版本（`v0.81.0` 及以前）的发布说明、交付快照、验收记录、历史反馈原件与发布后核对段落已从工作区主干移出，不再随源码包重复分发。
-- 完整历史原件永久保留在 Git 标签 `archive/pre-docs-cleanup-v0.82.1`（更早裁剪保留在 `archive/pre-docs-cleanup-v0.60.1`）以及各版本对应的 Git Tag / GitHub Release。
+- 截至 `v0.87.0` 及以前的历史发布说明、交付快照、验收记录、478 份历史工作卡与版本年代全量台账已从工作区主干裁剪，完整历史原件永久保存在 Git 标签 `archive/pre-feature-ledger-v0.87.1`（更早保留在 `archive/pre-docs-cleanup-v0.82.1` 与 `archive/pre-docs-cleanup-v0.60.1`）及对应 GitHub Release。
 
 ## 4. 防膨胀准入规范（后续开发遵守）
 

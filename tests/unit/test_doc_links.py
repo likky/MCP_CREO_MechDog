@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from creo_mechdog.doc_links import check_doc_links, discover_active_markdown
+from creo_mechdog.doc_links import check_doc_links, discover_active_markdown, extract_anchors
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -137,20 +137,23 @@ class DocLinksTest(unittest.TestCase):
 
     def test_backlog_has_no_duplicate_recent_entries_and_preserves_anchors(self):
         text = (ROOT / "docs" / "BACKLOG.md").read_text(encoding="utf-8")
-        for needle in (
-            "2026-11-27（0.48.2 PATCH）",
-            "2026-11-26（0.46.1 PATCH",
-            "2026-11-25：登记 [BUG-191]",
-            "2026-11-24 及更早历史动态已归档至",
-        ):
-            self.assertEqual(text.count(needle), 1, needle)
-        for anchor in (
-            '<a id="输入或规则待核实"></a>',
-            '<a id="未来能力候选"></a>',
-            '<a id="当前优先功能"></a>',
-            '<a id="workbuddy-030-全量实测问题映射"></a>',
-        ):
-            self.assertIn(anchor, text)
+        lines = text.splitlines()
+        in_recent = False
+        entries: list[str] = []
+        for line in lines:
+            stripped = line.strip()
+            if stripped == "## 近期动态":
+                in_recent = True
+                continue
+            if in_recent and stripped.startswith("## "):
+                break
+            if in_recent and stripped.startswith("- "):
+                entries.append(stripped)
+        self.assertGreaterEqual(len(entries), 1)
+        self.assertEqual(len(entries), len(set(entries)), entries)
+        anchors = extract_anchors(text)
+        for anchor in ("使用与计数", "近期动态", "历史资料"):
+            self.assertIn(anchor, anchors)
 
 
 if __name__ == "__main__":

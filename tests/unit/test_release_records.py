@@ -141,7 +141,7 @@ class ReleaseRecordGateTest(unittest.TestCase):
             problems = validate_release_records(VERSION, source, root=root)
             self.assertTrue(any("POSTCHECK" in problem for problem in problems))
 
-    def test_work_item_status_mismatch_is_rejected(self):
+    def test_claiming_delivered_while_backlog_developing_is_rejected(self):
         files = _fixture_files()
         files["docs/BACKLOG.md"] = (
             "# 台账\n\n"
@@ -153,56 +153,7 @@ class ReleaseRecordGateTest(unittest.TestCase):
             root = Path(temp)
             _write_tree(root, files)
             problems = validate_release_records(VERSION, root=root)
-            self.assertTrue(any("work card BUG-119" in problem for problem in problems))
-            self.assertTrue(any("卡首页" in problem for problem in problems))
-
-    def test_partial_backlog_with_delivered_card_is_rejected(self):
-        files = _fixture_files()
-        files["docs/BACKLOG.md"] = _partial_backlog()
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            _write_tree(root, files)
-            problems = validate_release_records(VERSION, root=root)
-            self.assertTrue(any("work card BUG-119" in problem for problem in problems))
-
-    def test_explained_mismatch_is_allowed(self):
-        files = _fixture_files()
-        files["docs/BACKLOG.md"] = _partial_backlog()
-        files[RECORD] = files[RECORD].replace(
-            "| 已交付 0.23.1 | 无 |", "| 已交付 0.23.1 | 整体卡仍有剩余 |"
-        )
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            _write_tree(root, files)
-            self.assertEqual(validate_release_records(VERSION, root=root), [])
-
-    def test_ledger_cell_mismatch_is_rejected(self):
-        files = _fixture_files()
-        files["docs/BACKLOG.md"] = _partial_backlog()
-        files["docs/work-items/BUG-119.md"] = (
-            f"# BUG-119 surface_loft 实体判定\n\n- 分类：部分交付 {VERSION}\n"
-        )
-        files[RECORD] = files[RECORD].replace(
-            f"| 已交付 {VERSION} | 已交付 {VERSION} | 无 |",
-            f"| 部分交付 {VERSION} | 已交付 {VERSION} | 无 |",
-        )
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            _write_tree(root, files)
-            problems = validate_release_records(VERSION, root=root)
-            self.assertTrue(any("主台账" in problem for problem in problems))
-
-    def test_release_table_mismatch_outside_release_rows_is_rejected(self):
-        files = _fixture_files()
-        files["docs/BACKLOG.md"] += (
-            "| [FEAT-066](work-items/FEAT-066.md) | P1 | 部分交付，剩余待规划 | 未排期 | 剩余。 |\n"
-        )
-        files["docs/work-items/FEAT-066.md"] = "# FEAT-066 b_spline\n\n- 分类：已交付 0.23.0\n"
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            _write_tree(root, files)
-            problems = validate_release_records(VERSION, root=root)
-            self.assertTrue(any("work card FEAT-066" in problem for problem in problems))
+            self.assertTrue(any("claims 已交付" in problem for problem in problems))
 
     def test_broken_release_note_link_is_rejected(self):
         files = _fixture_files()
@@ -249,17 +200,6 @@ class ReleaseRecordGateTest(unittest.TestCase):
             _write_zip(source, files)
             problems = validate_release_records(VERSION, source, root=root)
             self.assertTrue(any("broken local link" in problem for problem in problems))
-
-    def test_work_item_missing_from_card_is_rejected(self):
-        files = _fixture_files()
-        del files["docs/work-items/BUG-119.md"]
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            _write_tree(root, files)
-            problems = validate_release_records(VERSION, root=root)
-            self.assertTrue(
-                any("missing docs/work-items/BUG-119.md" in problem for problem in problems)
-            )
 
     def test_version_before_enforcement_skips_record_gate(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -457,15 +397,29 @@ class DeliverySnapshotGateTest(unittest.TestCase):
         self.assertTrue(any("交付版本" in problem for problem in problems))
         self.assertTrue(any("实际 Release" in problem for problem in problems))
 
-    def test_explanation_does_not_exempt_the_ledger(self):
+    def test_delivery_id_without_standalone_work_card_is_accepted(self):
+        files = _snapshot_files()
+        del files["docs/work-items/BUG-150.md"]
+        for key in (
+            f"docs/RELEASE_NOTES_{VERSION2}.md",
+            f"docs/validation/RELEASE-{VERSION2}.md",
+            "docs/BACKLOG.md",
+        ):
+            files[key] = (
+                files[key]
+                .replace("[BUG-150](../work-items/BUG-150.md)", "BUG-150")
+                .replace("[BUG-150](work-items/BUG-150.md)", "BUG-150")
+            )
+        self.assertEqual(self.run_gate(files), [])
+
+    def test_ledger_cell_wording_difference_is_allowed(self):
         files = _snapshot_files()
         record = f"docs/validation/RELEASE-{VERSION2}.md"
         files[record] = files[record].replace(
             f"| 已交付 {VERSION2} | 已交付 {VERSION2} | 无 | v{VERSION2} |",
-            f"| 已交付 {VERSION2} | 已完成 | 剩余范围见工作卡 | v{VERSION2} |",
+            f"| 已交付 {VERSION2} | 已完成 | 轻量台账措辞可简化 | v{VERSION2} |",
         )
-        problems = self.run_gate(files)
-        self.assertTrue(any("主台账" in problem for problem in problems))
+        self.assertEqual(self.run_gate(files), [])
 
     def test_archived_delivery_id_is_accepted(self):
         files = _snapshot_files()
@@ -478,10 +432,17 @@ class DeliverySnapshotGateTest(unittest.TestCase):
             f"| [BUG-150](work-items/BUG-150.md) | P1 | 已完成（{VERSION2} 交付） | "
             f"{VERSION2} | 已交付。 |\n"
         )
-        record = f"docs/validation/RELEASE-{VERSION2}.md"
-        files[record] = files[record].replace(
-            f"| 已交付 {VERSION2} | 已交付 {VERSION2} | 无 | v{VERSION2} |",
-            f"| 已交付 {VERSION2} | 已完成（{VERSION2} 交付） | 无 | v{VERSION2} |",
+        self.assertEqual(self.run_gate(files), [])
+
+    def test_batch_archived_delivery_id_is_accepted(self):
+        files = _snapshot_files()
+        files["docs/BACKLOG.md"] = files["docs/BACKLOG.md"].replace(
+            f"| [BUG-150](work-items/BUG-150.md) | P1 | 已交付 {VERSION2} | {VERSION2} "
+            "| 已交付。 |\n",
+            "",
+        )
+        files["docs/BACKLOG_COMPLETED.md"] += (
+            "| 历史归档：旧版本结项（BUG） | — | 已完成（历史归档） | <=0.87.1 | BUG-150 |\n"
         )
         self.assertEqual(self.run_gate(files), [])
 
@@ -511,29 +472,6 @@ class DeliverySnapshotGateTest(unittest.TestCase):
             f"{VERSION2} | 已交付。 |\n"
         )
         self.assertEqual(self.run_gate(files), [])
-
-    def test_pending_release_archived_delivery_id_still_requires_literal_ledger_cell(self):
-        files = _snapshot_files()
-        files["docs/BACKLOG.md"] = files["docs/BACKLOG.md"].replace(
-            f"| [BUG-150](work-items/BUG-150.md) | P1 | 已交付 {VERSION2} | {VERSION2} "
-            "| 已交付。 |\n",
-            "",
-        )
-        files["docs/BACKLOG_COMPLETED.md"] += (
-            f"| [BUG-150](work-items/BUG-150.md) | P1 | 已完成（{VERSION2} 交付） | "
-            f"{VERSION2} | 已交付。 |\n"
-        )
-        problems = self.run_gate(files)
-        self.assertTrue(any("主台账" in problem for problem in problems))
-
-    def test_out_of_table_developing_row_with_delivered_card_is_rejected(self):
-        files = _snapshot_files()
-        files["docs/BACKLOG.md"] += (
-            f"| [BUG-161](work-items/BUG-161.md) | P2 | 开发中 | {VERSION2} | 仍在开发。 |\n"
-        )
-        files["docs/work-items/BUG-161.md"] = f"# BUG-161\n\n- 分类：已交付 {VERSION2}\n"
-        problems = self.run_gate(files)
-        self.assertTrue(any("BUG-161" in problem for problem in problems))
 
     def test_packaged_record_does_not_claim_future_remote_verification(self):
         files = _snapshot_files()

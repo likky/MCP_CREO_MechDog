@@ -1,6 +1,6 @@
 # G5 曲面链路原生契约（surface_loft / project_curve / surface_trim）
 
-状态：**冻结**（Q07 交付，2026-11-01；S00 修订，2026-11-04）。关联条目：[FEAT-009](../work-items/FEAT-009.md)、[FEAT-039](../work-items/FEAT-039.md)、[FEAT-055](../work-items/FEAT-055.md)。消费方：Q08（surface_loft）、Q09（project_curve）、Q10（surface_trim）；S01–S08 按同名派工编号消费。
+状态：**冻结**（Q07 交付，2026-11-01；S00 修订，2026-11-04）。关联条目：FEAT-009、FEAT-039、FEAT-055。消费方：Q08（surface_loft）、Q09（project_curve）、Q10（surface_trim）；S01–S08 按同名派工编号消费。
 
 本文件是 Q08–Q10 的唯一接口依据。**未经本文件冻结的原生元素树、引用形态、测量字段和单位语义，三个任务都不得自行实现**；需要改动时先改本文件，再改代码。
 
@@ -215,7 +215,7 @@
 
 **实现状态（2026-11-07）：** 本节边界已按原样交付为 `surface_loft` / `creo_surface_loft`，Creo 12.4 实机验收见 §9.4；上表"首版明确拒绝"的各参数在 schema 层直接拒绝，不走原生降级。
 
-**2026-11-11 更正（FEAT-065）：** 上表前三行是 0.21.0 之前的首版口径，已被 [FEAT-065](../work-items/FEAT-065.md) 取代，原文保留不改。现行规则：`sections` 2—32 张，两截面直纹（`straight`），三截面以上是一张光滑面并写 `smooth`；可带 2—8 条第二方向导线；草图截面可以是两条曲线组成的一个闭合轮廓，也可引用已有曲线、边或首末收敛点（Creo 12.4.0.0 已实机验收）；只开放首/末截面的 `tangent`，曲率、法向和导线边界仍拒绝，见 §2.1a。
+**2026-11-11 更正（FEAT-065）：** 上表前三行是 0.21.0 之前的首版口径，已被 FEAT-065 取代，原文保留不改。现行规则：`sections` 2—32 张，两截面直纹（`straight`），三截面以上是一张光滑面并写 `smooth`；可带 2—8 条第二方向导线；草图截面可以是两条曲线组成的一个闭合轮廓，也可引用已有曲线、边或首末收敛点（Creo 12.4.0.0 已实机验收）；只开放首/末截面的 `tangent`，曲率、法向和导线边界仍拒绝，见 §2.1a。
 
 ### 3.2 project_curve
 
@@ -757,4 +757,4 @@ joined 缝 ⇒ `closed`；无任何成员缝 ⇒ `open` + `no_member_seam_candid
 
 驱动 `tools/test_surface_loft.py --live --confirm-session-usable` 22/22 检查通过。顺序约束：同一模型先 `thicken` 再 `surface_trim` 时 trim 创建返回 -1；加厚后的 quilt 不能再作为该 trim 的目标。
 
-未验证（随后续条目更新）：闭合、相切/曲率连续性、Creo 9/10 实机、字面 erase 后重载。≥3 截面、`smooth` 与第二方向导线已由 FEAT-065 M1/M2 在 Creo 12.4.0.0 实机验收并随 0.21.0 发布，现行范围见 §2.1 与 [FEAT-065](../work-items/FEAT-065.md)。
+未验证（随后续条目更新）：闭合、相切/曲率连续性、Creo 9/10 实机、字面 erase 后重载。≥3 截面、`smooth` 与第二方向导线已由 FEAT-065 M1/M2 在 Creo 12.4.0.0 实机验收并随 0.21.0 发布，现行范围见 §2.1 与 FEAT-065。

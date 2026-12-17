@@ -9,7 +9,7 @@
 ## 运行时边界与开发准入
 
 - **Toolkit 单通道**：通道忙碌时立即拒绝新提交（`isError=true`、`status="busy"`，携带 `blocking_job_id`/`blocking_model_id`/`blocking_operation` 与重试指引），不排队、不自动重试；已接受任务只轮询 `creo_get_job`。未新增队列前（参见 BUG-009）不要假设 FIFO 或容量保证。
-- **台账与指南**：以 `docs/DEVELOPMENT.md` 为开发入口、`docs/BACKLOG.md` 为唯一工作台账；功能/缺陷/整理在实现前登记固定 ID 与验收方式（复杂条目使用 `docs/templates/WORK_ITEM.md`）。先复现缺陷再修复，优先处理 P1 稳定性问题。Toolkit API 查证见 [中文开发指南](docs/development/CREO_TOOLKIT_GUIDE.md) 与 `.agents/skills/creo-mechdog-dev/SKILL.md`。
+- **台账与能力地图**：以 [开发入口](docs/DEVELOPMENT.md) 为流程入口、[功能能力地图](docs/CAPABILITY_MATRIX.md) 为 9 大建模域能力全景、[统一台账](docs/BACKLOG.md) 为轻量活跃待办（按功能域分组）；日常小缺陷/小改进直接记一行（不强迫建独立 `docs/work-items/<ID>.md`），仅复杂跨模块任务按需使用[工作卡模板](docs/templates/WORK_ITEM.md)。Toolkit API 查证见 [中文开发指南](docs/development/CREO_TOOLKIT_GUIDE.md) 与 `.agents/skills/creo-mechdog-dev/SKILL.md`。
 - **文档规范**：历史演进与背景说明见 [GOVERNANCE_HISTORY.md](docs/development/GOVERNANCE_HISTORY.md)；文档归档与防膨胀规则见 [docs/README.md](docs/README.md)。
 - **复杂自由曲面按需路由**：遇到复杂自由曲面需求（边界混合、可变截面扫描、曲面合并实体化等）时，先按需读取 `templates/recipes/`（或 `creo://recipes/{topic}`）对应配方，或调用 `creo_capabilities(category="surface")` 获取操作参数语法与版本边界。
 
@@ -23,8 +23,7 @@
 
 - **代码风格**：Python 4 空格缩进（`snake_case` / `PascalCase`，Ruff 配置见 `pyproject.toml`）；C++17 与 Toolkit 命名（`.clang-format`）；详见 `docs/development/CODING_STANDARD.md`。`docs/development/style-baseline.json` 仅记录历史存量，禁止新增诊断或自动重建；`docs/validation/` 历史反馈原件保持逐字节一致（已在 Ruff 排除）。
 - **单位与标签**：长度 mm，角度度；特征标签以小写字母开头，仅含小写字母、数字和下划线，最多 28 字符。
-- **单元测试**：`tests/unit/test_*.py`，修改校验或保护逻辑时补充回归用例。修改原生代码后需运行对应 `tools/test_*.py`，确认几何断言与 `saved_file_reloaded_and_verified=true`。证据须记录提交号、dirty 状态、源码指纹、命令、环境与未测范围，不得用历史证据替代当前验证。
-- **WorkBuddy 黑盒约定**：用户提到“WorkBuddy 测试”或索要测试提示词时，指通过 WorkBuddy 直接调用已连接 MCP 工具做黑盒验收——不查看/修改源码，不执行本地 `tools/test_*.py`、`dev_check.py`、单测或源码探针，不读本机配置补齐细节；无法由 MCP 观察的内部机制记为“未验证”。开发者测试与 WorkBuddy 验收分别记录，互不替代。
+- **单元测试与验收口径（DEV-140）**：`tests/unit/test_*.py`，修改校验或保护逻辑时补充回归用例；修改原生代码或建模逻辑后运行对应 `tools/test_*.py` 或 `tools/blackbox/` 公开 MCP 黑盒场景，确认 `saved_file_reloaded_and_verified=true`。**取消 WorkBuddy 人工黑盒抽检与 Creo 9/12.4 跨版本对照门槛**：本机自动化门禁（`tools/dev_check.py` + `tools/blackbox/` / Creo 10 实机）与 AI Agent 实际建新模型视觉/几何合理即可闭环结项，其他环境收到具体真实反馈再新开缺陷跟踪。
 
 ## 沟通与汇报风格（白话总结优先）
 
@@ -37,9 +36,9 @@
 ## 提交、合入 main 与 Release（项目全局）
 
 - 开发使用 `codex/<条目>-<主题>` 短分支，提交标题指明条目 ID 与变更。能力变化同步更新文档。
-- 合入或直接提交 `main` 的代码、工程配置与门禁消费的元数据（版本标识、`docs/releases/*.json`、种子记录、主台账状态/目标版本单元格、工作卡首页状态行、README 当前版本段）必须同流程发布新版本 GitHub Release，并核对远端提交、标签、附件及 SHA256；纯叙述文档满足[文档直通](docs/development/RELEASING.md)条件（仅 `.md`、`docs:` 前缀、不动版本标识、提交后 `check_release_records --post-release` 与 `check_backlog_counts` 通过）的可直接提交 `main`，不发版。版本以 `version.py` 为准；准备、验收及收尾见[发布流程](docs/development/RELEASING.md)。
+- 合入或直接提交 `main` 的代码、工程配置与门禁消费的元数据（`version.py`、`docs/releases/*.json`、`docs/seed_package.json`、`docs/seed_manifest.json` / `seed_library/seed_manifest.json`、发布说明/记录、README 当前版本段）必须同流程发布新版本 GitHub Release，守住四道硬安全门禁（版本元数据一致、种子 SHA256 与四附件、全量单测报告绑定、源码包解压 golden 冒烟，不再强制独立工作卡文件与字面主台账单元格同步）；纯叙述文档满足[文档直通](docs/development/RELEASING.md)条件的可直接提交 `main` 不发版。版本以 `version.py` 为准；准备、验收及收尾见[发布流程](docs/development/RELEASING.md)。
 
 ## 配置、许可与本机实机常设授权
 
 - `config.json`、`client-config.json`、`native/constants.inc`（由 `tools/generate_constants.py` 生成）不得提交或进入发布包；保留第三方许可，不提交 PTC SDK/许可数据（DEV-092 `references/creo13.4.0.0-sdk/` 仅作本地查证例外，见 [GOVERNANCE_HISTORY.md](docs/development/GOVERNANCE_HISTORY.md)）。
-- **本机实机常设授权（2026-11-19）**：无需逐次确认，即可新建 Toolkit 连接、启动/重启 Creo 与 nmsd、结束卡死或异常 Creo/worker 进程（先确认无残留 worker 并记录原因）、清理残留 `toolkit.lock` 与 `unknown` 保护状态、编译执行器、建模、GUI 操作及几何/保存重载验收；不得删除或改写用户模型与已发布远端产物（Git Tag / GitHub Release）。工作区主干仅保留当前次版本线的发布与验证记录，历史版本原件通过 Git 标签 `archive/pre-docs-cleanup-v0.82.1`（更早的 `archive/pre-docs-cleanup-v0.60.1`）与对应 Release 追溯。
+- **本机实机常设授权（2026-11-19）**：无需逐次确认，即可新建 Toolkit 连接、启动/重启 Creo 与 nmsd、结束卡死或异常 Creo/worker 进程（先确认无残留 worker 并记录原因）、清理残留 `toolkit.lock` 与 `unknown` 保护状态、编译执行器、建模、GUI 操作及几何/保存重载验收；不得删除或改写用户模型与已发布远端产物（Git Tag / GitHub Release）。工作区主干仅保留当前正式版的发布记录与极简工作卡，历史版本卡、`0.87.0` 及以前记录均通过 Git 标签 `archive/pre-feature-ledger-v0.87.1`（更早 `archive/pre-docs-cleanup-v0.82.1`、`archive/pre-docs-cleanup-v0.60.1`）与对应 Release 追溯。

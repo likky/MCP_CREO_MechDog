@@ -696,24 +696,29 @@ def _declared_version(text: str) -> str | None:
     return None
 
 
+def _row_matches_work_id(text: str, work_id: str) -> bool:
+    return bool(re.search(rf"\b{re.escape(work_id)}\b", text))
+
+
 def _work_item_status(backlog: str, work_id: str) -> str | None:
     """The status cell of ``work_id``'s table row in the main backlog."""
     for line in backlog.splitlines():
         stripped = line.strip()
         if not stripped.startswith("|"):
             continue
-        cells = [cell.strip() for cell in stripped.strip("|").split("|")]
-        if len(cells) < 3 or f"[{work_id}]" not in cells[0]:
+        cells = _split_row(stripped)
+        if len(cells) < 3 or _is_separator(cells):
+            continue
+        if not _row_matches_work_id(cells[0], work_id):
             continue
         return cells[2]
     return None
 
 
-#: Delivery-state vocabulary shared by the backlog, the work cards and the
-#: per-ID table. Only these classes may be compared; a technical phrase such as
+#: Delivery-state vocabulary shared by the backlog and the per-ID table.
+#: Only these classes may be compared; a technical phrase such as
 #: "已实现并实机验收" is not a delivery claim and stays ``other``.
 _PARTIAL_MARKERS = ("部分交付", "待验收", "待复现", "已有修复", "观察中", "待核实")
-_EXPLANATION_NONE = ("", "—", "-", "无", "无。")
 
 
 def _status_class(text: str) -> str:
@@ -781,27 +786,6 @@ def _cell(header: list[str], cells: list[str], *names: str) -> str:
         if any(name in title for name in names) and index < len(cells):
             return cells[index]
     return ""
-
-
-def _card_summary(card: str) -> str:
-    for line in card.splitlines()[:12]:
-        if "分类：" in line:
-            return line.strip()
-    return ""
-
-
-def _card_status(card: str) -> str:
-    """The bold status token on the card's ``分类：`` line.
-
-    Card summaries continue with evidence sentences that often contain
-    "已交付" for a sub-item; reading the whole line would misclassify a
-    ``待复现`` card as delivered.
-    """
-    summary = _card_summary(card)
-    if not summary:
-        return ""
-    match = re.search(r"\*\*([^*]+)\*\*", summary)
-    return match.group(1) if match is not None else summary.split("。", 1)[0]
 
 
 def _delivery_snapshot(version: str, read) -> dict | None:
@@ -875,6 +859,7 @@ def release_delivery_ids(version: str, read) -> set[str]:
 
 def _archived_status(archive: str, work_id: str) -> str | None:
     """The status cell of ``work_id`` in the completion archive, or ``None``."""
+    batch_rows: list[tuple[str, str]] = []
     for line in archive.splitlines():
         stripped = line.strip()
         if not stripped.startswith("|"):
@@ -882,9 +867,13 @@ def _archived_status(archive: str, work_id: str) -> str | None:
         cells = _split_row(stripped)
         if len(cells) < 3 or _is_separator(cells):
             continue
-        if f"[{work_id}]" not in cells[0]:
-            continue
-        return cells[2]
+        if _row_matches_work_id(cells[0], work_id):
+            return cells[2]
+        if cells[0].startswith("历史归档"):
+            batch_rows.append((stripped, cells[2]))
+    for stripped, status in batch_rows:
+        if _row_matches_work_id(stripped, work_id):
+            return status
     return None
 
 
@@ -1081,24 +1070,6 @@ def _distribution_problems(read, origin: str) -> list[str]:
     return problems
 
 
-def _backlog_rows(backlog: str) -> list[tuple[str, list[str]]]:
-    """``[ID](work-items/...)`` rows of the main backlog with at least 3 cells."""
-    rows: list[tuple[str, list[str]]] = []
-    for line in backlog.splitlines():
-        stripped = line.strip()
-        if not stripped.startswith("|"):
-            continue
-        cells = _split_row(stripped)
-        if len(cells) < 3 or _is_separator(cells):
-            continue
-        if "work-items/" not in cells[0]:
-            continue
-        match = re.search(r"\[([A-Z]+-\d+)\]", cells[0])
-        if match is not None:
-            rows.append((match.group(1), cells))
-    return rows
-
-
 def _record_problems(
     text: str,
     version: str,
@@ -1178,12 +1149,14 @@ def _link_problems(text: str, origin: str, base_dir: str, exists) -> list[str]:
 
 
 def _work_item_problems(version: str, record: str, read, origin: str) -> list[str]:
-    """Cross-check the release's per-ID table and every active delivery row.
+    """Cross-check the release's per-ID table against delivery snapshot and ledgers.
 
-    From the first version with a frozen delivery snapshot the table's ID set
-    must equal that snapshot, its ``交付版本``/``实际 Release`` columns must name
-    this release, and a difference note may no longer excuse a literal main
-    ledger mismatch. IDs already moved to the completion archive stay valid.
+    When a frozen delivery snapshot exists, the table's ID set must equal that
+    snapshot, its ``交付版本`` / ``实际 Release`` columns must name this release,
+    every listed ID must appear in ``docs/BACKLOG.md`` or ``docs/BACKLOG_COMPLETED.md``,
+    and rows claiming delivery must not remain ``developing`` / ``unplanned`` in
+    the ledgers. Standalone ``docs/work-items/<ID>.md`` files and literal
+    ``主台账`` cell wording duplication are not required (DEV-140).
     """
     backlog = read("docs/BACKLOG.md")
     if backlog is None:
@@ -1217,18 +1190,6 @@ def _work_item_problems(version: str, record: str, read, origin: str) -> list[st
                 f"{origin}: {work_id} is missing from docs/BACKLOG.md and {COMPLETION_ARCHIVE}"
             )
             continue
-        card = read(f"docs/work-items/{work_id}.md") or read(
-            f"docs/archive/work-items/{work_id}.md"
-        )
-        if card is None:
-            problems.append(f"{origin}: missing docs/work-items/{work_id}.md")
-            continue
-        if archived_status is None and version not in "\n".join(card.splitlines()[:12]):
-            problems.append(
-                f"{origin}: docs/work-items/{work_id}.md first 12 lines do not mention {version}"
-            )
-        explanation = _cell(header, cells, "差异说明")
-        explained = explanation.strip() not in _EXPLANATION_NONE
         backlog_class = _status_class(status)
         if snapshot is not None:
             delivery = _cell(header, cells, "交付版本")
@@ -1244,42 +1205,6 @@ def _work_item_problems(version: str, record: str, read, origin: str) -> list[st
                     f"{origin}: {work_id} is archived as {archived_status!r}, which is not a "
                     "delivered class; an unknown state is never read as delivered"
                 )
-        if archived_status is None:
-            for title in ("技术状态", "卡首页"):
-                value = _cell(header, cells, title)
-                if not value or _status_class(value) == "other":
-                    continue
-                if _status_class(value) != backlog_class and not explained:
-                    problems.append(
-                        f"{origin}: {work_id} {title} {value!r} differs from "
-                        f"docs/BACKLOG.md {status!r}"
-                    )
-            summary = _card_summary(card)
-            if not summary:
-                problems.append(
-                    f"{origin}: docs/work-items/{work_id}.md has no '分类：' line in its first "
-                    "12 lines"
-                )
-            elif _status_class(_card_status(card)) != backlog_class and not explained:
-                problems.append(
-                    f"{origin}: work card {work_id} says {summary!r} but docs/BACKLOG.md "
-                    f"says {status!r}"
-                )
-        # A note may explain a conservative status-class difference, never an
-        # identity/version/link error: the main ledger cell stays literal.
-        ledger_cell = _cell(header, cells, "主台账")
-        post_release_archived = (
-            archived_status is not None
-            and snapshot is not None
-            and snapshot["remote_verification"] == "verified"
-            and backlog_class in ("delivered", "partial")
-        )
-        ledger_excused = (explained and snapshot is None) or post_release_archived
-        if ledger_cell and ledger_cell.strip() != status.strip() and not ledger_excused:
-            problems.append(
-                f"{origin}: {work_id} 主台账 cell {ledger_cell!r} differs from "
-                f"{_ledger_name(archived_status)} {status!r}"
-            )
         if f"已交付 {version}" in " | ".join(cells) and backlog_class in (
             "developing",
             "unplanned",
@@ -1301,41 +1226,7 @@ def _work_item_problems(version: str, record: str, read, origin: str) -> list[st
                 f"{origin}: per-ID table lists id(s) {extra} that are not in the frozen "
                 f"delivery set {snapshot['path']}"
             )
-    for work_id, cells in _backlog_rows(backlog):
-        if work_id in checked:
-            continue
-        status = cells[2]
-        backlog_class = _status_class(status)
-        if backlog_class not in ("partial", "delivered", "developing", "unplanned"):
-            continue
-        card = read(f"docs/work-items/{work_id}.md") or read(
-            f"docs/archive/work-items/{work_id}.md"
-        )
-        if card is None:
-            if backlog_class in ("partial", "delivered"):
-                problems.append(
-                    f"{origin}: docs/work-items/{work_id}.md is missing for a {status!r} row"
-                )
-            continue
-        summary = _card_summary(card)
-        if not summary:
-            continue
-        card_class = _status_class(_card_status(card))
-        if backlog_class in ("partial", "delivered") and card_class != backlog_class:
-            problems.append(
-                f"{origin}: work card {work_id} says {summary!r} but docs/BACKLOG.md "
-                f"says {status!r}"
-            )
-        elif backlog_class in ("developing", "unplanned") and card_class == "delivered":
-            problems.append(
-                f"{origin}: work card {work_id} says {summary!r} but docs/BACKLOG.md still "
-                f"says {status!r}"
-            )
     return problems
-
-
-def _ledger_name(archived_status: str | None) -> str:
-    return COMPLETION_ARCHIVE if archived_status is not None else "docs/BACKLOG.md"
 
 
 def _version_problems(version: str, read, origin: str) -> list[str]:

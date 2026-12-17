@@ -87,10 +87,9 @@ class TestAcceptanceTriage(unittest.TestCase):
     def test_real_backlog_counts_match_backlog_counts_tool(self) -> None:
         backlog_text = (REPO_ROOT / "docs" / "BACKLOG.md").read_text(encoding="utf-8")
         counts = summarize(backlog_text)
-        expected = (
-            counts["actual_categories"]["已有修复但待验收"]
-            + counts["actual_categories"]["部分交付，剩余待验收"]
-        )
+        expected = counts["actual_categories"].get("已有修复但待验收", 0) + counts[
+            "actual_categories"
+        ].get("部分交付，剩余待验收", 0)
         report = triage_backlog(backlog_text)
         self.assertEqual(report["total_pending_acceptance"], expected)
 

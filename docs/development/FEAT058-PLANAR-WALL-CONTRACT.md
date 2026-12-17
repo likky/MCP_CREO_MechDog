@@ -1,6 +1,6 @@
 # FEAT-058 原生矩形平面壁契约（sheetmetal_planar_wall / resize_sheetmetal_planar_wall）
 
-状态：**冻结（实机已验收，2026-11-04；2026-11-06 增补 `origin`，实机 112/112）**。关联条目：[FEAT-058](../work-items/FEAT-058.md)、BUG-032、FEAT-014。实现：`native/planar_wall.{h,cpp}`、`src/creo_mechdog/native_planar_wall.py`、`server_parts/tools_sheetmetal.py`。
+状态：**冻结（实机已验收，2026-11-04；2026-11-06 增补 `origin`，实机 112/112）**。关联条目：FEAT-058、BUG-032、FEAT-014。实现：`native/planar_wall.{h,cpp}`、`src/creo_mechdog/native_planar_wall.py`、`server_parts/tools_sheetmetal.py`。
 
 本文件是这两个算子的唯一接口依据：元素树、方向语义、测量字段、拒绝条件和"已验证 / 未验证"边界都以本文件为准，需要改动时先改本文件、再改代码。
 

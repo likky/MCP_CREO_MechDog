@@ -72,16 +72,16 @@
   `accept_unverified_completion=true` 时会再尝试用创建树 `ProFeatureWithoptionsRedefine`
   （返回 -1）与 `ProSolidRegenerate`（返回 0），`ProFeatureIsIncomplete` 仍为 true、
   quilt 0，作业以 `SURFACE_LOFT_ACCEPT_INCOMPLETE` 失败并清理新模型，不再把空特征
-  当成功。见 [BUG-135](work-items/BUG-135.md)。
+  当成功。见 BUG-135。
 - **resident_panel 路线可用**：同一宿主上真实界面回放成功（作业
   `7bb73fa98a764818843e85c2e9220b3a`，模型 `acc_panel_20261120g`，rev 1，quilt 60 /
   feature 54，面积 1052.4223235864151 mm²，单面，`saved_file_reloaded_and_verified=true`，
   `exit_observation.closed=true`）；`blend_model_display`/`blend_window_get`/
   `blend_window_current_set`/`blend_window_activate` 与 `ProMdlCurrentGet` 均为 0，
-  不再出现 -8。见 [BUG-134](work-items/BUG-134.md)。
+  不再出现 -8。见 BUG-134。
 - **装配约束文案**：`mate_offset` 用圆柱面被拒且文案写 `mate_offset needs a real
   plane`；`insert` 用平面仍被拒并要求 `PRO_SRF_CYL`；`csys` 不受该检查影响。见
-  [BUG-136](work-items/BUG-136.md)。
+  BUG-136。
 - **未验证**：Creo 12.4 复测、Creo 9 运行期、element_tree 成功路径（任何宿主）、
   Arm7 原模型。
 
@@ -94,7 +94,7 @@
   返回 0，但 `ProFeatureElemtreeExtract` 返回 `-18`、`feature_incomplete=true`；
   两个提取器均拒绝，`ProElemtreeVerify=-2`，GUI 手工创建同类特征同样失败。
   这不属于 Python 计划、曲线引用或门禁编译问题，该宿主内核不支持回读，**不得
-  据此宣称 Creo 10 运行期可用**。见 [BUG-120](work-items/BUG-120.md)。
+  据此宣称 Creo 10 运行期可用**。见 BUG-120。
 - **0.23.2 披露口径**：失败回执新增 `extract_unsupported`、
   `kernel_completion="unsupported"`、`kernel_evidence`（`release_numeric`、
   `create_code`、`extract_code`、`feature_incomplete`）与
@@ -115,7 +115,7 @@
   `ProElemId.h`。因此 `surface_loft` / `surface_boundary_fill` 的门禁从
   `__has_include(<Probbl.h>)` 改为 `MECHDOG_HAS_BNBLN_TREE`（五个元素 ID 必须
   同时存在）；缺 `Probbl.h` 时用文档值 11 兜底
-  `PRO_E_DTM_SRF_TYPE_BND_BLEND`。见 [DEV-082](work-items/DEV-082.md)。
+  `PRO_E_DTM_SRF_TYPE_BND_BLEND`。见 DEV-082。
 - **支持/未验证**：Creo 12.4 上 `bridge.py build` 成功，`surface_loft` 仍报
   `compiled`，`tools/live_tests/test_surface_loft_guides.py --live` 全 PASS。Creo 10 的
   **运行期**元素树再生、`surface_boundary_fill` 回执与非平面边界仍未经本机
@@ -149,7 +149,7 @@
 
 ## 2026-11-22：初始实体的切除作用域（BUG-150，0.35.8）
 
-Creo 10.0.0.0 / release 42 的初始实体可返回 `id=-5778`。拉伸切除的 `scope.body_ids` 支持当前零件内的该活动实体。单体有无作用域均实测去料 800 mm³，双体的非目标体保持，重载后元素树保留 `PRO_BODY/-5778`。正 ID 的原有功能实测通过。其余版本及原护卫舰无作用域失败待复现。[BUG-150 验收](work-items/BUG-150.md#修复后实机验收)
+Creo 10.0.0.0 / release 42 的初始实体可返回 `id=-5778`。拉伸切除的 `scope.body_ids` 支持当前零件内的该活动实体。单体有无作用域均实测去料 800 mm³，双体的非目标体保持，重载后元素树保留 `PRO_BODY/-5778`。正 ID 的原有功能实测通过。其余版本及原护卫舰无作用域失败待复现。BUG-150 验收
 
 ## 2026-11-10：选择性切除作用域（DEV-081/F08，0.20.0）
 
@@ -159,7 +159,7 @@ Creo 10.0.0.0 / release 42 的初始实体可返回 `id=-5778`。拉伸切除的
 
 **运行期失败并回滚**：实体不存在或无料、特征未携带所请求作用域 → `F08_SCOPE_RESOLVE_FAILED`；非目标实体面数或包围盒变化 → `F08_SCOPE_NON_TARGET_CHANGED`。
 
-**未验证**：装配内切除、三个以上实体、非目标实体新增或消失、查询不完整导致 `non_target_bodies_unchanged=null` 的真实路径、回读不匹配路径，以及 compact 32 KiB 预算下 `scope_applied` 是否被裁；Creo 9/10 未复测。证据见 [DEV-081](work-items/DEV-081.md)。
+**未验证**：装配内切除、三个以上实体、非目标实体新增或消失、查询不完整导致 `non_target_bodies_unchanged=null` 的真实路径、回读不匹配路径，以及 compact 32 KiB 预算下 `scope_applied` 是否被裁；Creo 9/10 未复测。证据见 DEV-081。
 
 ## 历史版本边界（摘要）
 

@@ -52,8 +52,8 @@ inspect 拒绝时除文本 `reason` 外携带稳定 `reason_code`（`unsupported
 
 收养元数据读取有 16 MiB 预算（BUG-076 定位诊断）：超限返回稳定原因码 `ADOPTION_METADATA_BUDGET_EXCEEDED`（同步错误为同一 JSON 文本与 structuredContent），携带 `metadata_kind`（native_result/model_registry/evidence_token/commit_journal 四类读取之一）、服务内相对路径、`actual_bytes`/`budget_bytes`、`failed_stage`、job/model 标识与恢复指引。失败预检 job 保留结构化诊断与超限文件本体供定位；错误收尾与轮询遇二次超限不覆盖原始诊断（`failure_read_budget_exceeded`/`commit_read_budget_exceeded` 附注）；预算错误不重放 native、不清保护。预检后段（来源核验/冲突扫描/令牌发布）失败在预检 job 上标注 `failed_stage`。不通过提高限额、跳过登记或删减核验消除报错；取得原环境超限文件类别后按对应读取路径精修。
 
-[BUG-072](work-items/BUG-072.md) 涉及的单位语义修正在该工作卡中跟踪：inspection.units为查询到的模型长度单位，未知时为null，units_query_code保留查询诊断；只有确认毫米且数值有限时才提供volume_mm3。非毫米/未知单位的两层volume_mm3均为null，volume_query_code=0不代表已换算成mm³。坐标、半径等仍采用所示模型长度单位，不扩大非毫米接管支持。旧连接器可能仍返回原生体积误标mm³，需按本页入口核对启动身份后再采用新语义。
+BUG-072 涉及的单位语义修正在该工作卡中跟踪：inspection.units为查询到的模型长度单位，未知时为null，units_query_code保留查询诊断；只有确认毫米且数值有限时才提供volume_mm3。非毫米/未知单位的两层volume_mm3均为null，volume_query_code=0不代表已换算成mm³。坐标、半径等仍采用所示模型长度单位，不扩大非毫米接管支持。旧连接器可能仍返回原生体积误标mm³，需按本页入口核对启动身份后再采用新语义。
 
 未确认模型不能普通建模或通过accept_saved/live绕过确认。需要放弃时使用 `creo_reconcile_model` 的inspect→`abandon_new`，保留文件和审计。派发后结果不确定则保持保护，先查询原job，不重交建模计划、不修改登记或清锁。单一Toolkit通道busy立即拒绝，受理后只轮询。
 
-实测范围见 [FEAT-042 工作卡](work-items/FEAT-042.md)；Creo13外部环境未验收。开发者检查与WorkBuddy黑盒场景分别留证。
+实测范围见 FEAT-042 工作卡；Creo13外部环境未验收。开发者检查与WorkBuddy黑盒场景分别留证。
