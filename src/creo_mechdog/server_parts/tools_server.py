@@ -283,9 +283,16 @@ def _enforce_capabilities_query_budget(result: dict[str, Any]) -> dict[str, Any]
         for item in tools_list:
             if isinstance(item, dict):
                 item.pop("summary", None)
+    recipes_list = result.get("recipes")
+    if isinstance(recipes_list, list):
+        slim_recipe_keys = ("topic", "title", "resource_uri")
+        result["recipes"] = [
+            {k: item[k] for k in slim_recipe_keys if k in item} if isinstance(item, dict) else item
+            for item in recipes_list
+        ]
     result["truncated"] = True
     result["truncation_note"] = (
-        "Query trimmed verbose family/tool summaries to fit the 32 KiB budget."
+        "Query trimmed verbose family/tool/recipe summaries to fit the 32 KiB budget."
     )
     if serialized_size(result) <= RESPONSE_BUDGET:
         return result
@@ -300,14 +307,24 @@ def _enforce_capabilities_query_budget(result: dict[str, Any]) -> dict[str, Any]
                     if isinstance(field, dict):
                         field.pop("description", None)
     result["truncation_note"] = (
-        "Query trimmed verbose family/tool summaries and field descriptions to fit the 32 KiB budget."
+        "Query trimmed verbose family/tool/recipe summaries and field descriptions to fit the 32 KiB budget."
     )
     if serialized_size(result) <= RESPONSE_BUDGET:
         return result
 
-    # Stage 1.75 (FEAT-180): the boundary highlights are supplementary prose;
-    # cap them before the ``fields`` parameter syntax is sacrificed. The note
-    # is set first so its bytes count toward the fit the cap loop enforces.
+    # Stage 1.75 (FEAT-180): drop supplementary family ``scope`` prose and cap
+    # boundary highlights before the ``fields`` parameter syntax is sacrificed.
+    if isinstance(families, dict):
+        for fam in families.values():
+            if isinstance(fam, dict):
+                fam.pop("scope", None)
+    if serialized_size(result) <= RESPONSE_BUDGET:
+        result["truncation_note"] = (
+            "Query trimmed verbose family/tool/recipe summaries and field descriptions to fit the 32 KiB budget."
+        )
+        if serialized_size(result) <= RESPONSE_BUDGET:
+            return result
+
     result["truncation_note"] = (
         "Query exceeded 32 KiB budget; pass a narrower category or keyword for full field details."
     )

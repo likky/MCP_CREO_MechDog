@@ -55,6 +55,13 @@ class CapabilitiesHighlightTests(unittest.TestCase):
         surface = self._query(keyword="surface")
         self.assertLessEqual(serialized_size(surface), RESPONSE_BUDGET)
 
+    def test_category_solid_keeps_operation_fields_and_recipes_within_budget(self) -> None:
+        resp = self._query(category="solid")
+        self.assertLessEqual(serialized_size(resp), RESPONSE_BUDGET)
+        self.assertIn("sections", resp["matching_operations"]["loft"]["fields"])
+        self.assertGreater(len(resp["recipes"]), 0)
+        self.assertIn("topic", resp["recipes"][0])
+
 
 class CapabilitiesBudgetLadderTests(unittest.TestCase):
     def _op_entry(self, name: str, field_payload: dict) -> dict:
@@ -114,6 +121,43 @@ class CapabilitiesBudgetLadderTests(unittest.TestCase):
         self.assertTrue(trimmed["matching_boundary_highlights_truncated"])
         self.assertGreater(len(trimmed["matching_boundary_highlights"]), 0)
         self.assertLess(len(trimmed["matching_boundary_highlights"]), 60)
+
+    def test_recipes_and_family_scope_are_slimmed_before_operation_fields(self) -> None:
+        # Sized so Stage 1 (recipe slimming + scope->220 chars) and Stage 1.5 still leave
+        # the payload slightly above 32 KiB until Stage 1.75 drops family ``scope``.
+        fields = {f"f{i}": {"required": False, "type": "float | None"} for i in range(335)}
+        orig_recipe = {
+            "topic": "shaft_step_and_keyway",
+            "title": "Shaft Step & Keyway",
+            "summary": "s" * 2000,
+            "applies_to_tools": ["creo_execute_plan", "creo_revolve"],
+            "resource_uri": "creo://recipes/shaft_step_and_keyway",
+        }
+        result = {
+            "matching_families": {
+                f"fam_{i}": {
+                    "enabled": True,
+                    "tool": "creo_execute_plan",
+                    "scope": "w" * 2000,
+                    "operations": ["extrude"],
+                }
+                for i in range(8)
+            },
+            "matching_operations": {"extrude": self._op_entry("extrude", fields)},
+            "recipes": [orig_recipe, dict(orig_recipe, topic="flange_and_bolt_hole_pattern")],
+        }
+        self.assertGreater(serialized_size(result), RESPONSE_BUDGET)
+        trimmed = _enforce_capabilities_query_budget(result)
+        self.assertLessEqual(serialized_size(trimmed), RESPONSE_BUDGET)
+        self.assertIn("fields", trimmed["matching_operations"]["extrude"])
+        self.assertNotIn("scope", trimmed["matching_families"]["fam_0"])
+        self.assertEqual(
+            set(trimmed["recipes"][0].keys()),
+            {"topic", "title", "resource_uri"},
+        )
+        # Ensure cached recipe dict from recipe_loader is not mutated in place.
+        self.assertIn("summary", orig_recipe)
+        self.assertIn("applies_to_tools", orig_recipe)
 
 
 if __name__ == "__main__":
