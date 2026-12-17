@@ -35,6 +35,8 @@ DEV-002 区分代码包、只读分发资源与可写数据的位置。`bridge.R
 
 `tools/check_native_layout.py`（`tests/unit/test_native_layout_gate.py` 对当前检出运行）检查翻译单元清单、实现文件之间的文本包含、行数上限（`generic.cpp` 1500 行，其余 2000 行）和身份覆盖：除 `pch.cpp` 和两个回调 DLL 的源文件外，每个 `.cpp` 都要在 `NATIVE_TUS` 里，`server._SOURCE_NAMES` 要覆盖全部 worker 翻译单元。新增 `.cpp` 时两处同步登记，否则它不参与构建或让门禁失败。
 
+DEV-133 新增 `native/toolkit_raii.h`：Worker TU 的 `ProArrayAlloc` / `ProSelectionAlloc` / `ProElementAlloc` / `ProElempathAlloc` 句柄统一由 `ProArrayHandle<T>` 与 `ScopedHandle<T, FreeFn>` 守卫，异常或提前返回路径自动释放；所有权交给元素树或调用方时显式 `release()`。`ProAsmcompconstraintArrayFree`、`ProReferencearrayFree`、`ProArgumentProarrayFree` 等深释放 API 保留各自的专用守卫。现有 50 个域翻译单元均在行数预算内，本轮不新增拆分；后续增长触发 2000 行上限时再按域另立拆分条目。
+
 DEV-003 提取了 Toolkit 连接、当前模型、输出目录、特征别名、操作结果等执行上下文，明确资源归属和函数声明。
 
 DEV-004 在此基础上把各模块逐个转为独立编译，维护头文件依赖、符号可见性、SDK include 顺序以及执行器与同步 DLL 的边界，并同步了构建脚本、源码指纹和打包规则。构建仍走 MSVC 构建桥接，没有引入 CMake；两个条目的余项以[台账](../BACKLOG.md)为准。

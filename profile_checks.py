@@ -1,8 +1,15 @@
-"""Compatibility exports; implementation lives in :mod:`creo_mechdog.profile_checks`."""
+"""Deprecated compatibility shim; implementation lives in :mod:`creo_mechdog.profile_checks`."""
 
 from typing import Any as _Any
+from warnings import warn as _warn
 
 from creo_mechdog import profile_checks as _implementation
+
+_warn(
+    "profile_checks is deprecated; import creo_mechdog.profile_checks instead",
+    DeprecationWarning,
+    stacklevel=2,
+)
 
 __all__ = [name for name in vars(_implementation) if not name.startswith("_")]
 

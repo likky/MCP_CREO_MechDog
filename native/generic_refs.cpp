@@ -1,6 +1,7 @@
 // generic_refs.cpp - DEV-004 P3: the second half of generic_inspection.cpp.
 // Shared symbols live in generic_internal.h.
 #include "pch.h"
+#include "toolkit_raii.h"
 #include "generic_api.h"
 #include "generic_internal.h"
 #include "quilt_query.h"
@@ -392,9 +393,9 @@ ProSelection resolve(const J &r) {
     if (kind == "part") {
         ProModelitem mi;
         CK(ProMdlToModelitem(board, &mi));
-        ProSelection s;
-        CK(ProSelectionAlloc(nullptr, &mi, &s));
-        return s;
+        mechdog::raii::ProSelectionHandle s;
+        CK(ProSelectionAlloc(nullptr, &mi, s.out()));
+        return s.release();
     }
     if (kind == "quilt")
         // S00 R1: validated against the real quilt collection, with bounded
@@ -552,15 +553,13 @@ ProSelection resolve(const J &r) {
     throw std::runtime_error("Unknown model reference kind: " + kind);
 }
 void set_refs(ProElement e, const J &refs) {
-    ProReference *values = nullptr;
-    CK(ProArrayAlloc((int)refs.size(), sizeof(ProReference), 1, (ProArray *)&values));
+    mechdog::raii::ProArrayHandle<ProReference> values;
+    CK(values.allocate((int)refs.size()));
     for (size_t i = 0; i < refs.size(); i++) {
-        ProSelection s = resolve(refs[i]);
-        CK(ProSelectionToReference(s, &values[i]));
-        ProSelectionFree(&s);
+        mechdog::raii::ProSelectionHandle s(resolve(refs[i]));
+        CK(ProSelectionToReference(s.get(), &values[(int)i]));
     }
-    CK(ProElementReferencesSet(e, values));
-    ProArrayFree((ProArray *)&values);
+    CK(ProElementReferencesSet(e, values.get()));
 }
 // FEAT-119: labels created by this worker session. A sheetmetal bend cannot
 // consume a bend-line sketch created in the same job - Creo 10 creates the bend
@@ -891,22 +890,18 @@ void body_options(ProElement root, const J &op) {
             if (targets.size() == 1) {
                 // Explicit scope is an exact ID. The generic resolver interprets
                 // negative IDs as a request for the current default body.
-                ProSelection s = selection(targets[0], PRO_BODY);
-                ref(b, PRO_E_BODY_SELECT, s);
-                ProSelectionFree(&s);
+                mechdog::raii::ProSelectionHandle s(selection(targets[0], PRO_BODY));
+                ref(b, PRO_E_BODY_SELECT, s.get());
             } else {
                 // Feedback 2026-12-03 S3: ProBodyOpts.h allows PRO_E_BODY_SELECT
                 // to reference multiple selected bodies for a cut feature.
-                ProReference *values = nullptr;
-                CK(ProArrayAlloc((int)targets.size(), sizeof(ProReference), 1,
-                                 (ProArray *)&values));
+                mechdog::raii::ProArrayHandle<ProReference> values;
+                CK(values.allocate((int)targets.size()));
                 for (size_t i = 0; i < targets.size(); i++) {
-                    ProSelection s = selection(targets[i], PRO_BODY);
-                    CK(ProSelectionToReference(s, &values[i]));
-                    ProSelectionFree(&s);
+                    mechdog::raii::ProSelectionHandle s(selection(targets[i], PRO_BODY));
+                    CK(ProSelectionToReference(s.get(), &values[(int)i]));
                 }
-                CK(ProElementReferencesSet(node(b, PRO_E_BODY_SELECT), values));
-                ProArrayFree((ProArray *)&values);
+                CK(ProElementReferencesSet(node(b, PRO_E_BODY_SELECT), values.get()));
             }
         } else if ((op.value("depth_type", "blind") == "to_next" ||
                     op.value("depth_type", "blind") == "to_surface" ||
@@ -918,9 +913,8 @@ void body_options(ProElement root, const J &op) {
             // PRO_EXT_DEPTH_TO_NEXT / PRO_EXT_DEPTH_FROM_NEXT (they create a 0-volume cut).
             // Binding PRO_BODY_USE_SELECTED to the default body makes unscoped to_next cuts work.
             integer(b, PRO_E_BODY_USE, PRO_BODY_USE_SELECTED);
-            ProSelection s = resolve({{"kind", "body"}});
-            ref(b, PRO_E_BODY_SELECT, s);
-            ProSelectionFree(&s);
+            mechdog::raii::ProSelectionHandle s(resolve({{"kind", "body"}}));
+            ref(b, PRO_E_BODY_SELECT, s.get());
         } else
             integer(b, PRO_E_BODY_USE, PRO_BODY_USE_ALL);
         return;
@@ -929,8 +923,7 @@ void body_options(ProElement root, const J &op) {
         integer(b, PRO_E_BODY_USE, PRO_BODY_USE_NEW);
     else {
         integer(b, PRO_E_BODY_USE, PRO_BODY_USE_SELECTED);
-        ProSelection s = resolve({{"kind", "body"}});
-        ref(b, PRO_E_BODY_SELECT, s);
-        ProSelectionFree(&s);
+        mechdog::raii::ProSelectionHandle s(resolve({{"kind", "body"}}));
+        ref(b, PRO_E_BODY_SELECT, s.get());
     }
 }

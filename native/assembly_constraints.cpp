@@ -2,6 +2,7 @@
 // DEV-004 P3: one domain split out of advanced.cpp; shared symbols live in
 // generic_internal.h.
 #include "pch.h"
+#include "toolkit_raii.h"
 #include "generic_api.h"
 #include "generic_internal.h"
 #include "inspection_units.h"
@@ -22,13 +23,23 @@
 #include <iomanip>
 #include <sstream>
 
+// ProAsmcompconstraintArrayFree deep-frees allocated constraints, so this array
+// keeps its own owner instead of the generic ProArrayFree guard.
+using ConstraintSelection = mechdog::raii::ProSelectionHandle;
+struct ConstraintArray {
+    ProAsmcompconstraint *value = nullptr;
+    ~ConstraintArray() {
+        if (value)
+            ProAsmcompconstraintArrayFree(value);
+    }
+};
+
 static void fix_component(ProAsmcomp *c) {
-    ProAsmcompconstraint *list = nullptr;
-    CK(ProArrayAlloc(1, sizeof(ProAsmcompconstraint), 1, (ProArray *)&list));
-    CK(ProAsmcompconstraintAlloc(&list[0]));
-    CK(ProAsmcompconstraintTypeSet(list[0], PRO_ASM_FIX));
-    ProError e = ProAsmcompConstraintsSet(nullptr, c, list);
-    ProAsmcompconstraintArrayFree(list);
+    ConstraintArray list;
+    CK(ProArrayAlloc(1, sizeof(ProAsmcompconstraint), 1, (ProArray *)&list.value));
+    CK(ProAsmcompconstraintAlloc(&list.value[0]));
+    CK(ProAsmcompconstraintTypeSet(list.value[0], PRO_ASM_FIX));
+    ProError e = ProAsmcompConstraintsSet(nullptr, c, list.value);
     check(e, "FixComponent");
 }
 static J component_aliases_for(int component_id, const J &saved_aliases) {
@@ -70,9 +81,9 @@ static ProSelection component_reference(ProAsmcomp *component, const J &referenc
     ids[0] = component->id;
     ProAsmcomppath path;
     CK(ProAsmcomppathInit((ProSolid)board, ids, 1, &path));
-    ProSelection contextual;
-    CK(ProSelectionAlloc(&path, &mi, &contextual));
-    return contextual;
+    mechdog::raii::ProSelectionHandle contextual;
+    CK(ProSelectionAlloc(&path, &mi, contextual.out()));
+    return contextual.release();
 }
 // FEAT-068 A1: a geometric selector resolves to a surface id, but a constraint
 // is only legal on a real plane (mate/align families) or a real cylinder (insert).
@@ -187,9 +198,9 @@ static ProSelection assembly_reference(const J &constraint) {
     }
     ProAsmcomppath context;
     CK(ProAsmcomppathInit((ProSolid)board, ids, levels, &context));
-    ProSelection result;
-    CK(ProSelectionAlloc(&context, &mi, &result));
-    return result;
+    mechdog::raii::ProSelectionHandle result;
+    CK(ProSelectionAlloc(&context, &mi, result.out()));
+    return result.release();
 }
 static ProDatumside constraint_side(const J &spec, const char *key) {
     std::string value = spec.value(key, "yellow");
@@ -210,21 +221,6 @@ static J inspect_constraints(ProAsmcomp *comp);
 
 std::map<int, PendingConstraintPlacement> pending_constraint_placements;
 J constraint_placement_failure;
-
-struct ConstraintSelection {
-    ProSelection value;
-    ~ConstraintSelection() {
-        ProSelectionFree(&value);
-    }
-};
-
-struct ConstraintArray {
-    ProAsmcompconstraint *value = nullptr;
-    ~ConstraintArray() {
-        if (value)
-            ProAsmcompconstraintArrayFree(value);
-    }
-};
 
 static bool planar_constraint_reference(ProSelection selection) {
     ProModelitem item;
@@ -621,12 +617,11 @@ void assemble_component(const J &op) {
     else if (placement == "packaged") {
         // FEAT-088: keep the supplied transform from ProAsmcompAssemble with no constraints.
     } else {
-        ProAsmcompconstraint *list = nullptr;
-        CK(ProArrayAlloc(1, sizeof(ProAsmcompconstraint), 1, (ProArray *)&list));
-        CK(ProAsmcompconstraintAlloc(&list[0]));
-        CK(ProAsmcompconstraintTypeSet(list[0], PRO_ASM_DEF_PLACEMENT));
-        ProError e = ProAsmcompConstraintsSet(nullptr, &comp, list);
-        ProAsmcompconstraintArrayFree(list);
+        ConstraintArray list;
+        CK(ProArrayAlloc(1, sizeof(ProAsmcompconstraint), 1, (ProArray *)&list.value));
+        CK(ProAsmcompconstraintAlloc(&list.value[0]));
+        CK(ProAsmcompconstraintTypeSet(list.value[0], PRO_ASM_DEF_PLACEMENT));
+        ProError e = ProAsmcompConstraintsSet(nullptr, &comp, list.value);
         check(e, "DefaultPlacement");
     }
     ProName name;
@@ -815,15 +810,14 @@ void modify_component(const J &op) {
         pending_constraint_placements.erase(comp.id);
         stage_operation_result(assembly_pose_receipt(&comp, op));
     } else {
-        int *ids = nullptr;
-        ProFeatureDeleteOptions *options = nullptr;
-        CK(ProArrayAlloc(1, sizeof(int), 1, (ProArray *)&ids));
+        mechdog::raii::ProArrayHandle<int> ids;
+        mechdog::raii::ProArrayHandle<ProFeatureDeleteOptions> options;
+        CK(ids.allocate(1));
         ids[0] = comp.id;
-        CK(ProArrayAlloc(1, sizeof(ProFeatureDeleteOptions), 1, (ProArray *)&options));
+        CK(options.allocate(1));
         options[0] = PRO_FEAT_DELETE_NO_OPTS;
-        ProError e = ProFeatureWithoptionsDelete((ProSolid)board, ids, options, PRO_REGEN_NO_FLAGS);
-        ProArrayFree((ProArray *)&ids);
-        ProArrayFree((ProArray *)&options);
+        ProError e = ProFeatureWithoptionsDelete((ProSolid)board, ids.get(), options.get(),
+                                                 PRO_REGEN_NO_FLAGS);
         check(e, "RemoveComponent");
         pending_constraint_placements.erase(comp.id);
         std::vector<std::string> obsolete;

@@ -2,6 +2,7 @@
 // The split of generic.cpp; shared symbols live in generic_internal.h.
 #include "pch.h"
 #include "display_freeze.h"
+#include "toolkit_raii.h"
 #include "generic_api.h"
 #include "generic_internal.h"
 
@@ -877,15 +878,14 @@ J generic_redefine_solidify_body(const J &op) {
     // receive an allocated options array (PRO_FEAT_CR_NO_OPTS) and a real
     // ProErrorlist; passing nullptr for either dereferences null in the SDK
     // and crashes the worker (observed 2026-11-20 on Creo 10 / release 42).
-    ProFeatureCreateOptions *rd_opts = nullptr;
-    CK(ProArrayAlloc(1, sizeof(ProFeatureCreateOptions), 1, (ProArray *)&rd_opts));
+    mechdog::raii::ProArrayHandle<ProFeatureCreateOptions> rd_opts;
+    CK(rd_opts.allocate(1));
     rd_opts[0] = mechdog::effective_default_create_opt();
     ProErrorlist rd_errors = {};
     log("FEAT070 redefine feature=%d strategy=%s\n", fid, strategy.c_str());
-    ProError redefine_code =
-        ProFeatureWithoptionsRedefine(nullptr, &f, tree, rd_opts, PRO_REGEN_NO_FLAGS, &rd_errors);
+    ProError redefine_code = ProFeatureWithoptionsRedefine(nullptr, &f, tree, rd_opts.get(),
+                                                           PRO_REGEN_NO_FLAGS, &rd_errors);
     errors(rd_errors);
-    ProArrayFree((ProArray *)&rd_opts);
     free_tree();
     free_sel();
     log("FEAT070 redefine_code=%d\n", (int)redefine_code);

@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "display_freeze.h"
+#include "toolkit_raii.h"
 #include "worker_core.h"
 #include <cstdio>
 #include <cstdarg>
@@ -107,11 +108,12 @@ void check(ProError e, const char *op) {
     }
 }
 ProElement node(ProElement parent, int id) {
-    ProElement e = nullptr;
-    CK(ProElementAlloc((ProElemId)id, &e));
+    mechdog::raii::ProElementHandle e;
+    CK(ProElementAlloc((ProElemId)id, e.out()));
     if (parent)
-        CK(ProElemtreeElementAdd(parent, nullptr, e));
-    return e;
+        CK(ProElemtreeElementAdd(parent, nullptr, e.get()));
+    // Ownership passes to the parent tree or to the caller.
+    return e.release();
 }
 void integer(ProElement p, int id, int v) {
     CK(ProElementIntegerSet(node(p, id), v));
@@ -144,9 +146,9 @@ ProSelection selection(int id, ProType t) {
         }
         throw std::runtime_error(msg);
     }
-    ProSelection s = nullptr;
-    CK(ProSelectionAlloc(nullptr, &mi, &s));
-    return s;
+    mechdog::raii::ProSelectionHandle s;
+    CK(ProSelectionAlloc(nullptr, &mi, s.out()));
+    return s.release();
 }
 void ref(ProElement p, int id, ProSelection s) {
     ProReference r = nullptr;
@@ -161,12 +163,11 @@ ProElement get(ProElement root, std::initializer_list<int> ids) {
         p.path_item.elem_id = (ProElemId)id;
         items.push_back(p);
     }
-    ProElempath path = nullptr;
-    CK(ProElempathAlloc(&path));
-    CK(ProElempathDataSet(path, items.data(), (int)items.size()));
+    mechdog::raii::ProElempathHandle path;
+    CK(ProElempathAlloc(path.out()));
+    CK(ProElempathDataSet(path.get(), items.data(), (int)items.size()));
     ProElement result = nullptr;
-    CK(ProElemtreeElementGet(root, path, &result));
-    CK(ProElempathFree(&path));
+    CK(ProElemtreeElementGet(root, path.get(), &result));
     return result;
 }
 void errors(const ProErrorlist &es) {
@@ -193,28 +194,27 @@ void errors(const ProErrorlist &es) {
 ProFeature create(ProElement root, ProFeatureCreateOptions opt) {
     ProModelitem mi;
     CK(ProMdlToModelitem(board, &mi));
-    ProSelection s = nullptr;
-    CK(ProSelectionAlloc(nullptr, &mi, &s));
-    ProFeatureCreateOptions *opts = nullptr;
+    mechdog::raii::ProSelectionHandle s;
+    CK(ProSelectionAlloc(nullptr, &mi, s.out()));
+    mechdog::raii::ProArrayHandle<ProFeatureCreateOptions> opts;
     if (mechdog::display_freeze_active() && opt != PRO_FEAT_CR_DO_NOT_DISPLAY) {
         if (opt == PRO_FEAT_CR_NO_OPTS) {
-            CK(ProArrayAlloc(1, sizeof(ProFeatureCreateOptions), 1, (ProArray *)&opts));
+            CK(opts.allocate(1));
             opts[0] = PRO_FEAT_CR_DO_NOT_DISPLAY;
         } else {
-            CK(ProArrayAlloc(2, sizeof(ProFeatureCreateOptions), 1, (ProArray *)&opts));
+            CK(opts.allocate(2));
             opts[0] = opt;
             opts[1] = PRO_FEAT_CR_DO_NOT_DISPLAY;
         }
     } else {
-        CK(ProArrayAlloc(1, sizeof(ProFeatureCreateOptions), 1, (ProArray *)&opts));
+        CK(opts.allocate(1));
         opts[0] = opt;
     }
     ProFeature feat = {};
     ProErrorlist es = {};
-    ProError err = ProFeatureWithoptionsCreate(s, root, opts, PRO_REGEN_NO_FLAGS, &feat, &es);
+    ProError err =
+        ProFeatureWithoptionsCreate(s.get(), root, opts.get(), PRO_REGEN_NO_FLAGS, &feat, &es);
     errors(es);
-    ProArrayFree((ProArray *)&opts);
-    ProSelectionFree(&s);
     check(err, "ProFeatureWithoptionsCreate");
     log("created_feature_id=%d\n", feat.id);
     return feat;
@@ -462,13 +462,12 @@ void extrude() {
     CK(ProSectionRegenerate(section, &se));
     CK(ProSecerrorFree(&se));
     CK(ProElementSpecialvalueSet(sketch, (ProAppData)section));
-    ProFeatureCreateOptions *opts = nullptr;
-    CK(ProArrayAlloc(1, sizeof(ProFeatureCreateOptions), 1, (ProArray *)&opts));
+    mechdog::raii::ProArrayHandle<ProFeatureCreateOptions> opts;
+    CK(opts.allocate(1));
     opts[0] = PRO_FEAT_CR_DEFINE_MISS_ELEMS;
     ProErrorlist es = {};
-    err = ProFeatureWithoptionsRedefine(nullptr, &f, root, opts, PRO_REGEN_NO_FLAGS, &es);
+    err = ProFeatureWithoptionsRedefine(nullptr, &f, root, opts.get(), PRO_REGEN_NO_FLAGS, &es);
     errors(es);
-    ProArrayFree((ProArray *)&opts);
     check(err, "extrude_complete");
     ProFeatureElemtreeFree(&f, root);
     ProSelectionFree(&z);

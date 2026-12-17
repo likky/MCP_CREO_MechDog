@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "toolkit_raii.h"
 #include "generic_api.h"
 #include "axis_geometry.h"
 #include "inspection_units.h"
@@ -83,13 +84,12 @@ void generic_reorder(const J &op) {
     log("REORDER_DIAG ids=%d anchor=%d anchor_number=%d slots=%s position=%d top=%d\n",
         (int)values.size(), anchor, anchor_number, J(slots).dump().c_str(), position,
         (int)ordered.size());
-    int *ids = nullptr;
-    CK(ProArrayAlloc((int)values.size(), sizeof(int), 1, (ProArray *)&ids));
+    mechdog::raii::ProArrayHandle<int> ids;
+    CK(ids.allocate((int)values.size()));
     for (size_t i = 0; i < values.size(); i++)
-        ids[i] = values[i];
+        ids[(int)i] = values[i];
     ProError code =
-        ProFeatureWithoptionsReorder((ProSolid)board, ids, position, PRO_REGEN_NO_FLAGS);
-    ProArrayFree((ProArray *)&ids);
+        ProFeatureWithoptionsReorder((ProSolid)board, ids.get(), position, PRO_REGEN_NO_FLAGS);
     check(code, "ReorderNativeFeatures");
     stage_operation_result({{"op", op["op"]}, {"reordered", true}});
 }
@@ -125,15 +125,15 @@ void generic_group(const J &op) {
                                          "include_between to include intervening features");
             members.push_back(item.second);
         }
-    int *ids = nullptr;
-    CK(ProArrayAlloc((int)members.size(), sizeof(int), 1, (ProArray *)&ids));
+    mechdog::raii::ProArrayHandle<int> ids;
+    CK(ids.allocate((int)members.size()));
     for (size_t i = 0; i < members.size(); i++)
-        ids[i] = members[i];
+        ids[(int)i] = members[i];
     ProGroup group;
     ProName name;
     wcscpy_s(name, wide(op["label"]).c_str());
-    ProError code = ProLocalGroupCreate((ProSolid)board, ids, (int)members.size(), name, &group);
-    ProArrayFree((ProArray *)&ids);
+    ProError code =
+        ProLocalGroupCreate((ProSolid)board, ids.get(), (int)members.size(), name, &group);
     check(code, "CreateNativeFeatureGroup");
     ProFeature leader = feature(group.id);
     remember(op, leader, {{"member_ids", members}});
@@ -276,12 +276,11 @@ void generic_axis_pattern(const J &op) {
                     }
                     auto fit = cur_number_of.find(fid);
                     if (cur_anchor >= 0 && fit != cur_number_of.end() && fit->second > cur_anchor) {
-                        int *ids = nullptr;
-                        CK(ProArrayAlloc(1, sizeof(int), 1, (ProArray *)&ids));
+                        mechdog::raii::ProArrayHandle<int> ids;
+                        CK(ids.allocate(1));
                         ids[0] = fid;
                         ProError rcode = ProFeatureWithoptionsReorder(
-                            (ProSolid)board, ids, cur_anchor, PRO_REGEN_NO_FLAGS);
-                        ProArrayFree((ProArray *)&ids);
+                            (ProSolid)board, ids.get(), cur_anchor, PRO_REGEN_NO_FLAGS);
                         check(rcode, "AutoReorderAxisBeforeLeader");
                         auto_reordered_ids.push_back(fid);
                     }

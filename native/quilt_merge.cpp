@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "toolkit_raii.h"
 #include "generic_api.h"
 #include "inspection_units.h"
 #include "assembly_units.h"
@@ -106,14 +107,15 @@ static J quilt_merge_join_details(const J &op) {
     integer(root, PRO_E_SRF_MRG_TYPE, PRO_SRF_MRG_JOIN);
     text(root, PRO_E_STD_FEATURE_NAME, wide(op["label"]).c_str());
     node(root, PRO_E_SRF_MRG_QUILT_ARR);
-    ProElement *members = nullptr;
-    CK(ProArrayAlloc(2, sizeof(ProElement), 1, (ProArray *)&members));
-    members[0] = quilt_merge_member(first);
-    members[1] = quilt_merge_member(second);
-    ProElempath array_path = quilt_merge_array_path(PRO_E_SRF_MRG_QUILT_ARR);
-    CK(ProElementArraySet(root, array_path, members));
-    CK(ProElempathFree(&array_path));
-    ProArrayFree((ProArray *)&members);
+    {
+        mechdog::raii::ProArrayHandle<ProElement> members;
+        CK(members.allocate(2));
+        members[0] = quilt_merge_member(first);
+        members[1] = quilt_merge_member(second);
+        mechdog::raii::ProElempathHandle array_path(
+            quilt_merge_array_path(PRO_E_SRF_MRG_QUILT_ARR));
+        CK(ProElementArraySet(root, array_path.get(), members.get()));
+    }
     // FEAT-039 / 2026-11-10 0.19.3 feedback (B-P15): a refused join answered with
     // a bare Toolkit code, so a coplanar-adjacent failure looked identical to a
     // bad reference. Report the pair that was actually submitted, including the

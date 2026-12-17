@@ -78,7 +78,7 @@
 }
 ```
 
-> 已有旧配置使用根目录 `server.py` 的用户可继续沿用，无需改动提示词；自动化脚本迁移细节见 [docs/MIGRATION.md](docs/MIGRATION.md#自动化脚本的兼容性)。
+> 已有旧配置使用根目录 `server.py` 的用户可继续沿用，无需改动提示词；安装后也可直接用 `.venv\Scripts\creo-mechdog.exe` 启动（等价 `python -m creo_mechdog`）。自动化脚本迁移与根垫片弃用提示见 [docs/MIGRATION.md](docs/MIGRATION.md#自动化脚本的兼容性)。
 
 连接成功后，直接用自然语言对 AI 说：
 

@@ -15,6 +15,7 @@
 // offline header-gate harness, which compiles only the missing-SDK fallback.
 #include "pch.h"
 #if !defined(MECHDOG_SURFACE_LOFT_HEADER_GATE)
+#include "toolkit_raii.h"
 #include "generic_api.h"
 #include "surface_measure.h"
 #include "loft_precheck_sdk.h"
@@ -152,13 +153,14 @@ J loft_element_json(ProElement element, int depth, int &budget, bool *truncated)
         }
     }
     if (depth < 12) {
-        ProElement *children = nullptr;
-        ProArrayAlloc(0, sizeof(ProElement), 1, (ProArray *)&children);
-        ProError code = array == PRO_B_TRUE ? ProElementArrayGet(element, nullptr, &children)
-                                            : ProElementChildrenGet(element, nullptr, &children);
+        mechdog::raii::ProArrayHandle<ProElement> children;
+        children.allocate(0);
+        ProError code = array == PRO_B_TRUE
+                            ? ProElementArrayGet(element, nullptr, &children.value)
+                            : ProElementChildrenGet(element, nullptr, &children.value);
         int count = 0;
         if (!code)
-            ProArraySizeGet((ProArray)children, &count);
+            ProArraySizeGet(children.get(), &count);
         J items = J::array();
         for (int index = 0; index < count; index++) {
             if (budget <= 0) {
@@ -170,8 +172,6 @@ J loft_element_json(ProElement element, int depth, int &budget, bool *truncated)
         }
         if (!items.empty())
             record["children"] = items;
-        if (children)
-            ProArrayFree((ProArray *)&children);
     }
     return record;
 }
@@ -483,7 +483,7 @@ static void surface_loft_point_chain(ProElement element, int point_id, J &detail
     J codes = J::object();
     ProCollection collection = nullptr;
     ProCrvcollinstr instruction = nullptr;
-    ProSelection selected = nullptr;
+    mechdog::raii::ProSelectionHandle selected;
     ProReference reference = nullptr;
     ProError code = ProCrvcollectionAlloc(&collection);
     codes["collection_alloc"] = (int)code;
@@ -495,9 +495,9 @@ static void surface_loft_point_chain(ProElement element, int point_id, J &detail
         ProModelitem item;
         code = ProModelitemInit(board, point_id, PRO_POINT, &item);
         if (code == PRO_TK_NO_ERROR)
-            code = ProSelectionAlloc(nullptr, &item, &selected);
+            code = ProSelectionAlloc(nullptr, &item, selected.out());
         if (code == PRO_TK_NO_ERROR)
-            code = ProSelectionToReference(selected, &reference);
+            code = ProSelectionToReference(selected.get(), &reference);
         codes["point_reference"] = (int)code;
     }
     if (code == PRO_TK_NO_ERROR) {
@@ -514,8 +514,7 @@ static void surface_loft_point_chain(ProElement element, int point_id, J &detail
     }
     if (instruction)
         ProCrvcollinstrFree(instruction);
-    if (selected)
-        ProSelectionFree(&selected);
+    selected.reset();
     if (collection)
         ProCollectionFree(&collection);
     details["convergence_point"]["chain_codes"] = codes;
@@ -547,18 +546,14 @@ static void surface_loft_chain(ProElement holders, const SurfaceLoftInput &input
 // element handles only for the duration of the replacement loop.
 static std::vector<ProElement> surface_loft_array_items(ProElement array) {
     std::vector<ProElement> items;
-    ProElement *children = nullptr;
-    ProArrayAlloc(0, sizeof(ProElement), 1, (ProArray *)&children);
-    if (!children || ProElementArrayGet(array, nullptr, &children) != PRO_TK_NO_ERROR) {
-        if (children)
-            ProArrayFree((ProArray *)&children);
+    mechdog::raii::ProArrayHandle<ProElement> children;
+    children.allocate(0);
+    if (!children || ProElementArrayGet(array, nullptr, &children.value) != PRO_TK_NO_ERROR)
         return items;
-    }
     int count = 0;
-    if (!ProArraySizeGet((ProArray)children, &count))
+    if (!ProArraySizeGet(children.get(), &count))
         for (int index = 0; index < count; index++)
             items.push_back(children[index]);
-    ProArrayFree((ProArray *)&children);
     return items;
 }
 
@@ -857,17 +852,15 @@ static void surface_loft_apply_conditions(ProElement tree,
     ProElement array = get_optional(tree, {PRO_E_BNBLN_TAN_COND}, &code);
     std::vector<ProElement> entries;
     if (code == PRO_TK_NO_ERROR && array) {
-        ProElement *items = nullptr;
+        mechdog::raii::ProArrayHandle<ProElement> items;
         int count = 0;
-        code = ProArrayAlloc(0, sizeof(ProElement), 1, (ProArray *)&items);
+        code = items.allocate(0);
         if (code == PRO_TK_NO_ERROR)
-            code = ProElementArrayGet(array, nullptr, &items);
+            code = ProElementArrayGet(array, nullptr, &items.value);
         if (code == PRO_TK_NO_ERROR)
-            code = ProArraySizeGet((ProArray)items, &count);
+            code = ProArraySizeGet(items.get(), &count);
         for (int index = 0; code == PRO_TK_NO_ERROR && index < count; index++)
             entries.push_back(items[index]);
-        if (items)
-            ProArrayFree((ProArray *)&items);
     }
     for (const auto &item : conditions) {
         if (item.condition == "free")
@@ -1207,18 +1200,16 @@ void generic_surface_loft(const J &op) {
     // native.log.
     ProModelitem item;
     CK(ProMdlToModelitem(board, &item));
-    ProSelection solid_selection = nullptr;
-    CK(ProSelectionAlloc(nullptr, &item, &solid_selection));
-    ProFeatureCreateOptions *options = nullptr;
-    CK(ProArrayAlloc(1, sizeof(ProFeatureCreateOptions), 1, (ProArray *)&options));
+    mechdog::raii::ProSelectionHandle solid_selection;
+    CK(ProSelectionAlloc(nullptr, &item, solid_selection.out()));
+    mechdog::raii::ProArrayHandle<ProFeatureCreateOptions> options;
+    CK(options.allocate(1));
     options[0] = PRO_FEAT_CR_INCOMPLETE_FEAT;
     ProFeature feature = {};
     ProErrorlist element_errors = {};
-    ProError created = ProFeatureWithoptionsCreate(solid_selection, root, options,
+    ProError created = ProFeatureWithoptionsCreate(solid_selection.get(), root, options.get(),
                                                    PRO_REGEN_NO_FLAGS, &feature, &element_errors);
     errors(element_errors);
-    ProArrayFree((ProArray *)&options);
-    ProSelectionFree(&solid_selection);
     details["create_code"] = (int)created;
     details["create_element_errors"] = {{"total", element_errors.error_number},
                                         {"sample", J::array({})}};
@@ -1317,14 +1308,13 @@ void generic_surface_loft(const J &op) {
         // (what the tree route does with the extracted tree); if the kernel still
         // reports it incomplete, regenerate the solid. Both outcomes stay in the
         // receipt and the geometry checks below decide the verdict.
-        ProFeatureCreateOptions *redefine_options = nullptr;
-        CK(ProArrayAlloc(1, sizeof(ProFeatureCreateOptions), 1, (ProArray *)&redefine_options));
+        mechdog::raii::ProArrayHandle<ProFeatureCreateOptions> redefine_options;
+        CK(redefine_options.allocate(1));
         redefine_options[0] = PRO_FEAT_CR_NO_OPTS;
         ProErrorlist redefine_errors = {};
         ProError redefine_code = ProFeatureWithoptionsRedefine(
-            nullptr, &feature, root, redefine_options, PRO_REGEN_NO_FLAGS, &redefine_errors);
+            nullptr, &feature, root, redefine_options.get(), PRO_REGEN_NO_FLAGS, &redefine_errors);
         errors(redefine_errors);
-        ProArrayFree((ProArray *)&redefine_options);
         ProElementFree(&root);
         details["accept_redefine_code"] = (int)redefine_code;
         details["accept_redefine_element_errors"] = (int)redefine_errors.error_number;

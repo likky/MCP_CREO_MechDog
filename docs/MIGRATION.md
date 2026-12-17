@@ -28,6 +28,7 @@
 - **通过 MCP 调用。** 现有提示词、工具名、输入参数和 `creo_get_job` 轮询方式可以沿用。新旧入口使用同一安装目录时，读取同一份模型和任务数据。
 - **校验启动路径。** `creo_capabilities` 的 runtime 分区中，`server_entry` 会随实际启动方式报告安装根的 `server.py` 或 `src/creo_mechdog/__main__.py`。如果脚本写死了入口文件名，改为接受预期安装根下的两个入口。
 - **直接使用 Python 导入。** 维护直接导入内部模块的脚本时，将原来的顶层 `generic_bridge`、`creo_startup` 或 `desktop_worker` 导入改为 `creo_mechdog` 包下的同名模块，例如 `from creo_mechdog import generic_bridge`。
+- **控制台命令与弃用提示。** 可编辑安装同时注册 `creo-mechdog` 命令（`.venv\Scripts\creo-mechdog.exe`），与 `python -m creo_mechdog` 等价。根目录 `airfoil.py`、`profile_checks.py`、`schema.py`、`capabilities.py`、`seeds.py`、`bridge.py`、`server.py` 作为库被 import 时会发出标准 `DeprecationWarning` 并指向 `creo_mechdog` 包内模块；以脚本或 MCP 入口直接执行（`__main__`）时保持静默与原行为，现有客户端配置无需改动。
 
 ## 换到另一台电脑
 

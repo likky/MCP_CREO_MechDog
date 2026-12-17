@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "toolkit_raii.h"
 #include "generic_api.h"
 #include "inspection_units.h"
 #include "assembly_units.h"
@@ -288,30 +289,29 @@ J generic_feature_state(const J &op) {
         before.push_back(feature_state_snapshot(&by_id.at(id)));
 
     ProError code;
-    int *list = nullptr;
-    CK(ProArrayAlloc((int)ids.size(), sizeof(int), 1, (ProArray *)&list));
+    mechdog::raii::ProArrayHandle<int> list;
+    CK(list.allocate((int)ids.size()));
     for (size_t i = 0; i < ids.size(); i++)
-        list[i] = ids[i];
+        list[(int)i] = ids[i];
     if (action == "delete") {
-        ProFeatureDeleteOptions *options = nullptr;
-        CK(ProArrayAlloc(1, sizeof(ProFeatureDeleteOptions), 1, (ProArray *)&options));
+        mechdog::raii::ProArrayHandle<ProFeatureDeleteOptions> options;
+        CK(options.allocate(1));
         options[0] = PRO_FEAT_DELETE_NO_OPTS;
-        code = ProFeatureWithoptionsDelete((ProSolid)board, list, options, PRO_REGEN_NO_FLAGS);
-        ProArrayFree((ProArray *)&options);
+        code = ProFeatureWithoptionsDelete((ProSolid)board, list.get(), options.get(),
+                                           PRO_REGEN_NO_FLAGS);
     } else if (action == "suppress") {
-        ProFeatureDeleteOptions *options = nullptr;
-        CK(ProArrayAlloc(1, sizeof(ProFeatureDeleteOptions), 1, (ProArray *)&options));
+        mechdog::raii::ProArrayHandle<ProFeatureDeleteOptions> options;
+        CK(options.allocate(1));
         options[0] = PRO_FEAT_DELETE_NO_OPTS;
-        code = ProFeatureWithoptionsSuppress((ProSolid)board, list, options, PRO_REGEN_NO_FLAGS);
-        ProArrayFree((ProArray *)&options);
+        code = ProFeatureWithoptionsSuppress((ProSolid)board, list.get(), options.get(),
+                                             PRO_REGEN_NO_FLAGS);
     } else {
-        ProFeatureResumeOptions *options = nullptr;
-        CK(ProArrayAlloc(1, sizeof(ProFeatureResumeOptions), 1, (ProArray *)&options));
+        mechdog::raii::ProArrayHandle<ProFeatureResumeOptions> options;
+        CK(options.allocate(1));
         options[0] = PRO_FEAT_RESUME_NO_OPTS;
-        code = ProFeatureWithoptionsResume((ProSolid)board, list, options, PRO_REGEN_NO_FLAGS);
-        ProArrayFree((ProArray *)&options);
+        code = ProFeatureWithoptionsResume((ProSolid)board, list.get(), options.get(),
+                                           PRO_REGEN_NO_FLAGS);
     }
-    ProArrayFree((ProArray *)&list);
     check(code, action == "delete"     ? "FeatureStateDelete"
                 : action == "suppress" ? "FeatureStateSuppress"
                                        : "FeatureStateResume");

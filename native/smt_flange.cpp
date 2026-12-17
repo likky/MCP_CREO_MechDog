@@ -2,6 +2,7 @@
 // DEV-004 P3: one domain split out of advanced.cpp; shared symbols live in
 // generic_internal.h.
 #include "pch.h"
+#include "toolkit_raii.h"
 #include "generic_api.h"
 #include "generic_internal.h"
 #include "inspection_units.h"
@@ -330,16 +331,14 @@ static void flange_tree_evidence(ProElement attempted, const J &op) {
             dump(expected, L"flange_expected.xml", "expected");
             ProFeatureElemtreeFree(&incomplete, expected);
         }
-        ProIntlist ids = nullptr;
-        CK(ProArrayAlloc(1, sizeof(int), 1, (ProArray *)&ids));
+        mechdog::raii::ProArrayHandle<int> ids;
+        CK(ids.allocate(1));
         ids[0] = incomplete.id;
-        ProFeatureDeleteOptions *options = nullptr;
-        CK(ProArrayAlloc(1, sizeof(ProFeatureDeleteOptions), 1, (ProArray *)&options));
+        mechdog::raii::ProArrayHandle<ProFeatureDeleteOptions> options;
+        CK(options.allocate(1));
         options[0] = PRO_FEAT_DELETE_NO_OPTS;
-        ProError removed =
-            ProFeatureWithoptionsDelete((ProSolid)board, ids, options, PRO_REGEN_NO_FLAGS);
-        ProArrayFree((ProArray *)&ids);
-        ProArrayFree((ProArray *)&options);
+        ProError removed = ProFeatureWithoptionsDelete((ProSolid)board, ids.get(), options.get(),
+                                                       PRO_REGEN_NO_FLAGS);
         log("FLANGE_TREE_PROBE_DELETE=%d\n", removed);
         evidence["probe_delete_code"] = removed;
     } catch (ProError code) {

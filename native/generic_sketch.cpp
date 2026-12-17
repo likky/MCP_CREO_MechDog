@@ -2,6 +2,7 @@
 // The split of generic.cpp; shared symbols live in generic_internal.h.
 #include "pch.h"
 #include "display_freeze.h"
+#include "toolkit_raii.h"
 #include "generic_api.h"
 #include "section_diagnostics.h"
 #include "generic_internal.h"
@@ -520,13 +521,13 @@ J feature_error_report(const char *api, ProError code, const char *failed_stage)
             {"section_errors", section_errors}};
 }
 void redefine(ProFeature *f, ProElement root) {
-    ProFeatureCreateOptions *options = nullptr;
-    CK(ProArrayAlloc(1, sizeof(ProFeatureCreateOptions), 1, (ProArray *)&options));
+    mechdog::raii::ProArrayHandle<ProFeatureCreateOptions> options;
+    CK(options.allocate(1));
     options[0] = mechdog::effective_default_create_opt();
     ProErrorlist es = {};
-    ProError e = ProFeatureWithoptionsRedefine(nullptr, f, root, options, PRO_REGEN_NO_FLAGS, &es);
+    ProError e =
+        ProFeatureWithoptionsRedefine(nullptr, f, root, options.get(), PRO_REGEN_NO_FLAGS, &es);
     errors(es);
-    ProArrayFree((ProArray *)&options);
     if (e != PRO_TK_NO_ERROR)
         last_feature_error_report =
             feature_error_report("ProFeatureWithoptionsRedefine", e, "CompleteFeature");

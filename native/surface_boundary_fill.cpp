@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "toolkit_raii.h"
 #include "generic_api.h"
 #include "inspection_units.h"
 #include "assembly_units.h"
@@ -221,18 +222,16 @@ void generic_surface_boundary_fill(const J &op) {
     // native.log.
     ProModelitem item;
     CK(ProMdlToModelitem(board, &item));
-    ProSelection solid_selection = nullptr;
-    CK(ProSelectionAlloc(nullptr, &item, &solid_selection));
-    ProFeatureCreateOptions *options = nullptr;
-    CK(ProArrayAlloc(1, sizeof(ProFeatureCreateOptions), 1, (ProArray *)&options));
+    mechdog::raii::ProSelectionHandle solid_selection;
+    CK(ProSelectionAlloc(nullptr, &item, solid_selection.out()));
+    mechdog::raii::ProArrayHandle<ProFeatureCreateOptions> options;
+    CK(options.allocate(1));
     options[0] = PRO_FEAT_CR_INCOMPLETE_FEAT;
     ProFeature feature = {};
     ProErrorlist element_errors = {};
-    ProError created = ProFeatureWithoptionsCreate(solid_selection, root, options,
+    ProError created = ProFeatureWithoptionsCreate(solid_selection.get(), root, options.get(),
                                                    PRO_REGEN_NO_FLAGS, &feature, &element_errors);
     errors(element_errors);
-    ProArrayFree((ProArray *)&options);
-    ProSelectionFree(&solid_selection);
     details["create_code"] = (int)created;
     J create_sample = J::array();
     for (int index = 0; index < element_errors.error_number && index < FEATURE_ERROR_SAMPLE_LIMIT;

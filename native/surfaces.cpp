@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "toolkit_raii.h"
 #include "generic_api.h"
 #include "inspection_units.h"
 #include "assembly_units.h"
@@ -454,20 +455,17 @@ void generic_boolean(const J &op) {
                                     : PRO_SUBTRACT_BOOL_TYPE);
     auto set_bodies = [&](int elem_id, const std::vector<int> &body_ids) {
         if (body_ids.size() == 1) {
-            ProSelection s = selection(body_ids[0], PRO_BODY);
-            ref(root, elem_id, s);
-            ProSelectionFree(&s);
+            mechdog::raii::ProSelectionHandle s(selection(body_ids[0], PRO_BODY));
+            ref(root, elem_id, s.get());
         } else {
             ProElement elem = node(root, elem_id);
-            ProReference *values = nullptr;
-            CK(ProArrayAlloc((int)body_ids.size(), sizeof(ProReference), 1, (ProArray *)&values));
+            mechdog::raii::ProArrayHandle<ProReference> values;
+            CK(values.allocate((int)body_ids.size()));
             for (size_t i = 0; i < body_ids.size(); i++) {
-                ProSelection s = selection(body_ids[i], PRO_BODY);
-                CK(ProSelectionToReference(s, &values[i]));
-                ProSelectionFree(&s);
+                mechdog::raii::ProSelectionHandle s(selection(body_ids[i], PRO_BODY));
+                CK(ProSelectionToReference(s.get(), &values[(int)i]));
             }
-            CK(ProElementReferencesSet(elem, values));
-            ProArrayFree((ProArray *)&values);
+            CK(ProElementReferencesSet(elem, values.get()));
         }
     };
     set_bodies(PRO_E_TARGET_BODY, target_ids);
@@ -580,9 +578,8 @@ void generic_rib(const J &op) {
     text(root, PRO_E_STD_FEATURE_NAME, wide(op["label"]).c_str());
     body_options(root, op);
     ProElement section = node(root, PRO_E_RIB_SECTION_COMP);
-    ProSelection s = selection(sketch_id, PRO_FEATURE);
-    ref(node(section, PRO_E_STD_SECTION), PRO_E_SEC_USE_SKETCH, s);
-    ProSelectionFree(&s);
+    mechdog::raii::ProSelectionHandle s(selection(sketch_id, PRO_FEATURE));
+    ref(node(section, PRO_E_STD_SECTION), PRO_E_SEC_USE_SKETCH, s.get());
     // ProRib.h: material side is ignored until the standard section is fully
     // defined. Apply the requested side to the extracted native section below.
     real(root, PRO_E_RIB_THICKNESS, op["thickness"]);
@@ -590,18 +587,16 @@ void generic_rib(const J &op) {
 
     ProModelitem mi = {};
     CK(ProMdlToModelitem(board, &mi));
-    ProSelection model_sel = nullptr;
-    CK(ProSelectionAlloc(nullptr, &mi, &model_sel));
-    ProFeatureCreateOptions *cr_opts = nullptr;
-    CK(ProArrayAlloc(1, sizeof(ProFeatureCreateOptions), 1, (ProArray *)&cr_opts));
+    mechdog::raii::ProSelectionHandle model_sel;
+    CK(ProSelectionAlloc(nullptr, &mi, model_sel.out()));
+    mechdog::raii::ProArrayHandle<ProFeatureCreateOptions> cr_opts;
+    CK(cr_opts.allocate(1));
     cr_opts[0] = PRO_FEAT_CR_INCOMPLETE_FEAT;
     ProFeature f = {};
     ProErrorlist create_es = {};
-    ProError create_err =
-        ProFeatureWithoptionsCreate(model_sel, root, cr_opts, PRO_REGEN_NO_FLAGS, &f, &create_es);
+    ProError create_err = ProFeatureWithoptionsCreate(model_sel.get(), root, cr_opts.get(),
+                                                      PRO_REGEN_NO_FLAGS, &f, &create_es);
     errors(create_es);
-    ProArrayFree((ProArray *)&cr_opts);
-    ProSelectionFree(&model_sel);
     ProElementFree(&root);
 
     const int create_err_total = feature_error_total;
@@ -653,14 +648,13 @@ void generic_rib(const J &op) {
         check(matrl_err, "ProElementIntegerSet");
     }
 
-    ProFeatureCreateOptions *rd_opts = nullptr;
-    CK(ProArrayAlloc(1, sizeof(ProFeatureCreateOptions), 1, (ProArray *)&rd_opts));
+    mechdog::raii::ProArrayHandle<ProFeatureCreateOptions> rd_opts;
+    CK(rd_opts.allocate(1));
     rd_opts[0] = PRO_FEAT_CR_NO_OPTS;
     ProErrorlist redefine_es = {};
-    ProError redefine_err = ProFeatureWithoptionsRedefine(nullptr, &f, extracted, rd_opts,
+    ProError redefine_err = ProFeatureWithoptionsRedefine(nullptr, &f, extracted, rd_opts.get(),
                                                           PRO_REGEN_NO_FLAGS, &redefine_es);
     errors(redefine_es);
-    ProArrayFree((ProArray *)&rd_opts);
     CK(ProFeatureElemtreeFree(&f, extracted));
 
     const int redefine_err_total = feature_error_total;

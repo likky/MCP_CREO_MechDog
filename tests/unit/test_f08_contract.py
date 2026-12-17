@@ -259,7 +259,9 @@ class F08NativeWiring(unittest.TestCase):
         self.assertIn("PRO_E_BODY_SELECT", self.source)
         self.assertIn("require_scopable_body(target)", self.source)
         self.assertIn("selection(targets[0], PRO_BODY)", self.source)
-        self.assertIn("ProElementReferencesSet(node(b, PRO_E_BODY_SELECT), values)", self.source)
+        self.assertIn(
+            "ProElementReferencesSet(node(b, PRO_E_BODY_SELECT), values.get())", self.source
+        )
 
     def test_applied_scope_is_read_from_the_feature_tree(self):
         self.assertIn("scope_applied_report", self.source)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "callback_identity.h"
+#include "toolkit_raii.h"
 #include <ProDtlsyminst.h>
 #include <ProGtolAttach.h>
 #include <iomanip>
@@ -9,37 +10,8 @@
 #include <tuple>
 #include <type_traits>
 
-template <typename T, auto Free> struct DrawingHandle {
-    T value = nullptr;
-    DrawingHandle() = default;
-    DrawingHandle(const DrawingHandle &) = delete;
-    DrawingHandle &operator=(const DrawingHandle &) = delete;
-    ~DrawingHandle() {
-        if (value) {
-            if constexpr (std::is_invocable_v<decltype(Free), T *>)
-                Free(&value);
-            else
-                Free(value);
-        }
-    }
-};
-
-template <typename T> struct DrawingArray {
-    T *value = nullptr;
-    DrawingArray() = default;
-    DrawingArray(const DrawingArray &) = delete;
-    DrawingArray &operator=(const DrawingArray &) = delete;
-    ~DrawingArray() {
-        if (value)
-            ProArrayFree((ProArray *)&value);
-    }
-    int size() const {
-        int size = 0;
-        if (value)
-            CK(ProArraySizeGet((ProArray)value, &size));
-        return size;
-    }
-};
+template <typename T, auto Free> using DrawingHandle = mechdog::raii::ScopedHandle<T, Free>;
+template <typename T> using DrawingArray = mechdog::raii::ProArrayHandle<T>;
 
 static ProMdl drawing_import_source(const J &op) {
     const std::wstring filename = wide(op.at("source_path"));
@@ -192,8 +164,8 @@ static ProDimension create_drawing_edge_dimension(const J &op) {
     ProView view = annotation_edge(op.at("attachment"), sheet, &selection.value);
     DrawingArray<ProDimAttachment> refs;
     DrawingArray<ProDimSense> senses;
-    CK(ProArrayAlloc(1, sizeof(ProDimAttachment), 1, (ProArray *)&refs.value));
-    CK(ProArrayAlloc(1, sizeof(ProDimSense), 1, (ProArray *)&senses.value));
+    CK(refs.allocate(1));
+    CK(senses.allocate(1));
     refs.value[0][0] = selection.value;
     refs.value[0][1] = nullptr;
     senses.value[0] = {};
@@ -358,7 +330,7 @@ static J add_drawing_gtol(const J &op) {
     if (op.contains("attachment")) {
         annotation_edge(op.at("attachment"), sheet, &selection.value);
         CK(ProGtolleaderAlloc(PROLEADERTYPE_ARROWHEAD, selection.value, &leader.value));
-        CK(ProArrayAlloc(1, sizeof(ProGtolleader), 1, (ProArray *)&leaders.value));
+        CK(leaders.allocate(1));
         leaders.value[0] = leader.value;
         CK(ProGtolAttachLeadersSet(attachment.value, nullptr, PRO_GTOL_LEADER, leaders.value,
                                    text));

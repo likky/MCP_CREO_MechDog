@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "toolkit_raii.h"
 #include "generic_api.h"
 #include "inspection_units.h"
 #include "assembly_units.h"
@@ -79,10 +80,10 @@ static ProError collect_blend_composite(ProGeomitem *item, ProError status, ProA
 static ProSelection blend_profile_selection(int feature_id, ProType type) {
     ProFeature profile;
     CK(ProFeatureInit((ProSolid)board, feature_id, &profile));
-    ProSelection selected = nullptr;
+    mechdog::raii::ProSelectionHandle selected;
     if (type == PRO_FEATURE) {
-        CK(ProSelectionAlloc(nullptr, &profile, &selected));
-        return selected;
+        CK(ProSelectionAlloc(nullptr, &profile, selected.out()));
+        return selected.release();
     }
     if (type != PRO_COMP_CRV)
         throw std::runtime_error("Unsupported Blend profile reference type");
@@ -93,31 +94,30 @@ static ProSelection blend_profile_selection(int feature_id, ProType type) {
             "Replacement sketch must contain exactly one complete composite curve");
     ProModelitem composite;
     CK(ProModelitemInit(board, composites[0], PRO_COMP_CRV, &composite));
-    CK(ProSelectionAlloc(nullptr, &composite, &selected));
-    return selected;
+    CK(ProSelectionAlloc(nullptr, &composite, selected.out()));
+    return selected.release();
 }
 
 void suppress_seed_for_profiles(int feature_id, bool suppress) {
     // Prevent automatic dimensions from referencing coincident seed solid edges.
     // Only the isolated, new owned copy is affected; the original seed is intact.
-    int *ids = nullptr;
-    CK(ProArrayAlloc(1, sizeof(int), 1, (ProArray *)&ids));
+    mechdog::raii::ProArrayHandle<int> ids;
+    CK(ids.allocate(1));
     ids[0] = feature_id;
     ProError code;
     if (suppress) {
-        ProFeatureDeleteOptions *options = nullptr;
-        CK(ProArrayAlloc(1, sizeof(ProFeatureDeleteOptions), 1, (ProArray *)&options));
+        mechdog::raii::ProArrayHandle<ProFeatureDeleteOptions> options;
+        CK(options.allocate(1));
         options[0] = PRO_FEAT_DELETE_NO_OPTS;
-        code = ProFeatureWithoptionsSuppress((ProSolid)board, ids, options, PRO_REGEN_NO_FLAGS);
-        ProArrayFree((ProArray *)&options);
+        code = ProFeatureWithoptionsSuppress((ProSolid)board, ids.get(), options.get(),
+                                             PRO_REGEN_NO_FLAGS);
     } else {
-        ProFeatureResumeOptions *options = nullptr;
-        CK(ProArrayAlloc(1, sizeof(ProFeatureResumeOptions), 1, (ProArray *)&options));
+        mechdog::raii::ProArrayHandle<ProFeatureResumeOptions> options;
+        CK(options.allocate(1));
         options[0] = PRO_FEAT_RESUME_NO_OPTS;
-        code = ProFeatureWithoptionsResume((ProSolid)board, ids, options, PRO_REGEN_NO_FLAGS);
-        ProArrayFree((ProArray *)&options);
+        code = ProFeatureWithoptionsResume((ProSolid)board, ids.get(), options.get(),
+                                           PRO_REGEN_NO_FLAGS);
     }
-    ProArrayFree((ProArray *)&ids);
     check(code, suppress ? "SuppressSeedDuringSketchCreation" : "ResumeSeedAfterSketchCreation");
     temporarily_suppressed_loft = suppress ? feature_id : -1;
 }
@@ -276,12 +276,11 @@ J bind_loft_seed(const J &binding, const J &original_profiles) {
     CK(ProFeatureInit((ProSolid)board, final_sketch, &last));
     int position = 0;
     CK(ProFeatureNumberGet(&last, &position));
-    int *ids = nullptr;
-    CK(ProArrayAlloc(1, sizeof(int), 1, (ProArray *)&ids));
+    mechdog::raii::ProArrayHandle<int> ids;
+    CK(ids.allocate(1));
     ids[0] = binding["feature_id"];
     ProError moved =
-        ProFeatureWithoptionsReorder((ProSolid)board, ids, position, PRO_REGEN_NO_FLAGS);
-    ProArrayFree((ProArray *)&ids);
+        ProFeatureWithoptionsReorder((ProSolid)board, ids.get(), position, PRO_REGEN_NO_FLAGS);
     check(moved, "ReorderSeedBlend");
     ProFeature blend;
     CK(ProFeatureInit((ProSolid)board, binding["feature_id"], &blend));
@@ -299,18 +298,18 @@ J bind_loft_seed(const J &binding, const J &original_profiles) {
             ProType type;
             CK(ProReferenceIdGet(old_refs[i], &id));
             CK(ProReferenceTypeGet(old_refs[i], &type));
-            ProSelection s = nullptr;
+            mechdog::raii::ProSelectionHandle s;
             int profile =
                 (type == PRO_FEATURE || type == PRO_COMP_CRV) ? blend_profile_owner(type, id) : -1;
             auto target = replacements.find(profile);
             if (target != replacements.end()) {
-                s = blend_profile_selection(target->second, type);
+                s = mechdog::raii::ProSelectionHandle(
+                    blend_profile_selection(target->second, type));
                 replaced++;
             } else
-                CK(ProReferenceToSelection(old_refs[i], &s));
+                CK(ProReferenceToSelection(old_refs[i], s.out()));
             ProReference r = nullptr;
-            ProError converted = ProSelectionToReference(s, &r);
-            ProSelectionFree(&s);
+            ProError converted = ProSelectionToReference(s.get(), &r);
             check(converted, "CopyBlendReference");
             CK(ProArrayObjectAdd((ProArray *)&new_refs, -1, 1, &r));
         }
@@ -327,15 +326,14 @@ J bind_loft_seed(const J &binding, const J &original_profiles) {
     }
     ProReferencearrayFree(new_refs);
     ProReferencearrayFree(old_refs);
-    CK(ProArrayAlloc(section_count, sizeof(int), 1, (ProArray *)&ids));
+    CK(ids.allocate(section_count));
     for (int i = 0; i < section_count; i++)
         ids[i] = original_profiles[i].get<int>();
-    ProFeatureDeleteOptions *opts = nullptr;
-    CK(ProArrayAlloc(1, sizeof(ProFeatureDeleteOptions), 1, (ProArray *)&opts));
+    mechdog::raii::ProArrayHandle<ProFeatureDeleteOptions> opts;
+    CK(opts.allocate(1));
     opts[0] = PRO_FEAT_DELETE_NO_OPTS;
-    ProError removed = ProFeatureWithoptionsDelete((ProSolid)board, ids, opts, PRO_REGEN_NO_FLAGS);
-    ProArrayFree((ProArray *)&ids);
-    ProArrayFree((ProArray *)&opts);
+    ProError removed =
+        ProFeatureWithoptionsDelete((ProSolid)board, ids.get(), opts.get(), PRO_REGEN_NO_FLAGS);
     check(removed, "RemoveUnusedSeedSketches");
     // Confirm the same native feature still exists after structural edits,
     // before distinguishing an unnamed feature from a missing feature.

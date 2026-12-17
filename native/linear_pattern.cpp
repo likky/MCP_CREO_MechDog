@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "toolkit_raii.h"
 #include "generic_api.h"
 #include "inspection_units.h"
 #include "assembly_units.h"
@@ -216,17 +217,15 @@ static J suppress_pattern_skip_instances(const J &op, ProPattern &pattern, int m
     }
     ProArrayFree((ProArray *)&members);
     if (!ids_to_suppress.empty()) {
-        int *list = nullptr;
-        CK(ProArrayAlloc((int)ids_to_suppress.size(), sizeof(int), 1, (ProArray *)&list));
+        mechdog::raii::ProArrayHandle<int> list;
+        CK(list.allocate((int)ids_to_suppress.size()));
         for (size_t i = 0; i < ids_to_suppress.size(); ++i)
-            list[i] = ids_to_suppress[i];
-        ProFeatureDeleteOptions *options = nullptr;
-        CK(ProArrayAlloc(1, sizeof(ProFeatureDeleteOptions), 1, (ProArray *)&options));
+            list[(int)i] = ids_to_suppress[i];
+        mechdog::raii::ProArrayHandle<ProFeatureDeleteOptions> options;
+        CK(options.allocate(1));
         options[0] = PRO_FEAT_DELETE_INDIV_GP_MEMBERS;
-        ProError sc =
-            ProFeatureWithoptionsSuppress((ProSolid)board, list, options, PRO_REGEN_NO_FLAGS);
-        ProArrayFree((ProArray *)&options);
-        ProArrayFree((ProArray *)&list);
+        ProError sc = ProFeatureWithoptionsSuppress((ProSolid)board, list.get(), options.get(),
+                                                    PRO_REGEN_NO_FLAGS);
         check(sc, "PatternSkipInstancesSuppress");
         for (int fid : ids_to_suppress) {
             suppressed_features["#" + std::to_string(fid)] = {{"feature_id", fid},
@@ -422,8 +421,8 @@ void generic_curve_pattern(const J &op) {
     } else {
         CK(ProModelitemInit(board, curve_feat.id, PRO_FEATURE, &curve_mi));
     }
-    ProSelection curve_sel = nullptr;
-    CK(ProSelectionAlloc(nullptr, &curve_mi, &curve_sel));
+    mechdog::raii::ProSelectionHandle curve_sel;
+    CK(ProSelectionAlloc(nullptr, &curve_mi, curve_sel.out()));
 
     const bool by_count = op.contains("count") && op["count"].is_number_integer();
     const bool flip = op.value("flip", false);
@@ -436,8 +435,7 @@ void generic_curve_pattern(const J &op) {
     integer(root, PRO_E_GENPAT_TYPE, PRO_GENPAT_CRV_DRIVEN);
     integer(root, PRO_E_GENPAT_REGEN_METHOD, regen_val);
     ProElement crv = node(root, PRO_E_GENPAT_CURVE);
-    ref(crv, PRO_E_GENPAT_CRV_PNT_REF, curve_sel);
-    ProSelectionFree(&curve_sel);
+    ref(crv, PRO_E_GENPAT_CRV_PNT_REF, curve_sel.get());
     integer(crv, PRO_E_GENPAT_CRV_PLC_TYPE, by_count ? 1 : 0);
     if (by_count) {
         integer(crv, PRO_E_GENPAT_CRV_NUMBER, op["count"].get<int>());

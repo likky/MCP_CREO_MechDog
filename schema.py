@@ -1,8 +1,15 @@
-"""Compatibility exports; implementation lives in :mod:`creo_mechdog.schema`."""
+"""Deprecated compatibility shim; implementation lives in :mod:`creo_mechdog.schema`."""
 
 from typing import Any as _Any
+from warnings import warn as _warn
 
 from creo_mechdog import schema as _implementation
+
+_warn(
+    "schema is deprecated; import creo_mechdog.schema instead",
+    DeprecationWarning,
+    stacklevel=2,
+)
 
 __all__ = [name for name in vars(_implementation) if not name.startswith("_")]
 

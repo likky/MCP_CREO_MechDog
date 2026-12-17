@@ -8,13 +8,13 @@
 
 诊断交付不等于根因修复；部分交付不关整卡；缺其他版本证据不自动判未修。观察项等自然新现场，不制造故障。已完成且无保留范围的行移入 [完成档案](BACKLOG_COMPLETED.md#已完成事项)。原进展/证据保留日期，不再回填第二份待办。小修复沿用卡与证据，复杂跨模块任务才另建完整计划。
 
-当前唯一 ID **489**（BUG **251**、FEAT **175**、DEV **63**）；2026-11-07整理时移入完成档案23项（含DEV-073、DEV-075），该句为历史时点，归档项不计入当前行数。DEV-077起运行 `python tools/check_backlog_counts.py` 自检声明行、表行与分类表三方计数，不一致exit 1；该脚本只校验计数，不替代逐ID人工核对。
+当前唯一 ID **491**（BUG **251**、FEAT **175**、DEV **65**）；2026-11-07整理时移入完成档案23项（含DEV-073、DEV-075），该句为历史时点，归档项不计入当前行数。DEV-077起运行 `python tools/check_backlog_counts.py` 自检声明行、表行与分类表三方计数，不一致exit 1；该脚本只校验计数，不替代逐ID人工核对。
 
 | 当前分类 | 唯一 ID 数 |
 | --- | --- |
 | 仍需修复 | 3 |
 | 待复现/待核实 | 32 |
-| 已有修复但待验收 | 282 |
+| 已有修复但待验收 | 284 |
 | 观察中 | 5 |
 | 其它 agent 处理范围 | 20 |
 | 开发中 | 0 |
@@ -75,6 +75,8 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 
 | ID / 工作卡 | 优先级 | 当前状态 | 目标版本 | 简短剩余工作 / 依赖 |
 | --- | --- | --- | --- | --- |
+| [DEV-133](work-items/DEV-133.md) | P1 | 已有修复但待验收 | 未排期 | 新增 `native/toolkit_raii.h` 统一 RAII 守卫并迁移 Worker TU 的 ProArray/ProSelection/ProElement/ProElempath 分配点；离线原生单测、MSVC 构建与实机 5 个作业通过；剩：合入发版与更多实机回归。 |
+| [DEV-134](work-items/DEV-134.md) | P2 | 已有修复但待验收 | 未排期 | 补 `creo-mechdog` 控制台入口与根垫片 import 时 `DeprecationWarning`（脚本入口零告警），补回归单测并同步迁移/架构文档；剩：合入发版与旧客户端配置复核。 |
 | [BUG-302](work-items/BUG-302.md) | P1 | 已有修复但待验收 | 0.85.0 | compact 工具面 golden 描述指纹随 docstring 渲染漂移（3/20）致官方包单测失败。修复：20/20 静态 `_COMPACT_DESCRIPTIONS` + golden 重生成 + 禁止回落回归；剩：WorkBuddy 黑盒/反馈方干净树复测（DEV-130 门禁已自证）。 |
 | [BUG-303](work-items/BUG-303.md) | P1 | 已有修复但待验收 | 0.85.0 | 三位小数圆弧闭合默认被拒：闭合判定预览（5e-7 桩值）与执行链 auto-weld（≤1e-3 mm）不一致。修复：判定镜像执行链自动焊（端点形/角度形均默认通过），>1e-3 仍拒；实机 3 次 V 恒等、重载过；剩：WorkBuddy 黑盒。 |
 | [FEAT-177](work-items/FEAT-177.md) | P2 | 已有修复但待验收 | 0.85.0 | `chamfer(d1_d2)` per-set `reference_surface`（schema/op payload/原生逐特征 `PRO_E_RNDCH_REFERENCE_SURFACE`），一个 op 多组倒角。实机 P03 单 op 与拆两 op V/A 逐位一致、重载过；剩：WorkBuddy 黑盒、非轴对齐面 D1/D2 复核。 |

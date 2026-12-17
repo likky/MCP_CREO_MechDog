@@ -8,6 +8,7 @@
 
 #include "stl_file_check.h"
 #include "stl_mesh_check.h"
+#include "toolkit_raii.h"
 
 #include <ProSolidBody.h>
 #include <ProSurface.h>
@@ -200,14 +201,14 @@ inline StlExportReport write_stl_file(ProMdl model, const std::filesystem::path 
         return report;
     }
 
-    ProArray parameters = nullptr;
-    report.parameter_alloc_code = ProArrayAlloc(3, sizeof(double), 1, &parameters);
+    mechdog::raii::ProArrayHandle<double> parameters;
+    report.parameter_alloc_code = parameters.allocate(3);
     if (report.parameter_alloc_code != PRO_TK_NO_ERROR || !parameters) {
         report.error = "cannot allocate the STL quality parameter array";
         report.directory_restore_code = restore.restore();
         return report;
     }
-    double *values = static_cast<double *>(parameters);
+    double *values = parameters.get();
     values[0] = report.passed_chord_height_native;
     values[1] = report.passed_angle_control;
     values[2] = report.passed_step_size_native;
@@ -215,14 +216,14 @@ inline StlExportReport write_stl_file(ProMdl model, const std::filesystem::path 
     ProMdlFileName name{};
     if (!to_mdl_file_name(staging_name, name)) {
         report.error = "the staged STL file name exceeds PRO_FILE_MDLNAME_SIZE";
-        report.parameter_free_code = ProArrayFree(&parameters);
+        report.parameter_free_code = parameters.reset_with_code();
         report.directory_restore_code = restore.restore();
         return report;
     }
     options.stage("stl_toolkit_export");
     report.api_code = ProIntfSliceFileWithOptionsMdlnameExport(
         model, name, PRO_SLA_ASCII_FILE, values, PRO_FACET_STEP_SIZE_OFF, nullptr, nullptr);
-    report.parameter_free_code = ProArrayFree(&parameters);
+    report.parameter_free_code = parameters.reset_with_code();
     report.directory_restore_code = restore.restore();
     report.staging_file_written = std::filesystem::is_regular_file(staging_file);
     if (report.directory_restore_code != PRO_TK_NO_ERROR) {

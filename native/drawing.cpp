@@ -1,5 +1,6 @@
 // Native drawing database operations. All public positions and sizes use mm.
 #include "pch.h"
+#include "toolkit_raii.h"
 #include "worker_core.h"
 #include "worker_result_delivery.h"
 #include "generic_internal.h"
@@ -478,11 +479,10 @@ static void table_cell(ProDwgtable *table, int row, int column, const std::strin
     if (row > nr || column > nc)
         throw std::runtime_error("Table cell outside table dimensions");
     std::wstring text = wide(value);
-    ProWstring *lines = nullptr;
-    CK(ProArrayAlloc(1, sizeof(ProWstring), 1, (ProArray *)&lines));
+    mechdog::raii::ProArrayHandle<ProWstring> lines;
+    CK(lines.allocate(1));
     lines[0] = const_cast<wchar_t *>(text.c_str());
-    ProError e = ProDwgtableTextEnter(table, column, row, lines);
-    ProArrayFree((ProArray *)&lines);
+    ProError e = ProDwgtableTextEnter(table, column, row, lines.get());
     check(e, "SetTableCell");
 }
 static void execute_drawing_operation_body(const J &op) {

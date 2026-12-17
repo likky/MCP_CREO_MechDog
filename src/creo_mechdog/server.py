@@ -270,6 +270,7 @@ _SOURCE_NAMES = (
     "native/operation_guard.h",
     "native/operation_guard.cpp",
     "native/display_freeze.h",
+    "native/toolkit_raii.h",
     "native/worker_daemon.h",
     "native/worker_daemon.cpp",
     # DEV-004 P3: surface_loft is its own translation unit.

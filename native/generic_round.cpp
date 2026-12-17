@@ -1,6 +1,7 @@
 // generic_round.cpp - DEV-004 P3: one domain of the generic job.
 // The split of generic.cpp; shared symbols live in generic_internal.h.
 #include "pch.h"
+#include "toolkit_raii.h"
 #include "generic_api.h"
 #include "shell_selectors.h"
 #include "generic_internal.h"
@@ -62,19 +63,16 @@ void delete_feature_quiet(int feat_id) {
     if (feat_id <= 0)
         return;
     log("BUG220_TRACE delete start id=%d\n", feat_id);
-    int *list = nullptr;
-    ProFeatureDeleteOptions *options = nullptr;
-    if (ProArrayAlloc(1, sizeof(int), 1, (ProArray *)&list) == PRO_TK_NO_ERROR) {
+    mechdog::raii::ProArrayHandle<int> list;
+    mechdog::raii::ProArrayHandle<ProFeatureDeleteOptions> options;
+    if (list.allocate(1) == PRO_TK_NO_ERROR) {
         list[0] = feat_id;
-        if (ProArrayAlloc(1, sizeof(ProFeatureDeleteOptions), 1, (ProArray *)&options) ==
-            PRO_TK_NO_ERROR) {
+        if (options.allocate(1) == PRO_TK_NO_ERROR) {
             options[0] = PRO_FEAT_DELETE_NO_OPTS;
-            ProError deleted =
-                ProFeatureWithoptionsDelete((ProSolid)board, list, options, PRO_REGEN_NO_FLAGS);
+            ProError deleted = ProFeatureWithoptionsDelete((ProSolid)board, list.get(),
+                                                           options.get(), PRO_REGEN_NO_FLAGS);
             log("BUG220_TRACE delete code=%d id=%d\n", (int)deleted, feat_id);
-            ProArrayFree((ProArray *)&options);
         }
-        ProArrayFree((ProArray *)&list);
     }
     ProError regenerated = ProSolidRegenerate((ProSolid)board, PRO_REGEN_NO_FLAGS);
     log("BUG220_TRACE regen code=%d\n", (int)regenerated);
@@ -113,23 +111,19 @@ static J probe_round_references(const J &refs, const J &orig_refs, TreeBuilder &
         ProFeature probe_feat = {};
         try {
             probe_root = build_tree("probe_rnd_" + std::to_string(i), J::array({refs[i]}));
-            ProSelection sel = nullptr;
-            ProFeatureCreateOptions *opts = nullptr;
-            if (ProSelectionAlloc(nullptr, &mi, &sel) == PRO_TK_NO_ERROR &&
-                ProArrayAlloc(1, sizeof(ProFeatureCreateOptions), 1, (ProArray *)&opts) ==
-                    PRO_TK_NO_ERROR) {
+            mechdog::raii::ProSelectionHandle sel;
+            mechdog::raii::ProArrayHandle<ProFeatureCreateOptions> opts;
+            if (ProSelectionAlloc(nullptr, &mi, sel.out()) == PRO_TK_NO_ERROR &&
+                opts.allocate(1) == PRO_TK_NO_ERROR) {
                 opts[0] = PRO_FEAT_CR_NO_OPTS;
                 ProErrorlist es = {};
-                ProError err = ProFeatureWithoptionsCreate(sel, probe_root, opts,
+                ProError err = ProFeatureWithoptionsCreate(sel.get(), probe_root, opts.get(),
                                                            PRO_REGEN_NO_FLAGS, &probe_feat, &es);
                 if (err == PRO_TK_NO_ERROR && probe_feat.id > 0) {
                     ProSolidRegenerate((ProSolid)board, PRO_REGEN_NO_FLAGS);
                     ok = feature_is_healthy_active(&probe_feat);
                 }
-                ProArrayFree((ProArray *)&opts);
             }
-            if (sel)
-                ProSelectionFree(&sel);
         } catch (...) {
             ok = false;
         }

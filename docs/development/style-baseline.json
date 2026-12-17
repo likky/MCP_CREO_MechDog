@@ -5,7 +5,7 @@
     "clang-format": "23.1.3"
   },
   "configuration": {
-    "pyproject.toml": "bf2642a4c78b0ebfa2903c59af0c5b742fbd833eeec4aacf717e31c3fbade10f",
+    "pyproject.toml": "bcc5f41ebc23438d90529df858ccbc1ea22423e60773d342ef255f39245a2db9",
     ".clang-format": "b084ba4a767e8fede2f3d47e7dfb3ae120528cb76fceb113ce27e3dd7e0a77a0",
     "requirements-dev.txt": "f325c41a3f7288bd4dfb08310276c9790b1ca5fcafc9bd68704559b64ec5decc"
   },
