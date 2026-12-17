@@ -1,0 +1,88 @@
+{
+  "id": "s28_sketch_thin_multi_open_and_arc_preflight",
+  "title": "Preflight rejections for thin multi-open chains, tangent closed loops, and missing hole placement kind",
+  "category": "negative",
+  "tool_profile": "compact",
+  "covers": ["BUG-250", "BUG-209", "BUG-275"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "thin_multi_open",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s28_thn_${run_id}",
+        "replace_if_exists": true,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_open2",
+            "plane": "XY",
+            "entities": [
+              {"type": "line", "name": "l1", "start": [0, 0], "end": [10, 0]},
+              {"type": "line", "name": "l2", "start": [0, 5], "end": [10, 5]}
+            ]
+          },
+          {"op": "extrude", "label": "e_thin", "sketch": "sk_open2", "depth": 5, "thin": 1.0}
+        ]
+      },
+      "expect_mcp_error": true,
+      "assertions": [
+        {"path": "native_called", "op": "equals", "value": false},
+        {"path": "errors[*].code", "op": "contains", "value": "THIN_MULTIPLE_OPEN_CONTOURS"}
+      ]
+    },
+    {
+      "id": "touching_loops_corner",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s28_tch_${run_id}",
+        "replace_if_exists": true,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_tch",
+            "plane": "XY",
+            "entities": [
+              {"type": "circle", "name": "c1", "center": [0, 0], "radius": 5},
+              {"type": "circle", "name": "c2", "center": [10, 0], "radius": 5}
+            ]
+          },
+          {"op": "extrude", "label": "e_tch", "sketch": "sk_tch", "depth": 5}
+        ]
+      },
+      "expect_mcp_error": true,
+      "assertions": [
+        {"path": "native_called", "op": "equals", "value": false}
+      ]
+    },
+    {
+      "id": "hole_missing_kind",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s28_hl_${run_id}",
+        "replace_if_exists": true,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_b",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r", "min": [0, 0], "max": [20, 20]}]
+          },
+          {"op": "extrude", "label": "blk", "sketch": "sk_b", "depth": 10},
+          {
+            "op": "hole",
+            "label": "bad_h",
+            "placement": {"point_mm": [10, 10, 10]},
+            "diameter": 4,
+            "depth": 5
+          }
+        ]
+      },
+      "expect_mcp_error": true,
+      "assertions": [
+        {"path": "_raw_text", "op": "contains", "value": "kind"}
+      ]
+    }
+  ]
+}

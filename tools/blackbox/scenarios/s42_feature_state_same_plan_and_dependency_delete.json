@@ -1,0 +1,58 @@
+{
+  "id": "s42_feature_state_same_plan_and_dependency_delete",
+  "title": "Same-plan feature creation and deletion via feature_state with include_dependencies=true",
+  "category": "solid",
+  "tool_profile": "compact",
+  "covers": ["BUG-258", "BUG-178", "BUG-238", "BUG-234"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "build",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s42_fs_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_b",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r", "min": [0, 0], "max": [20, 20]}]
+          },
+          {"op": "extrude", "label": "blk", "sketch": "sk_b", "depth": 10},
+          {
+            "op": "sketch",
+            "label": "sk_tmp",
+            "plane": "XY",
+            "offset": 10,
+            "entities": [{"type": "circle", "name": "c", "center": [10, 10], "radius": 4}]
+          },
+          {"op": "extrude", "label": "tmp_cut", "sketch": "sk_tmp", "depth": 10, "mode": "cut", "direction": "negative"},
+          {
+            "op": "feature_state",
+            "action": "delete",
+            "include_dependencies": true,
+            "targets": ["tmp_cut"]
+          }
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.inspection_summary.volume_mm3", "op": "approx", "target": 4000.0, "abs_tol": 0.5}
+      ]
+    },
+    {
+      "id": "full_entries",
+      "tool": "creo_get_job",
+      "args": {"job_id": "${build.job_id}", "detail": "full", "section": "result_entries", "limit": 30},
+      "assertions": [
+        {"path": "data.result_entries[*].path", "op": "contains_all", "value": ["operations_received", "operations_accepted"]}
+      ]
+    }
+  ]
+}

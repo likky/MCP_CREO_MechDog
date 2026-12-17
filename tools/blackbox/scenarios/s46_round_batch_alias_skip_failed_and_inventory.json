@@ -1,0 +1,125 @@
+{
+  "id": "s46_round_batch_alias_skip_failed_and_inventory",
+  "title": "Round reference_mode=batch alias, expected_round_kind, skip_failed per_edge, and round_chamfer_inventory",
+  "category": "round_chamfer",
+  "tool_profile": "compact",
+  "covers": ["BUG-265", "FEAT-130", "BUG-279", "FEAT-131", "FEAT-091", "BUG-231"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "base",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s46_rnd_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_p",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r", "min": [0, 0], "max": [20, 4]}]
+          },
+          {"op": "extrude", "label": "plate", "sketch": "sk_p", "depth": 10}
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [{"path": "status", "op": "equals", "value": "succeeded"}]
+    },
+    {
+      "id": "batch_round",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_id": "${base.model_id}",
+        "expected_revision": "${base.revision}",
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "round",
+            "label": "r_batch",
+            "size": 0.5,
+            "reference_mode": "batch",
+            "expected_round_kind": "convex",
+            "expected_material_delta_sign": "negative",
+            "references": [
+              {
+                "edge": {
+                  "kind": "geometry_selector",
+                  "target": "edge",
+                  "endpoints_mm": [[0, 0, 0], [0, 0, 10]],
+                  "tolerance_mm": 0.2
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.operations[0].round_kind", "op": "equals", "value": "convex"},
+        {"path": "result.inspection_summary.round_chamfer_inventory", "op": "exists", "value": true}
+      ]
+    },
+    {
+      "id": "skip_failed",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_id": "${base.model_id}",
+        "expected_revision": "${batch_round.revision}",
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "round",
+            "label": "r_skip",
+            "size": 2.5,
+            "reference_mode": "sequential",
+            "on_reference_failure": "skip_failed",
+            "references": [
+              {
+                "edge": {
+                  "kind": "edge_filter",
+                  "near_point_mm": [10, 0, 10],
+                  "z_range_mm": [9.5, 10.5],
+                  "y_range_mm": [-0.5, 0.5],
+                  "expected_count": 1
+                }
+              },
+              {
+                "edge": {
+                  "kind": "edge_filter",
+                  "near_point_mm": [10, 4, 10],
+                  "z_range_mm": [9.5, 10.5],
+                  "y_range_mm": [3.5, 4.5],
+                  "expected_count": 1
+                }
+              },
+              {
+                "edge": {
+                  "kind": "edge_filter",
+                  "near_point_mm": [20, 0, 5],
+                  "x_range_mm": [19.5, 20.5],
+                  "y_range_mm": [-0.5, 0.5],
+                  "expected_count": 1
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.operations[0].degraded", "op": "equals", "value": true},
+        {"path": "result.operations[0].per_edge", "op": "len_eq", "value": 3}
+      ]
+    }
+  ]
+}

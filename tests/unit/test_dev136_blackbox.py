@@ -104,9 +104,9 @@ class TestBlackboxAssertions(unittest.TestCase):
 
 
 class TestBlackboxSchemaAndIsolation(unittest.TestCase):
-    def test_repo_scenarios_valid_and_at_least_20(self) -> None:
+    def test_repo_scenarios_valid_and_at_least_50(self) -> None:
         scenarios = load_scenarios(SCENARIOS_DIR)
-        self.assertGreaterEqual(len(scenarios), 20)
+        self.assertGreaterEqual(len(scenarios), 50)
         backlog_ids = load_backlog_ids(REPO_ROOT)
         errors = validate_scenarios(scenarios, backlog_ids=backlog_ids)
         self.assertEqual(errors, [])

@@ -498,6 +498,34 @@ class DeliverySnapshotGateTest(unittest.TestCase):
         problems = self.run_gate(files)
         self.assertTrue(any("not a delivered class" in problem for problem in problems))
 
+    def test_post_release_archived_delivery_id_keeps_frozen_ledger_cell_valid(self):
+        files = _snapshot_files()
+        files[SNAPSHOT] = _snapshot(remote_verification="verified")
+        files["docs/BACKLOG.md"] = files["docs/BACKLOG.md"].replace(
+            f"| [BUG-150](work-items/BUG-150.md) | P1 | 已交付 {VERSION2} | {VERSION2} "
+            "| 已交付。 |\n",
+            "",
+        )
+        files["docs/BACKLOG_COMPLETED.md"] += (
+            f"| [BUG-150](work-items/BUG-150.md) | P1 | 已完成（{VERSION2} 交付） | "
+            f"{VERSION2} | 已交付。 |\n"
+        )
+        self.assertEqual(self.run_gate(files), [])
+
+    def test_pending_release_archived_delivery_id_still_requires_literal_ledger_cell(self):
+        files = _snapshot_files()
+        files["docs/BACKLOG.md"] = files["docs/BACKLOG.md"].replace(
+            f"| [BUG-150](work-items/BUG-150.md) | P1 | 已交付 {VERSION2} | {VERSION2} "
+            "| 已交付。 |\n",
+            "",
+        )
+        files["docs/BACKLOG_COMPLETED.md"] += (
+            f"| [BUG-150](work-items/BUG-150.md) | P1 | 已完成（{VERSION2} 交付） | "
+            f"{VERSION2} | 已交付。 |\n"
+        )
+        problems = self.run_gate(files)
+        self.assertTrue(any("主台账" in problem for problem in problems))
+
     def test_out_of_table_developing_row_with_delivered_card_is_rejected(self):
         files = _snapshot_files()
         files["docs/BACKLOG.md"] += (

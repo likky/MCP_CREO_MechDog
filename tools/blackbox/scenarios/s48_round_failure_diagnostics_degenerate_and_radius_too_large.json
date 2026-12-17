@@ -1,0 +1,167 @@
+{
+  "id": "s48_round_failure_diagnostics_degenerate_and_radius_too_large",
+  "title": "Round failure diagnostics: radius_too_large, degenerate_full_round dry_run, and multi-ref index=1 probe",
+  "category": "round_chamfer",
+  "tool_profile": "compact",
+  "covers": ["BUG-271", "BUG-261", "BUG-180", "BUG-268", "FEAT-079", "BUG-264", "BUG-190"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "base",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s48_dia_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_p",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r", "min": [0, 0], "max": [20, 4]}]
+          },
+          {"op": "extrude", "label": "plate", "sketch": "sk_p", "depth": 10},
+          {
+            "op": "sketch",
+            "label": "sk_h",
+            "plane": "XY",
+            "offset": 0.0,
+            "entities": [{"type": "circle", "name": "c_h", "center": [10, 2], "radius": 1.0}]
+          },
+          {
+            "op": "extrude",
+            "label": "hole_bot",
+            "sketch": "sk_h",
+            "depth": 3.0,
+            "mode": "cut",
+            "direction": "positive"
+          }
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [{"path": "status", "op": "equals", "value": "succeeded"}]
+    },
+    {
+      "id": "dry_degenerate",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_id": "${base.model_id}",
+        "expected_revision": "${base.revision}",
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "round",
+            "label": "r_deg",
+            "dry_run": true,
+            "size": 2.0,
+            "references": [
+              {
+                "edge": {
+                  "kind": "geometry_selector",
+                  "target": "edge",
+                  "endpoints_mm": [[0, 0, 10], [20, 0, 10]],
+                  "tolerance_mm": 0.2
+                }
+              },
+              {
+                "edge": {
+                  "kind": "geometry_selector",
+                  "target": "edge",
+                  "endpoints_mm": [[0, 4, 10], [20, 4, 10]],
+                  "tolerance_mm": 0.2
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.operations[0].degenerate_full_round.mutually_exclusive", "op": "equals", "value": true},
+        {"path": "result.operations[0].precheck.half_thickness_warning", "op": "equals", "value": true}
+      ]
+    },
+    {
+      "id": "too_large",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_id": "${base.model_id}",
+        "expected_revision": "${base.revision}",
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "round",
+            "label": "r_big",
+            "size": 50.0,
+            "references": [
+              {
+                "edge": {
+                  "kind": "edge_filter",
+                  "curve_type": "arc",
+                  "circle_radius_mm": 1.0,
+                  "z_range_mm": [-0.5, 0.5],
+                  "merge_same_circle": true,
+                  "expected_count": 1
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "failed"},
+        {"path": "failed_operation_index", "op": "equals", "value": 0},
+        {"path": "message", "op": "contains_all", "value": ["radius_too_large", "failed_reference_index=0"]}
+      ]
+    },
+    {
+      "id": "multi_ref_fail_idx1",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_id": "${base.model_id}",
+        "expected_revision": "${base.revision}",
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "round",
+            "label": "r_idx1",
+            "size": 2.5,
+            "reference_mode": "sequential",
+            "on_reference_failure": "fail_all",
+            "references": [
+              {
+                "edge": {
+                  "kind": "geometry_selector",
+                  "target": "edge",
+                  "endpoints_mm": [[0, 0, 10], [20, 0, 10]],
+                  "tolerance_mm": 0.2
+                }
+              },
+              {
+                "edge": {
+                  "kind": "geometry_selector",
+                  "target": "edge",
+                  "endpoints_mm": [[0, 4, 10], [20, 4, 10]],
+                  "tolerance_mm": 0.2
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "failed"},
+        {"path": "message", "op": "contains", "value": "reference_index=1"}
+      ]
+    }
+  ]
+}

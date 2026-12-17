@@ -10,13 +10,23 @@
       "arc_reseat": "off",
       "bspline_fairness": [
         {
-          "bbox_overshoot_mm": 3.200964,
-          "curve_overshoot_mm": 0.004735,
+          "bbox_overshoot_mm": 6.63174,
+          "curve_overshoot_mm": 3.435511,
           "entity": "cam_curve",
-          "max_control_polygon_excursion_mm": 3.200964,
-          "overshoot_warning": false,
-          "reference_span_mm": 53.288775,
+          "max_control_polygon_excursion_mm": 6.63174,
+          "overshoot_warning": true,
+          "reference_span_mm": 52.201533,
           "sign_changes": 1
+        }
+      ],
+      "bspline_fit": [
+        {
+          "entity": "cam_curve",
+          "max_residual_mm": 0.0,
+          "method": "global_interpolation",
+          "parametrization": "centripetal",
+          "point_count": 3,
+          "rms_mm": 0.0
         }
       ],
       "constraints": [],
@@ -92,9 +102,21 @@
       ],
       "input_precision_tolerance_mm": 0.0005,
       "label": "spline_sk",
-      "offset": 0.0,
+      "offset": 0,
       "op": "sketch",
       "plane": "XY",
+      "sketch_warnings": [
+        {
+          "bbox_overshoot_mm": 6.63174,
+          "code": "BSPLINE_FAIRNESS_WARNING",
+          "curve_overshoot_mm": 3.435511,
+          "entity": "cam_curve",
+          "label": "spline_sk",
+          "message": "B-spline 'cam_curve' evaluated curve overshoots its reference bounding box by 3.436 mm (control polygon 6.632 mm, sign_changes=1). Check control points for unintended loops or oscillation.",
+          "op_index": 0,
+          "sign_changes": 1
+        }
+      ],
       "snap_endpoints": false
     }
   ],

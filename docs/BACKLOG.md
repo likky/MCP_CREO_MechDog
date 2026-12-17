@@ -8,13 +8,13 @@
 
 诊断交付不等于根因修复；部分交付不关整卡；缺其他版本证据不自动判未修。观察项等自然新现场，不制造故障。已完成且无保留范围的行移入 [完成档案](BACKLOG_COMPLETED.md#已完成事项)。原进展/证据保留日期，不再回填第二份待办。小修复沿用卡与证据，复杂跨模块任务才另建完整计划。
 
-当前唯一 ID **494**（BUG **251**、FEAT **178**、DEV **65**）；2026-11-07整理时移入完成档案23项（含DEV-073、DEV-075），该句为历史时点，归档项不计入当前行数。DEV-077起运行 `python tools/check_backlog_counts.py` 自检声明行、表行与分类表三方计数，不一致exit 1；该脚本只校验计数，不替代逐ID人工核对。
+当前唯一 ID **497**（BUG **253**、FEAT **178**、DEV **66**）；2026-11-07整理时移入完成档案23项（含DEV-073、DEV-075），该句为历史时点，归档项不计入当前行数。DEV-077起运行 `python tools/check_backlog_counts.py` 自检声明行、表行与分类表三方计数，不一致exit 1；该脚本只校验计数，不替代逐ID人工核对。
 
 | 当前分类 | 唯一 ID 数 |
 | --- | --- |
 | 仍需修复 | 3 |
 | 待复现/待核实 | 32 |
-| 已有修复但待验收 | 255 |
+| 已有修复但待验收 | 258 |
 | 开发者黑盒已过，WorkBuddy 待抽检 | 21 |
 | 观察中 | 15 |
 | 其它 agent 处理范围 | 20 |
@@ -76,6 +76,9 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 
 | ID / 工作卡 | 优先级 | 当前状态 | 目标版本 | 简短剩余工作 / 依赖 |
 | --- | --- | --- | --- | --- |
+| [DEV-139](work-items/DEV-139.md) | P1 | 已有修复但待验收 | 未排期 | DEV-136 公开 MCP 黑盒场景库第二批 32 场景（`s25`–`s56`，总场景 24→56），Creo 10 全量 `run_id=5b0c68` 56/56 通过（317.953s，不替代 WorkBuddy 人工黑盒），DEV-137 待验收池覆盖由 22 跃升至 143（Rule 1=41、Rule 1b=91）。剩：Creo 9/11/12.4 对照与合入/发版。 |
+| [BUG-309](work-items/BUG-309.md) | P1 | 已有修复但待验收 | 未排期 | 修复 `creo_execute_ir` 将 `compile_ir` 产出的已校验操作再传 `general.submit` 引发二次 `validate_operations` 拒绝（`defaulted_fields`）；新增 `CompiledIR.raw_operations`、刷新单个黄金快照 `ir_b_spline_tangent.json`、单测 43/43 与黑盒 `s30` 实机通过（job `e168698b…`，重载 true）。剩：WorkBuddy 黑盒、Creo 9/11/12.4 与合入/发版。 |
+| [BUG-310](work-items/BUG-310.md) | P1 | 已有修复但待验收 | 未排期 | 修复 `release_integrity._work_item_problems` 在已核验发布（`remote_verification="verified"`）交付 ID 后续归档至 `BACKLOG_COMPLETED.md` 时仍拒绝冻结 `主台账` 单元格字面差异；新增正反 2 项回归单测并恢复 `SeedPackagingGateTests`（101/101 通过）。剩：合入与发版。 |
 | [DEV-138](work-items/DEV-138.md) | P2 | 已有修复但待验收 | 未排期 | 2026-12-17 批量台账状态收敛（消费 DEV-137 分诊与 DEV-136 `9a0af9` 黑盒报告）：新增小节“开发者黑盒已过，WorkBuddy 待抽检”21 项、观察中 +10、完成档案 +7（DEV-083 跳过）；逐卡裁定依据与前后计数见工作卡。剩：合入 main 与发版。 |
 | [DEV-136](work-items/DEV-136.md) | P1 | 已有修复但待验收 | 未排期 | 公开 MCP stdio 黑盒回归代理 `tools/blackbox/` + 24 个金标场景（覆盖 44 项）+ 单测与打包白名单；Creo 10 实机 24/24 通过（`9a0af9`，不替代 WorkBuddy 人工黑盒）。剩：Creo 9/12.4 矩阵与合入/发版。 |
 | [DEV-137](work-items/DEV-137.md) | P2 | 已有修复但待验收 | 未排期 | 只读分诊 `tools/triage_acceptance.py`：待验收 354 项多标签入桶并与 DEV-136 交叉产出 Rule 1(9)/1b(23)/2(26)/3(8) 候选清单；离线单测与全量门禁过。剩：维护者确认是否采用批量裁定规则与合入/发版。 |
@@ -577,6 +580,7 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 
 ## 近期动态
 
+- 2026-12-17：完成 DEV-139 公开 MCP 黑盒场景库第二批扩充（`s25`–`s56`，总场景 24→56，Creo 10 `run_id=5b0c68` 全量 56/56 通过、DEV-137 待验收覆盖 22→143），并同步修复暴露出的 [BUG-309](work-items/BUG-309.md)（`creo_execute_ir` 二次校验拒绝）与 [BUG-310](work-items/BUG-310.md)（已核验发布交付 ID 事后归档与冻结 `RELEASE-*.md` 主台账格字面差异触发打包门禁拒包）。
 - 2026-12-17：完成 DEV-138 批量台账状态收敛：按 DEV-137 分诊候选逐卡核查，21 项转入新节“开发者黑盒已过，WorkBuddy 待抽检”（仅开发者公开 MCP 黑盒证据，WorkBuddy 人工抽检待做）、10 项仅剩其他 Creo 版本对照的条目转观察中、7 项随已发布版本核对完成移入完成档案；逐项跳过依据与前后计数见 [DEV-138](work-items/DEV-138.md)。
 
 - 2026-12-17：在 `codex/DEV-136-blackbox-regression` 完成 P0“清偿验收债”首期建设（DEV-136、DEV-137）：新增仅经公开 MCP stdio 协议执行的黑盒回归代理 `tools/blackbox/` 与 24 个金标场景（Creo 10 实机 `9a0af9` 24/24 通过、覆盖 44 个台账条目），以及只读分诊工具 `tools/triage_acceptance.py`（354 项待验收全部入桶并输出 Rule 1/1b/2/3 候选清单）。

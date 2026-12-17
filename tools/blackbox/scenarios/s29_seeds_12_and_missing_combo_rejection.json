@@ -1,0 +1,42 @@
+{
+  "id": "s29_seeds_12_and_missing_combo_rejection",
+  "title": "12-seed library manifest check and unsupported loft section count refusal",
+  "category": "protocol",
+  "tool_profile": "compact",
+  "covers": ["FEAT-110", "BUG-206", "BUG-225"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "seeds",
+      "tool": "creo_list_seeds",
+      "args": {},
+      "assertions": [
+        {"path": "available_count", "op": "equals", "value": 12},
+        {"path": "seeds[*].name", "op": "contains_all", "value": ["five_straight", "seven_smooth", "eight_smooth"]}
+      ]
+    },
+    {
+      "id": "bad_7_straight",
+      "tool": "creo_new_loft_part",
+      "args": {
+        "model_name": "bb_s29_lft_${run_id}",
+        "replace_if_exists": true,
+        "interpolation": "straight",
+        "sections": [
+          {"op": "sketch", "label": "s0", "plane": "XY", "offset": 0, "entities": [{"type": "rectangle", "name": "r0", "min": [-5, -5], "max": [5, 5]}]},
+          {"op": "sketch", "label": "s1", "plane": "XY", "offset": 10, "entities": [{"type": "rectangle", "name": "r1", "min": [-5, -5], "max": [5, 5]}]},
+          {"op": "sketch", "label": "s2", "plane": "XY", "offset": 20, "entities": [{"type": "rectangle", "name": "r2", "min": [-5, -5], "max": [5, 5]}]},
+          {"op": "sketch", "label": "s3", "plane": "XY", "offset": 30, "entities": [{"type": "rectangle", "name": "r3", "min": [-5, -5], "max": [5, 5]}]},
+          {"op": "sketch", "label": "s4", "plane": "XY", "offset": 40, "entities": [{"type": "rectangle", "name": "r4", "min": [-5, -5], "max": [5, 5]}]},
+          {"op": "sketch", "label": "s5", "plane": "XY", "offset": 50, "entities": [{"type": "rectangle", "name": "r5", "min": [-5, -5], "max": [5, 5]}]},
+          {"op": "sketch", "label": "s6", "plane": "XY", "offset": 60, "entities": [{"type": "rectangle", "name": "r6", "min": [-5, -5], "max": [5, 5]}]}
+        ]
+      },
+      "expect_mcp_error": true,
+      "assertions": [
+        {"path": "_raw_text", "op": "contains_any", "value": ["7", "straight", "seed"]}
+      ]
+    }
+  ]
+}

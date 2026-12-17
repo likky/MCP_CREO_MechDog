@@ -1,0 +1,70 @@
+{
+  "id": "s54_preview_ortho_views_datum_hide_and_view_matrix",
+  "title": "Orthogonal view=right and custom 3x3 view_matrix JPEG export with datum display hide/restore",
+  "category": "inspection",
+  "tool_profile": "compact",
+  "covers": ["FEAT-082", "FEAT-077", "BUG-197"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "plate",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s54_vw_${run_id}",
+        "replace_if_exists": true,
+        "skip_preview": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_yz",
+            "plane": "YZ",
+            "entities": [{"type": "rectangle", "name": "r", "min": [0, 0], "max": [20, 10]}]
+          },
+          {"op": "extrude", "label": "yz_plate", "sketch": "sk_yz", "depth": 3}
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [{"path": "status", "op": "equals", "value": "succeeded"}]
+    },
+    {
+      "id": "view_right",
+      "tool": "creo_export_model",
+      "args": {
+        "model_id": "${plate.model_id}",
+        "format": "jpeg",
+        "jpeg_options": {"view": "right", "width_px": 400, "height_px": 400}
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.preview.status", "op": "equals", "value": "written"},
+        {"path": "result.preview.datum_display.hide_status", "op": "equals", "value": "hidden"},
+        {"path": "result.preview.datum_display.restore_status", "op": "equals", "value": "restored"},
+        {"path": "result.preview.view_matrix_matches", "op": "equals", "value": true}
+      ]
+    },
+    {
+      "id": "view_matrix",
+      "tool": "creo_export_model",
+      "args": {
+        "model_id": "${plate.model_id}",
+        "format": "jpeg",
+        "jpeg_options": {
+          "view_matrix": [[0, 1, 0], [0, 0, 1], [1, 0, 0]],
+          "width_px": 400,
+          "height_px": 400
+        }
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.preview.status", "op": "equals", "value": "written"},
+        {"path": "result.preview.view_matrix_matches", "op": "equals", "value": true}
+      ]
+    }
+  ]
+}

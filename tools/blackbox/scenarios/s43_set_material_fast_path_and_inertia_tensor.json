@@ -1,0 +1,65 @@
+{
+  "id": "s43_set_material_fast_path_and_inertia_tensor",
+  "title": "set_material fast path and mass properties inertia tensor readback",
+  "category": "inspection",
+  "tool_profile": "compact",
+  "covers": ["FEAT-154", "BUG-239", "BUG-240"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "base",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s43_mat_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk1",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r", "min": [0, 0], "max": [20, 10]}]
+          },
+          {"op": "extrude", "label": "blk", "sketch": "sk1", "depth": 10}
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"}
+      ]
+    },
+    {
+      "id": "apply_mat",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_id": "${base.model_id}",
+        "expected_revision": "${base.revision}",
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {"op": "set_material", "name": "STEEL_785", "density_g_cm3": 7.85}
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.operations[0].material_name", "op": "equals", "value": "STEEL_785"},
+        {"path": "result.operations[0].density_g_cm3", "op": "approx", "target": 7.85, "abs_tol": 0.01}
+      ]
+    },
+    {
+      "id": "mass",
+      "tool": "creo_get_mass_properties",
+      "args": {"model_id": "${base.model_id}"},
+      "assertions": [
+        {"path": "mass_g", "op": "approx", "target": 15.7, "abs_tol": 0.1},
+        {"path": "inertia.about_cg", "op": "exists", "value": true},
+        {"path": "inertia.principal_moments", "op": "exists", "value": true}
+      ]
+    }
+  ]
+}

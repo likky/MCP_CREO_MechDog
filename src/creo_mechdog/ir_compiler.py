@@ -8,6 +8,7 @@ Toolkit channel.
 
 from __future__ import annotations
 
+import copy
 import json
 import math
 import re
@@ -203,6 +204,9 @@ class CompiledIR:
     node_to_labels: dict[str, list[str]]
     # FEAT-176: static preflight warnings (b_spline degeneracy, ...).
     warnings: list[dict[str, Any]] = field(default_factory=list)
+    # BUG-309: pre-validation lowered operations for general.submit(), which
+    # runs validate_operations() at admission under StrictModel(extra="forbid").
+    raw_operations: list[dict[str, Any]] = field(default_factory=list)
 
 
 def load_ir_contract() -> dict[str, Any]:
@@ -489,6 +493,7 @@ def compile_ir(
         seen_labels.add(node_id)
         node_to_labels[node_id] = [node_id]
 
+    raw_ops = copy.deepcopy(operations)
     # Run the existing native operation schema validator offline as final gate.
     try:
         validated_ops = validate_operations(operations)
@@ -543,6 +548,7 @@ def compile_ir(
         operations=validated_ops,
         node_to_labels=node_to_labels,
         warnings=list(report.warnings),
+        raw_operations=raw_ops,
     )
 
 

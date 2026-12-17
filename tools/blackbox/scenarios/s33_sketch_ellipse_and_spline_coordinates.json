@@ -1,0 +1,51 @@
+{
+  "id": "s33_sketch_ellipse_and_spline_coordinates",
+  "title": "Ellipse closed-form area and interpolating spline with geometry_tolerance_mm",
+  "category": "sketch",
+  "tool_profile": "compact",
+  "covers": ["BUG-207", "BUG-194", "BUG-183", "BUG-244"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "build",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s33_elsp_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_el",
+            "plane": "XY",
+            "entities": [{"type": "ellipse", "name": "el", "center": [0, 0], "x_radius": 15, "y_radius": 10}]
+          },
+          {"op": "extrude", "label": "el_solid", "sketch": "sk_el", "depth": 10},
+          {
+            "op": "sketch",
+            "label": "sk_sp",
+            "plane": "XY",
+            "offset": 10,
+            "geometry_tolerance_mm": 0.001,
+            "entities": [
+              {"type": "line", "name": "l1", "start": [-5, 0], "end": [-5, 3]},
+              {"type": "spline", "name": "sp", "points": [[-5, 3], [0, 5], [5, 3]]},
+              {"type": "line", "name": "l2", "start": [5, 3], "end": [5, 0]},
+              {"type": "line", "name": "l3", "start": [5, 0], "end": [-5, 0]}
+            ]
+          },
+          {"op": "extrude", "label": "sp_boss", "sketch": "sk_sp", "depth": 4, "mode": "add"}
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.operations[0].section_area_agreement.status", "op": "equals", "value": "ok"},
+        {"path": "result.inspection_summary.volume_mm3", "op": "range", "min": 4820.0, "max": 4920.0}
+      ]
+    }
+  ]
+}

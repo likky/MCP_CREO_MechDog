@@ -1,0 +1,56 @@
+{
+  "id": "s35_extrude_region_closed_chain_and_interior_point",
+  "title": "Sub-region extrude cut via region.interior_point_yz_mm on multi-region B-spline split sketch",
+  "category": "sketch",
+  "tool_profile": "compact",
+  "covers": ["FEAT-092", "FEAT-083", "BUG-181"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "build",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s35_reg_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_blk",
+            "plane": "YZ",
+            "entities": [{"type": "rectangle", "name": "rb", "min": [0, 0], "max": [30, 20]}]
+          },
+          {"op": "extrude", "label": "blk", "sketch": "sk_blk", "depth": 5},
+          {
+            "op": "sketch",
+            "label": "sk_multi",
+            "plane": "YZ",
+            "entities": [
+              {"type": "line", "name": "bot", "start": [5, 2], "end": [25, 2]},
+              {"type": "line", "name": "rgt", "start": [25, 2], "end": [25, 18]},
+              {"type": "line", "name": "top", "start": [25, 18], "end": [5, 18]},
+              {"type": "line", "name": "lft", "start": [5, 18], "end": [5, 2]},
+              {"type": "b_spline", "name": "mid_sp", "degree": 3, "control_points": [[5, 10], [11, 12], [19, 8], [25, 10]]}
+            ]
+          },
+          {
+            "op": "extrude",
+            "label": "cut_upper",
+            "sketch": "sk_multi",
+            "depth": 5,
+            "mode": "cut",
+            "region": {"interior_point_yz_mm": [15, 15]}
+          }
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.volume_mm3", "op": "approx", "target": 2200.0, "abs_tol": 20.0}
+      ]
+    }
+  ]
+}

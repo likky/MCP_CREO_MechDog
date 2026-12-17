@@ -1,0 +1,95 @@
+{
+  "id": "s56_drawing_new_view_and_annotations",
+  "title": "New metric drawing with front view, projection, note, geometric tolerance, and Ra roughness",
+  "category": "solid",
+  "tool_profile": "full",
+  "covers": ["FEAT-157"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "part",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s56_p_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_base",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r", "min": [0, 0], "max": [60, 40]}]
+          },
+          {"op": "extrude", "label": "blk", "sketch": "sk_base", "depth": 12}
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [{"path": "status", "op": "equals", "value": "succeeded"}]
+    },
+    {
+      "id": "drw",
+      "tool": "creo_new_drawing",
+      "args": {"model_name": "bb_s56_d_${run_id}", "source_model_id": "${part.model_id}"},
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "assertions": [{"path": "status", "op": "equals", "value": "succeeded"}]
+    },
+    {
+      "id": "views_and_anno",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_id": "${drw.model_id}",
+        "expected_revision": "${drw.revision}",
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "drawing_view",
+            "label": "v_front",
+            "model": "model",
+            "sheet": 1,
+            "position": [90, 120],
+            "orientation": "front",
+            "scale": 1.0
+          },
+          {
+            "op": "drawing_projection",
+            "label": "v_top",
+            "parent": "v_front",
+            "position": [90, 180]
+          },
+          {
+            "op": "drawing_note",
+            "label": "n_title",
+            "sheet": 1,
+            "position": [20, 25],
+            "lines": ["BLACKBOX DRAWING TEST"]
+          },
+          {
+            "op": "drawing_gtol",
+            "label": "mm_flat",
+            "characteristic": "flatness",
+            "tolerance": 0.02,
+            "position": [165, 130],
+            "sheet": 1
+          },
+          {
+            "op": "drawing_roughness",
+            "label": "mm_ra",
+            "ra_um": 0.8,
+            "process": "material_removal_required",
+            "position": [165, 110],
+            "sheet": 1
+          }
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"}
+      ]
+    }
+  ]
+}

@@ -431,7 +431,7 @@ async def creo_execute_ir(
         )
     result = await _facade.invoke(
         general.submit,
-        compiled.operations,
+        compiled.raw_operations or compiled.operations,
         model_id,
         compiled.model_name if model_id is None else None,
         expected_revision,

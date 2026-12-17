@@ -1,0 +1,67 @@
+{
+  "id": "s51_job_paging_poll_and_full_terminal_cursor",
+  "title": "creo_get_job detail=poll lightweight view and detail=full result_entries cursor paging",
+  "category": "inspection",
+  "tool_profile": "compact",
+  "covers": ["BUG-236", "BUG-259", "DEV-122", "FEAT-095", "BUG-224", "BUG-300", "DEV-127"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "build",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s51_pg_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk1",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r", "min": [0, 0], "max": [10, 10]}]
+          },
+          {"op": "extrude", "label": "blk", "sketch": "sk1", "depth": 5}
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [{"path": "status", "op": "equals", "value": "succeeded"}]
+    },
+    {
+      "id": "poll_view",
+      "tool": "creo_get_job",
+      "args": {"job_id": "${build.job_id}", "detail": "poll"},
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "runner_identity", "op": "absent", "value": true},
+        {"path": "budgets.watch_files", "op": "absent", "value": true}
+      ]
+    },
+    {
+      "id": "full_page1",
+      "tool": "creo_get_job",
+      "args": {"job_id": "${build.job_id}", "detail": "full", "section": "result_entries", "limit": 10},
+      "assertions": [
+        {"path": "saved_file_reloaded_and_verified", "op": "equals", "value": true},
+        {"path": "data.result_entries", "op": "len_eq", "value": 10},
+        {"path": "next_cursor", "op": "type", "value": "str"}
+      ]
+    },
+    {
+      "id": "full_page2",
+      "tool": "creo_get_job",
+      "args": {
+        "job_id": "${build.job_id}",
+        "detail": "full",
+        "section": "result_entries",
+        "limit": 10,
+        "cursor": "${full_page1.next_cursor}"
+      },
+      "assertions": [
+        {"path": "data.result_entries", "op": "len_gte", "value": 1}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "id": "s40_multibody_scope_cut_boolean_extent_recolor",
+  "title": "Multibody creation, body_labels scoped cut, boolean_bodies union, body recolor, and feature_extent_mm",
+  "category": "solid",
+  "tool_profile": "compact",
+  "covers": ["FEAT-155", "FEAT-075", "FEAT-109", "FEAT-117", "BUG-208", "BUG-284", "FEAT-172"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "build",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s40_mb_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_base",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r_base", "min": [0, 0], "max": [60, 40]}]
+          },
+          {"op": "extrude", "label": "base", "sketch": "sk_base", "mode": "add", "depth": 20},
+          {
+            "op": "sketch",
+            "label": "sk_wing",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r_wing", "min": [0, 40], "max": [20, 120]}]
+          },
+          {"op": "extrude", "label": "wing", "sketch": "sk_wing", "mode": "add", "depth": 15, "new_body": true},
+          {
+            "op": "sketch",
+            "label": "sk_cut",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r_cut", "min": [5, 50], "max": [15, 60]}]
+          },
+          {
+            "op": "extrude",
+            "label": "cut_wing",
+            "sketch": "sk_cut",
+            "mode": "cut",
+            "depth": 25,
+            "scope": {"kind": "bodies", "body_labels": ["wing"]}
+          },
+          {
+            "op": "boolean_bodies",
+            "label": "merge_all",
+            "method": "union",
+            "targets": [{"kind": "body", "label": "base"}],
+            "tools": [{"kind": "body", "label": "wing"}]
+          },
+          {
+            "op": "recolor_part",
+            "assignments": [{"target": {"kind": "body", "label": "base"}, "rgb": [0.3, 0.4, 0.5]}]
+          }
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.operations[3].body_label", "op": "equals", "value": "wing"},
+        {"path": "result.operations[3].feature_extent_mm.max[1]", "op": "approx", "target": 120.0, "abs_tol": 0.1},
+        {"path": "result.operations[5].material_removed_mm3", "op": "approx", "target": 1500.0, "abs_tol": 1.0},
+        {"path": "result.inspection_summary.volume_mm3", "op": "approx", "target": 70500.0, "abs_tol": 2.0}
+      ]
+    },
+    {
+      "id": "inspect_features",
+      "tool": "creo_inspect_model",
+      "args": {"model_id": "${build.model_id}", "detail": "full", "section": "features", "include_extent": true, "limit": 50},
+      "assertions": [
+        {"path": "data.features[*].name", "op": "contains", "value": "MERGE_ALL"}
+      ]
+    }
+  ]
+}

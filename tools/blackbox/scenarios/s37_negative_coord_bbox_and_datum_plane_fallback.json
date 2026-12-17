@@ -1,0 +1,56 @@
+{
+  "id": "s37_negative_coord_bbox_and_datum_plane_fallback",
+  "title": "All-negative Y/Z bounding box upper limits, six-axis extremes, and RIGHT/FRONT datum fallback",
+  "category": "inspection",
+  "tool_profile": "compact",
+  "covers": ["BUG-296", "BUG-218", "FEAT-143", "BUG-195", "BUG-269"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "build",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s37_neg_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_neg",
+            "plane": "XY",
+            "offset": -5,
+            "entities": [{"type": "rectangle", "name": "r", "min": [10, -30], "max": [25, -10]}]
+          },
+          {"op": "extrude", "label": "neg_blk", "sketch": "sk_neg", "depth": 15, "direction": "negative"},
+          {
+            "op": "datum_axis",
+            "label": "y_ax",
+            "references": [
+              {"kind": "datum_plane", "label": "RIGHT"},
+              {"kind": "datum_plane", "label": "TOP"}
+            ]
+          }
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.bounding_box_mm.max[1]", "op": "approx", "target": -10.0, "abs_tol": 0.05},
+        {"path": "result.bounding_box_mm.max[2]", "op": "approx", "target": -5.0, "abs_tol": 0.05},
+        {"path": "result.volume_mm3", "op": "approx", "target": 4500.0, "abs_tol": 0.2}
+      ]
+    },
+    {
+      "id": "inspect",
+      "tool": "creo_inspect_model",
+      "args": {"model_id": "${build.model_id}", "detail": "compact"},
+      "assertions": [
+        {"path": "inspection.bounding_box_extremes.z.max.value_mm", "op": "approx", "target": -5.0, "abs_tol": 0.05},
+        {"path": "inspection.outline_vs_tessellation.state", "op": "equals", "value": "consistent"}
+      ]
+    }
+  ]
+}

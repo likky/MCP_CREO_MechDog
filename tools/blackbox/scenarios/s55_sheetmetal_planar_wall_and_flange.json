@@ -1,0 +1,63 @@
+{
+  "id": "s55_sheetmetal_planar_wall_and_flange",
+  "title": "Sheetmetal native_planar template, planar wall, and attached flange with bend_outside",
+  "category": "sheetmetal",
+  "tool_profile": "compact",
+  "covers": ["FEAT-089", "FEAT-125"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "create_sm",
+      "tool": "creo_new_sheetmetal",
+      "args": {"model_name": "bb_s55_smf_${run_id}", "template": "native_planar"},
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "assertions": [{"path": "status", "op": "equals", "value": "succeeded"}]
+    },
+    {
+      "id": "build",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_id": "${create_sm.model_id}",
+        "expected_revision": "${create_sm.revision}",
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sheetmetal_planar_wall",
+            "label": "base_wall",
+            "length": 41.0,
+            "width": 151.0,
+            "thickness": 2.0,
+            "plane": "XY",
+            "direction": "negative",
+            "origin": [-20.5, -75.5]
+          },
+          {
+            "op": "sheetmetal_flange",
+            "label": "lip_left",
+            "edge": {
+              "kind": "edge_geometry",
+              "endpoints_mm": [[-20.5, -75.5, 0.0], [-20.5, 75.5, 0.0]],
+              "tolerance_mm": 0.05
+            },
+            "height": 6.0,
+            "angle": 90.0,
+            "radius": 1.905,
+            "flip": false,
+            "flip_thickness": false,
+            "bend_position": "bend_outside",
+            "y_factor": 0.7853981633974483
+          }
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.operations[1].succeeded", "op": "equals", "value": true},
+        {"path": "result.inspection_summary.volume_mm3", "op": "range", "min": 13000.0, "max": 16000.0}
+      ]
+    }
+  ]
+}

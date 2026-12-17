@@ -1,0 +1,105 @@
+{
+  "id": "s25_validation_unknown_arg_and_suggestions",
+  "title": "Unknown tool argument refusal, Arc typo hint, add+through_all/revolve-axis/draft-collapse admission guards",
+  "category": "negative",
+  "tool_profile": "compact",
+  "covers": ["BUG-189", "BUG-235", "BUG-221", "BUG-233", "BUG-226", "BUG-256"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "unknown_arg",
+      "tool": "creo_server_info",
+      "args": {"verison": 1},
+      "expect_mcp_error": true,
+      "assertions": [
+        {"path": "_raw_text", "op": "contains_any", "value": ["verison", "Unexpected", "Extra"]}
+      ]
+    },
+    {
+      "id": "arc_typo",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s25_arc_${run_id}",
+        "replace_if_exists": true,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk1",
+            "plane": "XY",
+            "entities": [
+              {"type": "arc", "name": "a1", "center": [0, 0], "radius": 5, "start_deg": 0, "end_angle": 90}
+            ]
+          }
+        ]
+      },
+      "expect_mcp_error": true,
+      "assertions": [
+        {"path": "_raw_text", "op": "contains", "value": "start_angle"}
+      ]
+    },
+    {
+      "id": "add_through_all",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s25_add_${run_id}",
+        "replace_if_exists": true,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk1",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r", "min": [0, 0], "max": [10, 10]}]
+          },
+          {"op": "extrude", "label": "e1", "sketch": "sk1", "mode": "add", "depth_type": "through_all"}
+        ]
+      },
+      "expect_mcp_error": true,
+      "assertions": [
+        {"path": "_raw_text", "op": "contains", "value": "through_all"}
+      ]
+    },
+    {
+      "id": "revolve_no_axis",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s25_rev_${run_id}",
+        "replace_if_exists": true,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk1",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r", "min": [5, 0], "max": [15, 10]}]
+          },
+          {"op": "revolve", "label": "rev1", "sketch": "sk1", "angle": 360}
+        ]
+      },
+      "expect_mcp_error": true,
+      "assertions": [
+        {"path": "_raw_text", "op": "contains_any", "value": ["REVOLVE_AXIS_MISSING", "centerline", "axis"]}
+      ]
+    },
+    {
+      "id": "draft_collapse",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s25_drf_${run_id}",
+        "replace_if_exists": true,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk1",
+            "plane": "XY",
+            "entities": [{"type": "circle", "name": "c", "center": [0, 0], "radius": 2}]
+          },
+          {"op": "extrude", "label": "e1", "sketch": "sk1", "depth": 10, "draft_angle": -45}
+        ]
+      },
+      "expect_mcp_error": true,
+      "assertions": [
+        {"path": "_raw_text", "op": "contains_any", "value": ["DRAFT_COLLAPSE", "collapse", "draft"]}
+      ]
+    }
+  ]
+}

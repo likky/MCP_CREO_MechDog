@@ -1,0 +1,40 @@
+{
+  "id": "s36_sketch_contour_union_touching_polygons",
+  "title": "H-shape three touching rectangles auto-merged into single outer loop by contour_union",
+  "category": "sketch",
+  "tool_profile": "compact",
+  "covers": ["FEAT-118"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "build",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s36_uni_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "h_mark",
+            "plane": "XY",
+            "entities": [
+              {"type": "rectangle", "name": "left", "min": [0, 0], "max": [20, 100]},
+              {"type": "rectangle", "name": "bar", "min": [20, 40], "max": [60, 60]},
+              {"type": "rectangle", "name": "right", "min": [60, 0], "max": [80, 100]}
+            ]
+          },
+          {"op": "extrude", "label": "h_solid", "sketch": "h_mark", "depth": 5}
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.volume_mm3", "op": "approx", "target": 24000.0, "abs_tol": 1.0}
+      ]
+    }
+  ]
+}

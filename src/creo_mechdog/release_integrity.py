@@ -1268,7 +1268,13 @@ def _work_item_problems(version: str, record: str, read, origin: str) -> list[st
         # A note may explain a conservative status-class difference, never an
         # identity/version/link error: the main ledger cell stays literal.
         ledger_cell = _cell(header, cells, "主台账")
-        ledger_excused = explained and snapshot is None
+        post_release_archived = (
+            archived_status is not None
+            and snapshot is not None
+            and snapshot["remote_verification"] == "verified"
+            and backlog_class in ("delivered", "partial")
+        )
+        ledger_excused = (explained and snapshot is None) or post_release_archived
         if ledger_cell and ledger_cell.strip() != status.strip() and not ledger_excused:
             problems.append(
                 f"{origin}: {work_id} 主台账 cell {ledger_cell!r} differs from "

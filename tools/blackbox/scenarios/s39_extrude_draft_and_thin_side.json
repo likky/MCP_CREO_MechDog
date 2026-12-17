@@ -1,0 +1,62 @@
+{
+  "id": "s39_extrude_draft_and_thin_side",
+  "title": "Extrude draft_angle readback, thin_side=side_one wall, and mirror_plane symmetric expansion",
+  "category": "solid",
+  "tool_profile": "compact",
+  "covers": ["FEAT-107", "FEAT-127", "FEAT-108", "BUG-253", "BUG-192"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "build",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s39_dft_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_base",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r", "min": [-20, -20], "max": [20, 20]}]
+          },
+          {"op": "extrude", "label": "base", "sketch": "sk_base", "depth": 10, "draft_angle": 5.0},
+          {
+            "op": "sketch",
+            "label": "sk_lug",
+            "plane": "XY",
+            "offset": 10,
+            "entities": [{"type": "rectangle", "name": "rl", "min": [-5, 5], "max": [5, 12]}]
+          },
+          {
+            "op": "extrude",
+            "label": "lug_thin",
+            "sketch": "sk_lug",
+            "depth": 6,
+            "thin": 1.5,
+            "thin_side": "side_one",
+            "mirror_plane": "XZ"
+          }
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.operations[1].volume_after_mm3", "op": "range", "min": 16500.0, "max": 17000.0},
+        {"path": "result.inspection_summary.volume_mm3", "op": "range", "min": 16500.0, "max": 18500.0}
+      ]
+    },
+    {
+      "id": "full_ops",
+      "tool": "creo_get_job",
+      "args": {"job_id": "${build.job_id}", "detail": "full", "section": "operations_result", "limit": 20},
+      "assertions": [
+        {"path": "data.operations_result[1].extrude_depth.draft_enabled", "op": "equals", "value": true},
+        {"path": "data.operations_result[1].extrude_depth.effective_draft_angle_deg", "op": "approx", "target": 5.0, "abs_tol": 0.05}
+      ]
+    }
+  ]
+}

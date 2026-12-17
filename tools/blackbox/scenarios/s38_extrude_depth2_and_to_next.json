@@ -1,0 +1,61 @@
+{
+  "id": "s38_extrude_depth2_and_to_next",
+  "title": "Asymmetric two-sided extrude depth2 and depth_type=to_next boss",
+  "category": "solid",
+  "tool_profile": "compact",
+  "covers": ["FEAT-093", "FEAT-126", "BUG-257"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "build",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s38_d2_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_main",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r1", "min": [0, 0], "max": [20, 20]}]
+          },
+          {"op": "extrude", "label": "blk_asym", "sketch": "sk_main", "depth": 12, "depth2": 6, "mode": "add"},
+          {
+            "op": "sketch",
+            "label": "sk_wall",
+            "plane": "XY",
+            "offset": 12,
+            "entities": [{"type": "rectangle", "name": "rw", "min": [0, 0], "max": [20, 5]}]
+          },
+          {"op": "extrude", "label": "wall", "sketch": "sk_wall", "depth": 10, "mode": "add"},
+          {
+            "op": "sketch",
+            "label": "sk_rib",
+            "plane": "XZ",
+            "offset": 20,
+            "entities": [{"type": "rectangle", "name": "rr", "min": [5, 14], "max": [15, 19]}]
+          },
+          {
+            "op": "extrude",
+            "label": "to_wall",
+            "sketch": "sk_rib",
+            "mode": "add",
+            "depth_type": "to_next",
+            "direction": "positive"
+          }
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.bounding_box_mm.min[2]", "op": "approx", "target": -6.0, "abs_tol": 0.05},
+        {"path": "result.bounding_box_mm.max[2]", "op": "approx", "target": 22.0, "abs_tol": 0.05},
+        {"path": "result.volume_mm3", "op": "approx", "target": 8950.0, "abs_tol": 1.0}
+      ]
+    }
+  ]
+}

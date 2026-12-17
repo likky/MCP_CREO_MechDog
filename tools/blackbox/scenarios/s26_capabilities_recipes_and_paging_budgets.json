@@ -1,0 +1,48 @@
+{
+  "id": "s26_capabilities_recipes_and_paging_budgets",
+  "title": "Capabilities compact checklist, section page budget metadata, and engineering recipes",
+  "category": "protocol",
+  "tool_profile": "compact",
+  "covers": ["DEV-121", "DEV-124", "DEV-102", "BUG-275", "BUG-262", "BUG-201"],
+  "requires_creo": false,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "cap_compact",
+      "tool": "creo_capabilities",
+      "args": {"detail": "compact"},
+      "assertions": [
+        {"path": "direct_blend_callback.callback_readiness_reason", "op": "type", "value": "str"},
+        {"path": "direct_blend_callback.manual_setup_checklist", "op": "len_gte", "value": 3},
+        {"path": "registered_but_unavailable_operations", "op": "type", "value": "list"}
+      ]
+    },
+    {
+      "id": "cap_refs",
+      "tool": "creo_capabilities",
+      "args": {"detail": "full", "section": "references", "limit": 20},
+      "assertions": [
+        {"path": "page_bytes", "op": "equals", "value": 131072},
+        {"path": "entries", "op": "len_gte", "value": 1}
+      ]
+    },
+    {
+      "id": "recipe_ir",
+      "tool": "creo_get_recipe",
+      "args": {"topic": "ir_and_semantic_refs"},
+      "assertions": [
+        {"path": "topic", "op": "equals", "value": "ir_and_semantic_refs"},
+        {"path": "content_markdown", "op": "contains", "value": "creo-ir/1.0"}
+      ]
+    },
+    {
+      "id": "recipe_seeds",
+      "tool": "creo_get_recipe",
+      "args": {"topic": "solid_blend_and_seeds"},
+      "assertions": [
+        {"path": "topic", "op": "equals", "value": "solid_blend_and_seeds"},
+        {"path": "content_markdown", "op": "contains", "value": "creo_new_loft_part"}
+      ]
+    }
+  ]
+}

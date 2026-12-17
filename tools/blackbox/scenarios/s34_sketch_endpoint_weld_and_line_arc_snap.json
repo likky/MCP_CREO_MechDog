@@ -1,0 +1,43 @@
+{
+  "id": "s34_sketch_endpoint_weld_and_line_arc_snap",
+  "title": "Line-arc 0.005 mm gap welded via endpoint_policy=weld and snap_endpoints=true",
+  "category": "sketch",
+  "tool_profile": "compact",
+  "covers": ["BUG-251", "BUG-283", "BUG-222", "BUG-280"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "build",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s34_wld_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_weld",
+            "plane": "XY",
+            "endpoint_policy": "weld",
+            "snap_endpoints": true,
+            "entities": [
+              {"type": "line", "name": "l1", "start": [0, 0], "end": [10.0, 0.0]},
+              {"type": "arc", "name": "a1", "center": [10.0, 5.0], "radius": 5.0, "start": [10.005, 0.0], "end": [10.0, 10.0], "dir": 1},
+              {"type": "line", "name": "l2", "start": [10.0, 10.0], "end": [0.0, 10.0]},
+              {"type": "line", "name": "l3", "start": [0.0, 10.0], "end": [0.0, 0.0]}
+            ]
+          },
+          {"op": "extrude", "label": "w_solid", "sketch": "sk_weld", "depth": 5}
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.volume_mm3", "op": "range", "min": 680.0, "max": 710.0}
+      ]
+    }
+  ]
+}

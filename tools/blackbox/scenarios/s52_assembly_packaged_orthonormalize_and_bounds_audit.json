@@ -1,0 +1,89 @@
+{
+  "id": "s52_assembly_packaged_orthonormalize_and_bounds_audit",
+  "title": "Assembly placement=packaged zero constraints, rotation_input=orthonormalize, and component_bounds",
+  "category": "assembly",
+  "tool_profile": "compact",
+  "covers": ["FEAT-088", "FEAT-115", "FEAT-112", "FEAT-120"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "part",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s52_p_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_p",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r", "min": [0, 0], "max": [10, 10]}]
+          },
+          {"op": "extrude", "label": "blk", "sketch": "sk_p", "depth": 10}
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [{"path": "status", "op": "equals", "value": "succeeded"}]
+    },
+    {
+      "id": "asm",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s52_asm_${run_id}",
+        "model_type": "assembly",
+        "replace_if_exists": true,
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "assemble_component",
+            "label": "c1",
+            "source_model_id": "${part.model_id}",
+            "placement": "packaged",
+            "translation": [0, 0, 0]
+          },
+          {
+            "op": "assemble_component",
+            "label": "c2",
+            "source_model_id": "${part.model_id}",
+            "placement": "packaged",
+            "translation": [30, 0, 0],
+            "rotation_matrix": [
+              [0.866, 0.5, 0.0],
+              [-0.5, 0.866, 0.0],
+              [0.0, 0.0, 1.0]
+            ],
+            "rotation_input": "orthonormalize"
+          }
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.inspection_summary.volume_mm3", "op": "approx", "target": 2000.0, "abs_tol": 1.0}
+      ]
+    },
+    {
+      "id": "full_ops",
+      "tool": "creo_get_job",
+      "args": {"job_id": "${asm.job_id}", "detail": "full", "section": "operations_result", "limit": 10},
+      "assertions": [
+        {"path": "data.operations_result[0].constraint_count", "op": "equals", "value": 0},
+        {"path": "data.operations_result[0].placement", "op": "equals", "value": "packaged"}
+      ]
+    },
+    {
+      "id": "bounds",
+      "tool": "creo_inspect_model",
+      "args": {"model_id": "${asm.model_id}", "detail": "full", "section": "component_bounds", "limit": 10},
+      "assertions": [
+        {"path": "data.component_bounds", "op": "len_eq", "value": 2}
+      ]
+    }
+  ]
+}

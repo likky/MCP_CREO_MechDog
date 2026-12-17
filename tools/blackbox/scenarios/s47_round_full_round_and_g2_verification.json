@@ -1,0 +1,101 @@
+{
+  "id": "s47_round_full_round_and_g2_verification",
+  "title": "Edge-pair full_round and curvature_continuous G2 round with g2_verification",
+  "category": "round_chamfer",
+  "tool_profile": "compact",
+  "covers": ["BUG-267", "FEAT-081"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "full_rnd",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s47_fr_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_b",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r", "min": [0, 0], "max": [20, 10]}]
+          },
+          {"op": "extrude", "label": "blk", "sketch": "sk_b", "depth": 15},
+          {
+            "op": "round",
+            "label": "fr1",
+            "surface_type": "full_round",
+            "references": [
+              {
+                "edges": [
+                  {
+                    "kind": "geometry_selector",
+                    "target": "edge",
+                    "endpoints_mm": [[0, 0, 15], [20, 0, 15]],
+                    "tolerance_mm": 0.2
+                  },
+                  {
+                    "kind": "geometry_selector",
+                    "target": "edge",
+                    "endpoints_mm": [[0, 10, 15], [20, 10, 15]],
+                    "tolerance_mm": 0.2
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.volume_mm3", "op": "range", "min": 2700.0, "max": 2850.0}
+      ]
+    },
+    {
+      "id": "g2_rnd",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s47_g2_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_b",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r", "min": [0, 0], "max": [100, 80]}]
+          },
+          {"op": "extrude", "label": "blk", "sketch": "sk_b", "depth": 40},
+          {
+            "op": "round",
+            "label": "rnd_g2",
+            "size": 10,
+            "curvature_continuous": true,
+            "references": [
+              {
+                "edge": {
+                  "kind": "geometry_selector",
+                  "target": "edge",
+                  "endpoints_mm": [[100, 0, 0], [100, 0, 40]],
+                  "tolerance_mm": 0.2
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.operations[2].g2_verification.verdict", "op": "equals", "value": "pass"},
+        {"path": "result.operations[2].g2_verification.native_conic_type", "op": "equals", "value": 3}
+      ]
+    }
+  ]
+}

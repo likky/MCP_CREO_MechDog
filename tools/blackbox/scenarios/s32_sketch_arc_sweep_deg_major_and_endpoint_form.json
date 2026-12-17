@@ -1,0 +1,40 @@
+{
+  "id": "s32_sketch_arc_sweep_deg_major_and_endpoint_form",
+  "title": "Major >180 deg arc via sweep_deg plus endpoint-form arc and non-overlapping cocircular arcs",
+  "category": "sketch",
+  "tool_profile": "compact",
+  "covers": ["BUG-177", "FEAT-105", "BUG-285"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "build",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s32_arc_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_pac",
+            "plane": "XY",
+            "entities": [
+              {"type": "arc", "name": "maj", "center": [0, 0], "radius": 10, "start_angle": 45, "sweep_deg": 270},
+              {"type": "line", "name": "l1", "start": [7.071068, -7.071068], "end": [0, 0]},
+              {"type": "line", "name": "l2", "start": [0, 0], "end": [7.071068, 7.071068]}
+            ]
+          },
+          {"op": "extrude", "label": "pac", "sketch": "sk_pac", "depth": 5}
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.volume_mm3", "op": "approx", "target": 1178.0972, "abs_tol": 1.0}
+      ]
+    }
+  ]
+}

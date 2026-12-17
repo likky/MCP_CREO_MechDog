@@ -1,0 +1,49 @@
+{
+  "id": "s44_probe_points_and_ray_intervals",
+  "title": "creo_probe_points inside/outside/boundary classification and ray material intervals",
+  "category": "inspection",
+  "tool_profile": "full",
+  "covers": ["FEAT-129"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "cube",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s44_prb_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk1",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r", "min": [0, 0], "max": [20, 20]}]
+          },
+          {"op": "extrude", "label": "cube", "sketch": "sk1", "depth": 20}
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [{"path": "status", "op": "equals", "value": "succeeded"}]
+    },
+    {
+      "id": "probe",
+      "tool": "creo_probe_points",
+      "args": {
+        "model_id": "${cube.model_id}",
+        "points": [[10, 10, 10], [-10, 10, 10], [0, 10, 10]],
+        "direction": [1, 0, 0]
+      },
+      "assertions": [
+        {"path": "results[0].inside_solid", "op": "equals", "value": true},
+        {"path": "results[1].inside_solid", "op": "equals", "value": false},
+        {"path": "results[2].on_boundary", "op": "equals", "value": true},
+        {"path": "results[1].material_intervals_mm[0][0]", "op": "approx", "target": 10.0, "abs_tol": 0.1},
+        {"path": "results[1].material_intervals_mm[0][1]", "op": "approx", "target": 30.0, "abs_tol": 0.1}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,118 @@
+{
+  "id": "s50_axis_pattern_unsupported_round_leader_and_linear_pattern",
+  "title": "axis_pattern rejects round leader with AXIS_PATTERN_UNSUPPORTED_LEADER and linear_pattern 2D grid succeeds",
+  "category": "pattern_mirror",
+  "tool_profile": "compact",
+  "covers": ["BUG-286", "BUG-230", "BUG-212"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "lin_pat",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s50_pat_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_p",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r", "min": [0, 0], "max": [60, 40]}]
+          },
+          {"op": "extrude", "label": "plate", "sketch": "sk_p", "depth": 8},
+          {
+            "op": "sketch",
+            "label": "sk_h",
+            "plane": "XY",
+            "offset": 8,
+            "entities": [{"type": "circle", "name": "ch", "center": [10, 10], "radius": 3}]
+          },
+          {"op": "extrude", "label": "h_leader", "sketch": "sk_h", "depth": 8, "mode": "cut", "direction": "negative"},
+          {
+            "op": "linear_pattern",
+            "label": "grid_holes",
+            "leader": "h_leader",
+            "direction": [1, 0, 0],
+            "spacing": 20,
+            "count": 3,
+            "direction2": [0, 1, 0],
+            "spacing2": 20,
+            "count2": 2
+          }
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.operations[4].volume_delta_mm3", "op": "range", "min": -1200.0, "max": -1000.0},
+        {"path": "result.inspection_summary.volume_mm3", "op": "approx", "target": 17842.9204, "abs_tol": 1.0}
+      ]
+    },
+    {
+      "id": "bad_round_leader",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s50_rpat_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_d",
+            "plane": "XY",
+            "entities": [{"type": "circle", "name": "c0", "center": [0, 0], "radius": 30}]
+          },
+          {"op": "extrude", "label": "disk", "sketch": "sk_d", "depth": 8},
+          {
+            "op": "sketch",
+            "label": "sk_h",
+            "plane": "XY",
+            "offset": 8,
+            "entities": [{"type": "circle", "name": "ch", "center": [15, 0], "radius": 3}]
+          },
+          {"op": "extrude", "label": "hole1", "sketch": "sk_h", "depth": 8, "mode": "cut", "direction": "negative"},
+          {
+            "op": "round",
+            "label": "rim_rnd",
+            "size": 0.5,
+            "references": [
+              {
+                "edge": {
+                  "kind": "edge_filter",
+                  "near_point_mm": [18, 0, 8],
+                  "curve_type": "arc",
+                  "merge_same_circle": true,
+                  "expected_count": 1
+                }
+              }
+            ]
+          },
+          {
+            "op": "datum_axis",
+            "label": "z_ax",
+            "references": [{"kind": "datum_plane", "axis": "x"}, {"kind": "datum_plane", "axis": "y"}]
+          },
+          {
+            "op": "axis_pattern",
+            "label": "pat_rnd",
+            "leader": "rim_rnd",
+            "axis": {"kind": "datum_axis_feature", "label": "z_ax"},
+            "count": 4,
+            "increment_deg": 90,
+            "regen_method": "general"
+          }
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "failed"},
+        {"path": "message", "op": "contains", "value": "AXIS_PATTERN_UNSUPPORTED_LEADER"}
+      ]
+    }
+  ]
+}

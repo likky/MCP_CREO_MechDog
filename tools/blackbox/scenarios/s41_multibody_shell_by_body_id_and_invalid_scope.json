@@ -1,0 +1,99 @@
+{
+  "id": "s41_multibody_shell_by_body_id_and_invalid_scope",
+  "title": "Exact body_id shell on second body and F08_SCOPE_RESOLVE_FAILED diagnostics with available_body_ids",
+  "category": "solid",
+  "tool_profile": "compact",
+  "covers": ["FEAT-080", "BUG-252"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "two_bodies",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s41_shb_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_b1",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r1", "min": [0, 0], "max": [20, 20]}]
+          },
+          {"op": "extrude", "label": "b1", "sketch": "sk_b1", "depth": 10},
+          {
+            "op": "sketch",
+            "label": "sk_b2",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r2", "min": [40, 0], "max": [60, 20]}]
+          },
+          {"op": "extrude", "label": "b2", "sketch": "sk_b2", "depth": 12, "new_body": true}
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.operations[3].body_id", "op": "type", "value": "int"}
+      ]
+    },
+    {
+      "id": "shell_b2",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_id": "${two_bodies.model_id}",
+        "expected_revision": "${two_bodies.revision}",
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "shell",
+            "label": "sh_b2",
+            "thickness": 2.0,
+            "body_id": "${two_bodies.result.operations[3].body_id}",
+            "remove_surfaces": [{"kind": "plane", "axis": "z", "offset": 12}]
+          }
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.volume_mm3", "op": "range", "min": 6000.0, "max": 6600.0}
+      ]
+    },
+    {
+      "id": "bad_scope_id",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_id": "${two_bodies.model_id}",
+        "expected_revision": "${shell_b2.revision}",
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_c",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "rc", "min": [5, 5], "max": [15, 15]}]
+          },
+          {
+            "op": "extrude",
+            "label": "c_bad",
+            "sketch": "sk_c",
+            "depth": 10,
+            "mode": "cut",
+            "scope": {"kind": "bodies", "body_ids": [999999]}
+          }
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "failed"},
+        {"path": "message", "op": "contains_all", "value": ["999999", "available_body_ids"]}
+      ]
+    }
+  ]
+}

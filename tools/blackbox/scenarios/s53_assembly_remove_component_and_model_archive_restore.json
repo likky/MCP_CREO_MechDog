@@ -1,0 +1,97 @@
+{
+  "id": "s53_assembly_remove_component_and_model_archive_restore",
+  "title": "creo_remove_component by label and creo_set_model_archived hide/restore lifecycle",
+  "category": "assembly",
+  "tool_profile": "full",
+  "covers": ["FEAT-104", "FEAT-122", "BUG-242", "BUG-223"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "part",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s53_p_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_p",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r", "min": [0, 0], "max": [10, 10]}]
+          },
+          {"op": "extrude", "label": "blk", "sketch": "sk_p", "depth": 10}
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [{"path": "status", "op": "equals", "value": "succeeded"}]
+    },
+    {
+      "id": "asm",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s53_asm_${run_id}",
+        "model_type": "assembly",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {"op": "assemble_component", "label": "c1", "source_model_id": "${part.model_id}", "placement": "fixed", "translation": [0, 0, 0]},
+          {"op": "assemble_component", "label": "c2", "source_model_id": "${part.model_id}", "placement": "fixed", "translation": [20, 0, 0]}
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [{"path": "status", "op": "equals", "value": "succeeded"}]
+    },
+    {
+      "id": "bad_comp_fields",
+      "tool": "creo_list_components",
+      "args": {"model_id": "${asm.model_id}", "fields": ["bogus_field"]},
+      "expect_mcp_error": true,
+      "assertions": [
+        {"path": "_raw_text", "op": "contains", "value": "unknown component field"}
+      ]
+    },
+    {
+      "id": "rem_c2",
+      "tool": "creo_remove_component",
+      "args": {"model_id": "${asm.model_id}", "expected_revision": "${asm.revision}", "label": "c2"},
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.volume_mm3", "op": "approx", "target": 1000.0, "abs_tol": 0.5}
+      ]
+    },
+    {
+      "id": "archive_asm",
+      "tool": "creo_set_model_archived",
+      "args": {"model_id": "${asm.model_id}", "archived": true, "expected_revision": "${rem_c2.revision}", "reason": "blackbox test"},
+      "assertions": [
+        {"path": "archived", "op": "equals", "value": true},
+        {"path": "changed", "op": "equals", "value": true}
+      ]
+    },
+    {
+      "id": "list_archived",
+      "tool": "creo_list_models",
+      "args": {"status": "archived", "limit": 50},
+      "assertions": [
+        {"path": "models[*].model_id", "op": "contains", "value": "${asm.model_id}"}
+      ]
+    },
+    {
+      "id": "restore_asm",
+      "tool": "creo_set_model_archived",
+      "args": {"model_id": "${asm.model_id}", "archived": false, "expected_revision": "${rem_c2.revision}"},
+      "assertions": [
+        {"path": "archived", "op": "equals", "value": false},
+        {"path": "changed", "op": "equals", "value": true}
+      ]
+    }
+  ]
+}

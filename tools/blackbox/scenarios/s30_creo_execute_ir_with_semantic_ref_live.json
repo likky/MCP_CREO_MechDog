@@ -1,0 +1,56 @@
+{
+  "id": "s30_creo_execute_ir_with_semantic_ref_live",
+  "title": "Live creo_execute_ir compilation and round via semantic_ref bbox_mm",
+  "category": "solid",
+  "tool_profile": "compact",
+  "covers": ["FEAT-140", "FEAT-150", "FEAT-151", "DEV-125"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "ir_build",
+      "tool": "creo_execute_ir",
+      "args": {
+        "replace_if_exists": true,
+        "wait_seconds": 25,
+        "response_detail": "compact",
+        "ir": {
+          "schema_version": "creo-ir/1.0",
+          "units": "mm",
+          "model_name": "bb_s30_ir_${run_id}",
+          "nodes": [
+            {
+              "id": "sk1",
+              "type": "sketch",
+              "plane": "XY",
+              "entities": [{"type": "rectangle", "name": "r", "min": [0, 0], "max": [30, 20]}]
+            },
+            {"id": "blk", "type": "extrude", "sketch": "sk1", "depth": 10},
+            {
+              "id": "rnd",
+              "type": "round",
+              "size": 2.0,
+              "references": [
+                {
+                  "edge": {
+                    "kind": "semantic_ref",
+                    "target": "edge",
+                    "bbox_mm": {"min": [-0.5, -0.5, 9.5], "max": [30.5, 0.5, 10.5]},
+                    "length_mm": 30.0,
+                    "length_tolerance_mm": 0.2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.inspection_summary.volume_mm3", "op": "range", "min": 5940.0, "max": 5990.0}
+      ]
+    }
+  ]
+}

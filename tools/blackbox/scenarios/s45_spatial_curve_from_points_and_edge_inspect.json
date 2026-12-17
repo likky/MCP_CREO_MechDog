@@ -1,0 +1,51 @@
+{
+  "id": "s45_spatial_curve_from_points_and_edge_inspect",
+  "title": "3D curve_from_points creation, edge length_mm inspection, and near/max_distance_mm proximity query",
+  "category": "inspection",
+  "tool_profile": "compact",
+  "covers": ["FEAT-100", "BUG-266", "FEAT-076"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "build",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s45_crv_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_b",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r", "min": [0, 0], "max": [20, 10]}]
+          },
+          {"op": "extrude", "label": "blk", "sketch": "sk_b", "depth": 5},
+          {
+            "op": "curve_from_points",
+            "label": "crv3d",
+            "points": [[0, 0, 5], [10, 5, 10], [20, 10, 5]]
+          }
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.operations[2].curve_length_mm", "op": "range", "min": 20.0, "max": 35.0},
+        {"path": "result.operations[2].max_point_error_mm", "op": "range", "min": 0.0, "max": 0.001}
+      ]
+    },
+    {
+      "id": "edges",
+      "tool": "creo_inspect_model",
+      "args": {"model_id": "${build.model_id}", "detail": "full", "section": "edges", "near": [0, 0, 5], "max_distance_mm": 12.0},
+      "assertions": [
+        {"path": "data.edges", "op": "len_gte", "value": 1},
+        {"path": "data.edges[0].length_mm", "op": "type", "value": "number"}
+      ]
+    }
+  ]
+}

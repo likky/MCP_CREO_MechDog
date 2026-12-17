@@ -1,0 +1,50 @@
+{
+  "id": "s31_sketch_rounded_rect_slot_and_construction",
+  "title": "rounded_rectangle and slot primitives with construction geometry and input_precision tolerance",
+  "category": "sketch",
+  "tool_profile": "compact",
+  "covers": ["FEAT-106", "BUG-188", "FEAT-133", "BUG-184", "BUG-282"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "build",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s31_prm_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_rr",
+            "plane": "XY",
+            "entities": [
+              {"type": "rounded_rectangle", "name": "rr", "min": [0, 0], "max": [40, 20], "corner_radius": 4},
+              {"type": "circle", "name": "c_const", "center": [20, 10], "radius": 3, "construction": true}
+            ]
+          },
+          {"op": "extrude", "label": "plate", "sketch": "sk_rr", "depth": 5},
+          {
+            "op": "sketch",
+            "label": "sk_slot",
+            "plane": "XY",
+            "offset": 5,
+            "entities": [
+              {"type": "slot", "name": "sl", "start": [10, 10], "end": [30, 10], "radius": 3}
+            ]
+          },
+          {"op": "extrude", "label": "slot_cut", "sketch": "sk_slot", "depth": 5, "mode": "cut", "direction": "negative"}
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.operations[0].geometry_deviation.tolerance_source", "op": "equals", "value": "input_precision"},
+        {"path": "result.inspection_summary.volume_mm3", "op": "range", "min": 3100.0, "max": 3300.0}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+{
+  "id": "s49_chamfer_propagate_and_on_faces_selector",
+  "title": "Chamfer propagate=single metrics, edge_filter merge_same_circle/full_circle, and dry_run resolved_references",
+  "category": "round_chamfer",
+  "tool_profile": "compact",
+  "covers": ["BUG-179", "FEAT-097", "FEAT-141", "BUG-232", "BUG-263", "FEAT-142"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "base",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s49_chm_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_b",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r", "min": [0, 0], "max": [30, 20]}]
+          },
+          {"op": "extrude", "label": "blk", "sketch": "sk_b", "depth": 10},
+          {
+            "op": "sketch",
+            "label": "sk_h",
+            "plane": "XY",
+            "offset": 10,
+            "entities": [{"type": "circle", "name": "c", "center": [15, 10], "radius": 5}]
+          },
+          {"op": "extrude", "label": "hole", "sketch": "sk_h", "depth": 10, "mode": "cut", "direction": "negative"}
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [{"path": "status", "op": "equals", "value": "succeeded"}]
+    },
+    {
+      "id": "chamfer_hole_rim",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_id": "${base.model_id}",
+        "expected_revision": "${base.revision}",
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "chamfer",
+            "label": "rim_chm",
+            "size": 1.0,
+            "propagate": "single",
+            "references": [
+              {
+                "edge": {
+                  "kind": "edge_filter",
+                  "near_point_mm": [20, 10, 10],
+                  "curve_type": "arc",
+                  "merge_same_circle": true,
+                  "expected_count": 1,
+                  "expected_count_mode": "closest"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.operations[0].created_surface_count", "op": "range", "min": 1, "max": 4},
+        {"path": "result.operations[0].chamfered_edge_length_mm", "op": "approx", "target": 37.6991, "abs_tol": 0.3}
+      ]
+    },
+    {
+      "id": "dry_top_edge",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_id": "${base.model_id}",
+        "expected_revision": "${chamfer_hole_rim.revision}",
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "chamfer",
+            "label": "dry_chm",
+            "size": 1.0,
+            "dry_run": true,
+            "references": [
+              {
+                "edge": {
+                  "kind": "edge_filter",
+                  "on_face": {"kind": "plane", "normal": [0, 0, 1], "offset": 10},
+                  "curve_type": "line",
+                  "length_range_mm": [29.5, 30.5],
+                  "expected_count": 2
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.operations[0].resolved_count", "op": "equals", "value": 2}
+      ]
+    }
+  ]
+}
