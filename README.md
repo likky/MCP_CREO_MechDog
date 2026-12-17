@@ -1,8 +1,8 @@
-# MCP_CREO_MechDog 0.88.0
+# MCP_CREO_MechDog 0.89.0
 
-![version](https://img.shields.io/badge/version-0.88.0-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey) ![python](https://img.shields.io/badge/python-3.12%2B-blue) ![Creo](https://img.shields.io/badge/Creo-9%20%2F%2010%20%2F%2012-orange) ![MCP](https://img.shields.io/badge/MCP-stdio-purple)
+![version](https://img.shields.io/badge/version-0.89.0-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey) ![python](https://img.shields.io/badge/python-3.12%2B-blue) ![Creo](https://img.shields.io/badge/Creo-9%20%2F%2010%20%2F%2012-orange) ![MCP](https://img.shields.io/badge/MCP-stdio-purple)
 
-当前正式版 **0.88.0**（2026-12-17 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。本版交付公开 MCP 56 场景自动化黑盒回归基准、按 9 大建模域整理的[功能能力地图](docs/CAPABILITY_MATRIX.md)与轻量化研发流程，并修复 `creo_execute_ir` 二次校验拒绝与已核验发布事后归档门禁误拒（工具面与原生执行器二进制可直接复用）。[版本说明](docs/release-notes/RELEASE_NOTES_0.88.0.md) · [GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.88.0)
+当前正式版 **0.89.0**（2026-12-17 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。本版扩充 5 篇机械零件族配方与视觉自检闭环、`creo_capabilities` 支持 `offset:limit` 分页、实现 `list_jobs`/`list_models` 增量索引缓存与异常飞行记录器，并统一 `ResultProjector` 及 C++ `generic_dispatch.cpp` 静态分派注册表（[功能能力地图](docs/CAPABILITY_MATRIX.md)）。[版本说明](docs/release-notes/RELEASE_NOTES_0.89.0.md) · [GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.89.0)
 
 > 让 AI 客户端通过 MCP，直接在 Creo Parametric 里创建**原生可编辑的参数化特征**——不是导出死网格，也不是脚本录屏模拟。
 

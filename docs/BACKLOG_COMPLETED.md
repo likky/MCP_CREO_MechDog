@@ -8,6 +8,10 @@
 
 | ID | 优先级 | 状态 | 目标版本 | 完成摘要与证据 |
 | --- | --- | --- | --- | --- |
+| FEAT-113 | P3 | 已完成（0.89.0 交付） | 0.89.0 | 新增 `query_index.py` 增量侧车索引缓存，加速 `creo_list_jobs`/`creo_list_models`（500 目录基准测试 `list_models` 磁盘命中 9.1x / 内存 16.3x、`list_jobs` 4.2x–4.5x），原子写入、35ms racy window 防护与损坏自愈；Creo 10 公开 MCP 端到端通过。 |
+| FEAT-137 | P2 | 已完成（0.89.0 交付） | 0.89.0 | `creo_capabilities(detail="full")` 的 `cursor` 同时兼容不透明游标与 `"offset:limit"` 简写（如 `"0:5"`）；单测 12 项与 MCP stdio 端到端验证通过。 |
+| FEAT-182 | P2 | 已完成（0.89.0 交付） | 0.89.0 | 扩充 5 篇高频机械零件族实战配方（台阶轴/法兰盘/薄壁壳体/钣金支架/装配干涉，总数 6→11，镜像至 `templates/recipes/`），并在 `.agents/skills/creo-modeling/references/visual_check.md` 建立多视角 JPEG + 几何回执视觉自检闭环。 |
+| DEV-141 | P1 | 已完成（0.89.0 交付） | 0.89.0 | 运行时与架构三项升级：新增 200 条有界飞行记录器 `flight_recorder.py`（超时/`unknown_outcome`/异常自动落盘 `flight_timeline.json`）、`results/projector.py` 统一声明式 `ResultProjector`（golden 快照逐字节不变）、`native/generic_dispatch.cpp` 84 操作改为静态 `op -> handler` 注册表并重编 `creo_worker.exe` 通过全量 56 场景 Creo 10 实机回归（`run_id=c5dd1e`）。 |
 | [DEV-140](work-items/DEV-140.md) | P1 | 已完成（0.88.0 交付） | 0.88.0 | 轻量化治理：废止 WorkBuddy/Creo 9/12.4 门槛，建立 9 大功能域 [功能能力地图](CAPABILITY_MATRIX.md) 与轻量台账，裁剪 478 旧卡与 `0.82.0`–`0.87.0` 发布记录（留存 `archive/pre-feature-ledger-v0.87.1`），并精简 `release_integrity` 仅守四道硬安全门禁。 |
 | [DEV-139](work-items/DEV-139.md) | P1 | 已完成（0.88.0 交付） | 0.88.0 | 扩充 DEV-136 公开 MCP 黑盒场景库第二批 32 场景（`s25`–`s56`，总量 24→56），Creo 10.0.0.0 全量 56/56 通过（`run_id=5b0c68`，317.953s）。 |
 | [BUG-309](work-items/BUG-309.md) | P1 | 已完成（0.88.0 交付） | 0.88.0 | 新增 `CompiledIR.raw_operations` 修复 `creo_execute_ir` 二次 `validate_operations` 必拒（`defaulted_fields`），单测与实机 `s30`（job `e168698b…`）通过。 |

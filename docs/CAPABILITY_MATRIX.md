@@ -1,6 +1,6 @@
 # MCP_CREO_MechDog 功能能力地图（Capability Matrix）
 
-本文档按**实际建模与工程功能域**汇总当前服务的能力状态、公开 MCP 黑盒回归覆盖（[tools/blackbox/](../tools/blackbox) 共 **56 个自动场景**，`run_id=5b0c68` 在 Creo 10.0.0.0 **56/56** 通过）、已知适用边界，以及关联的开放待办（[统一台账](BACKLOG.md)）。
+本文档按**实际建模与工程功能域**汇总当前服务的能力状态、公开 MCP 黑盒回归覆盖（[tools/blackbox/](../tools/blackbox) 共 **56 个自动场景**，`v0.89.0` 集成后 `run_id=c5dd1e` 在 Creo 10.0.0.0 **56/56** 通过，耗时 `338.578s`）、已知适用边界，以及关联的开放待办（[统一台账](BACKLOG.md)）。
 
 > **验收原则（DEV-140）**：以“自动化单测 + 公开 MCP 黑盒 / Creo 10 实机 + AI Agent 真实建新模型视觉与几何合理”为准；不再要求 WorkBuddy 人工黑盒或 Creo 9/12.4 跨版本对照，其他环境收到具体问题再新开缺陷。
 
@@ -15,8 +15,8 @@
 | [5. 曲面、放样与种子库](#5-曲面放样与种子库) | 12 枚免回调混合种子放样（含旋转截面+追加实体特征）、空间 3D 曲线、边界混合/填充/修剪/合并/实体化 | 2 | [2 项](BACKLOG.md#曲面放样与种子库) |
 | [6. 钣金](#6-钣金) | 新建钣金、原生平面首壁、附着折边法兰（`bend_outside`）、折弯/切口/展平与折回 | 2 | [1 项](BACKLOG.md#钣金) |
 | [7. 装配与干涉](#7-装配与干涉) | 装配创建、`default`/`packaged` 位姿约束（含正交化）、删件与替换、分色、实例包围盒、干涉检查与分页 | 4 | [1 项](BACKLOG.md#装配与干涉) |
-| [8. 工程图、检测与视觉预览](#8-工程图检测与视觉预览) | 质量属性/what-if 密度/惯量张量、点/射线探测、空间弧长/距离查询、JPEG 正交与自定义视图矩阵导出、工程图视图与标注 | 9 | [2 项](BACKLOG.md#工程图检测与视觉预览) |
-| [9. MCP 协议、IR 与工程治理](#9-mcp-协议ir-与工程治理) | compact/full 工具面、能力按需检索、配方模板、静态几何预检、`creo_execute_ir`、`verify_mode`、作业分页与打包发布门禁 | 10 | [9 项](BACKLOG.md#mcp-协议ir-与工程治理) |
+| [8. 工程图、检测与视觉预览](#8-工程图检测与视觉预览) | 质量属性/what-if 密度/惯量张量、点/射线探测、空间弧长/距离查询、JPEG 正交与自定义视图矩阵导出、`creo_list_jobs`/`list_models` 增量索引、工程图视图与标注 | 9 | [1 项](BACKLOG.md#工程图检测与视觉预览) |
+| [9. MCP 协议、IR 与工程治理](#9-mcp-协议ir-与工程治理) | compact/full 工具面、能力按需检索（`cursor` 兼容 `offset:limit`）、11 篇零件/曲面配方、视觉自检 Skill、静态预检、`creo_execute_ir`、`ResultProjector`、飞行记录器、静态 C++ 分派表与四道发版硬门禁 | 10 | [1 项](BACKLOG.md#mcp-协议ir-与工程治理) |
 
 ---
 
@@ -90,12 +90,12 @@
 - **已知边界**：工程图剖视图、局部放大与自动 BOM 尚未开放。
 - **黑盒回归（`s12`、`s14`、`s37`、`s43`、`s44`、`s54`、`s56`）**：
   - `s12_cylinder_envelope_and_mass_properties`、`s14_export_preview_tight_fit`、`s37_negative_coord_bbox_and_datum_plane_fallback`、`s43_set_material_fast_path_and_inertia_tensor`、`s44_probe_points_and_ray_intervals`、`s54_preview_ortho_views_datum_hide_and_view_matrix`、`s56_drawing_new_view_and_annotations`。
-- **当前开放项**：[BACKLOG#工程图检测与视觉预览](BACKLOG.md#工程图检测与视觉预览)（`FEAT-013`、`FEAT-113`）。
+- **当前开放项**：[BACKLOG#工程图检测与视觉预览](BACKLOG.md#工程图检测与视觉预览)（`FEAT-013`）。
 
 ## 9. MCP 协议、IR 与工程治理
 
-- **核心能力与代表工具**：`compact`（20 工具轻量暴露，`tools/list` ~23 KiB）与 `full` 双配置、130 个公开工具、`creo_capabilities`（`keyword=` 按需搜索、分页预算元数据与边界高亮）、`creo_get_recipe` 工程配方、Python 端静态几何/拓扑预检（`native_called=false` 结构化自愈提示）、`creo_execute_ir`（声明式 IR 编译 + `semantic_ref`）、`creo_get_job`（`detail="poll"`/`"full"` 游标分页）、`creo_list_models`、单通道非阻塞 `busy` 拒绝保护，以及四道发版硬门禁（`tools/dev_check.py` + `tools/package.py` + `tools/blackbox/`）。
+- **核心能力与代表工具**：`compact`（20 工具轻量暴露，`tools/list` ~23 KiB）与 `full` 双配置、130 个公开工具、`creo_capabilities`（`keyword=` 按需搜索、`cursor` 兼容 `offset:limit` 与不透明游标）、`creo_get_recipe` 11 篇工程配方（含台阶轴/法兰盘/薄壁壳体/钣金支架/装配干涉 5 篇零件族实战）+ `.agents/skills/creo-modeling/` 多视角视觉自检闭环、Python 端静态预检、`creo_execute_ir`、统一声明式 `ResultProjector`、`list_jobs`/`list_models` 增量索引缓存（`FEAT-113`）、异常自动落盘飞行记录器（200 条环形缓冲）、C++ `generic_dispatch.cpp` 静态 op 分派表与四道发版硬门禁。
 - **已知边界**：单通道架构一次仅执行一个建模写作业（`busy` 立即拒绝不排队）；受控长任务取消尚未实施。
 - **黑盒回归（`s01`–`s04`、`s25`–`s28`、`s30`、`s51`）**：
   - `s01_protocol_server_and_compact_surface`、`s02_capabilities_keyword_search_and_boundaries`、`s03_static_preflight_sketch_rejections`、`s04_ir_compiler_preflight_rejection`、`s25_validation_unknown_arg_and_suggestions`、`s26_capabilities_recipes_and_paging_budgets`、`s27_get_job_and_list_models_arg_guards`、`s28_sketch_thin_multi_open_and_arc_preflight`、`s30_creo_execute_ir_with_semantic_ref_live`、`s51_job_paging_poll_and_full_terminal_cursor`。
-- **当前开放项**：[BACKLOG#MCP 协议IR 与工程治理](BACKLOG.md#mcp-协议ir-与工程治理)（`DEV-136..140`、`BUG-309..310` 待发版，`FEAT-137`、`FEAT-021` 待规划）。
+- **当前开放项**：[BACKLOG#MCP 协议IR 与工程治理](BACKLOG.md#mcp-协议ir-与工程治理)（`FEAT-021`）。

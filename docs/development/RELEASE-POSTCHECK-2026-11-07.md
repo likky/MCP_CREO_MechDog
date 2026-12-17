@@ -54,6 +54,17 @@
 
 发布提交 `dc986c12212d593b691cbce0583a15db614fcc83` 上运行 `tools/test_unit.py`（run_id `5cf29023dee14a4fa04d1dacb8a422ef`）共登记 5663 项，其中 14 项跳过，失败与错误均为 0；DEV-130 解压冒烟在 `tools/package.py` 内实跑（4 个 golden 快照套件从源码 ZIP 解压后通过）。`tools/check_release_records.py --version 0.86.0` 与 `--post-release` 均通过。
 
+## v0.89.0（2026-12-17，打包时点）
+
+交付 4 个条目（`FEAT-113`、`FEAT-137`、`FEAT-182`、`DEV-141`；公开工具 130 / 默认 compact 20，内置种子 12 枚）：新增 5 篇机械零件族配方与 `creo-modeling` 多视角视觉自检闭环、`creo_capabilities` 支持 `offset:limit` 分页、`list_jobs`/`list_models` 增量索引缓存（500 目录 4.2x–16.3x 提速）与 200 条有界飞行记录器、统一声明式 `ResultProjector` 及 `native/generic_dispatch.cpp` 84 操作静态分派注册表（重编 `creo_worker.exe` 通过 Creo 10 实机 `run_id=c5dd1e` 56/56 黑盒）。[版本说明](../release-notes/RELEASE_NOTES_0.89.0.md) · [发布记录](../validation/RELEASE-0.89.0.md)
+
+- `MCP_CREO_MechDog-0.89.0-source.zip`
+- `MCP_CREO_MechDog-0.89.0-source.zip.sha256`
+- `MCP_CREO_MechDog-0.89.0-seed-library.zip`
+- `MCP_CREO_MechDog-0.89.0-seed-library.zip.sha256`
+
+种子包 SHA256 为 `a32b6ca35e09449e895cc85586750480b05c1923fdeb903cfae7b9654b2fce66`（种子库内容未变更，仅种子清单版本随 0.89.0 对齐），12 枚种子共 30 个文件，两次独立构包一致。源码包与种子包的摘要分别位于同名 sidecar。发布后执行，当前未验证。[GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.89.0)
+
 ## v0.88.0（2026-12-17，打包时点）
 
 交付 7 个条目（公开工具 130 / 默认 compact 20，内置种子 12 枚）：新增公开 MCP stdio 黑盒代理与 56 个金标场景（`run_id=5b0c68`，Creo 10 56/56 通过）、建立[功能能力地图](../CAPABILITY_MATRIX.md)与轻量化[统一台账](../BACKLOG.md)（废止 WorkBuddy/Creo 9/12.4 人工前置门槛并瘦身发布门禁），并修复 `creo_execute_ir` 二次校验必拒与已核验发布事后归档打包门禁误拒。[版本说明](../release-notes/RELEASE_NOTES_0.88.0.md) · [发布记录](../validation/RELEASE-0.88.0.md)
