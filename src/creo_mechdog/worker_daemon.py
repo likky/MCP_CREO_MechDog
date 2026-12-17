@@ -227,6 +227,8 @@ def _spawn_daemon(
 
 
 def _ensure_daemon_ready(exe: Path, env: dict[str, str], idle_seconds: int) -> str | None:
+    from creo_mechdog import flight_recorder
+
     session_id = env.get("MECHDOG_CREO_SESSION_ID", "")
     pipe = daemon_pipe_name(bridge.ROOT, session_id)
     state_path = daemon_state_file(bridge.ROOT)
@@ -236,14 +238,30 @@ def _ensure_daemon_ready(exe: Path, env: dict[str, str], idle_seconds: int) -> s
     # Retire running daemon if worker binary changed since daemon started.
     meta = _read_state(meta_path)
     if exe_sha and meta.get("exe_sha256") and meta.get("exe_sha256") != exe_sha:
+        flight_recorder.record_event(
+            phase="daemon_retire_stale",
+            operation="daemon",
+            daemon_state="retiring",
+        )
         _pipe_exchange(pipe, {"cmd": "shutdown"}, timeout_ms=500)
         time.sleep(0.15)
 
     ping = _pipe_exchange(pipe, {"cmd": "ping"}, timeout_ms=400)
     if isinstance(ping, dict) and ping.get("ok") is True:
+        flight_recorder.record_event(
+            phase="daemon_connect_warm",
+            operation="daemon",
+            daemon_state="warm",
+        )
         return pipe
 
+    t0 = time.monotonic()
     if not _spawn_daemon(exe, pipe, idle_seconds, state_path, env):
+        flight_recorder.record_event(
+            phase="daemon_spawn_failed",
+            operation="daemon",
+            daemon_state="spawn_failed",
+        )
         return None
     if exe_sha:
         try:
@@ -257,8 +275,20 @@ def _ensure_daemon_ready(exe: Path, env: dict[str, str], idle_seconds: int) -> s
     while time.monotonic() < deadline:
         ping = _pipe_exchange(pipe, {"cmd": "ping"}, timeout_ms=400)
         if isinstance(ping, dict) and ping.get("ok") is True:
+            flight_recorder.record_event(
+                phase="daemon_spawn_ready",
+                operation="daemon",
+                duration_ms=(time.monotonic() - t0) * 1000.0,
+                daemon_state="warm",
+            )
             return pipe
         time.sleep(0.12)
+    flight_recorder.record_event(
+        phase="daemon_startup_timeout",
+        operation="daemon",
+        duration_ms=(time.monotonic() - t0) * 1000.0,
+        daemon_state="startup_timeout",
+    )
     return None
 
 
@@ -290,6 +320,12 @@ def run_generic_via_daemon(
     Returns the worker returncode on completion, or ``None`` if the daemon is
     disabled, ineligible, unavailable, or requests cold-worker fallback.
     """
+    from creo_mechdog import flight_recorder
+
+    job_id = directory.name
+    model_obj = request.get("model") if isinstance(request, dict) else None
+    model_id = model_obj.get("model_id") if isinstance(model_obj, dict) else None
+
     idle = daemon_idle_seconds()
     if idle <= 0:
         return None
@@ -297,6 +333,14 @@ def run_generic_via_daemon(
         # Drawing and reconciliation jobs run in a cold worker and may cycle the
         # Toolkit connection during checkpoint reload; release any warm daemon
         # connection first so Creo never sees two concurrent async connections.
+        flight_recorder.record_event(
+            phase="daemon_fallback",
+            job_id=job_id,
+            model_id=model_id,
+            operation="generic",
+            daemon_state="ineligible",
+            note="reconciliation_or_drawing",
+        )
         shutdown_daemon()
         return None
     real_popen = getattr(bridge, "_REAL_POPEN", None)
@@ -307,17 +351,62 @@ def run_generic_via_daemon(
     env = bridge.native_environment()
     pipe = _ensure_daemon_ready(exe, env, idle)
     if not pipe:
+        flight_recorder.record_event(
+            phase="daemon_fallback",
+            job_id=job_id,
+            model_id=model_id,
+            operation="generic",
+            daemon_state="unavailable",
+            note="daemon_not_ready",
+        )
         return None
+    t0 = time.monotonic()
     resp = _pipe_exchange(
         pipe,
         {"cmd": "generic", "job_dir": str(directory)},
         timeout_ms=2000,
     )
+    elapsed_ms = (time.monotonic() - t0) * 1000.0
     if not isinstance(resp, dict):
+        flight_recorder.record_event(
+            phase="daemon_fallback",
+            job_id=job_id,
+            model_id=model_id,
+            operation="generic",
+            duration_ms=elapsed_ms,
+            daemon_state="pipe_error",
+            note="empty_or_invalid_pipe_response",
+        )
         return None
     if resp.get("fallback_cold") or not resp.get("ok"):
+        flight_recorder.record_event(
+            phase="daemon_fallback",
+            job_id=job_id,
+            model_id=model_id,
+            operation="generic",
+            duration_ms=elapsed_ms,
+            daemon_state="fallback_cold",
+            note=str(resp.get("reason") or "daemon_requested_cold_fallback"),
+        )
         return None
     rc = resp.get("returncode")
     if isinstance(rc, int) and not isinstance(rc, bool):
+        flight_recorder.record_event(
+            phase="daemon_dispatch_done",
+            job_id=job_id,
+            model_id=model_id,
+            operation="generic",
+            duration_ms=elapsed_ms,
+            returncode=rc,
+            daemon_state="warm",
+        )
         return rc
+    flight_recorder.record_event(
+        phase="daemon_fallback",
+        job_id=job_id,
+        model_id=model_id,
+        operation="generic",
+        duration_ms=elapsed_ms,
+        daemon_state="invalid_returncode",
+    )
     return None

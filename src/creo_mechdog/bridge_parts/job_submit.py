@@ -71,6 +71,15 @@ def run_job(runtime: BridgeRuntime, job_id: str) -> None:
     try:
         runtime.module._run_job_dispatch(job_id)
     except BaseException as exc:
+        from creo_mechdog import flight_recorder
+
+        flight_recorder.record_event(
+            phase="runner_uncaught_exception",
+            job_id=job_id,
+            operation="run_job",
+            process_state="crashed",
+            note=f"{type(exc).__name__}: {exc}",
+        )
         # Ensure an unexpected pre-dispatch or uncaught runner exception never
         # leaves job.json stuck in queued/running with no terminal outcome.
         try:
@@ -86,6 +95,12 @@ def run_job(runtime: BridgeRuntime, job_id: str) -> None:
                         message=f"Runner exited unexpectedly ({type(exc).__name__}): {exc}",
                     )
                     runtime.module.write_json(manifest_file, latest, durable=True)
+            flight_recorder.dump_job_timeline(
+                directory,
+                job_id=job_id,
+                reason="runner_uncaught_exception",
+                status="failed",
+            )
         except (OSError, ValueError):
             pass
         raise
@@ -245,6 +260,8 @@ def _run_job_dispatch(runtime: BridgeRuntime, job_id: str) -> None:
         # BUG-109: name the last sub-stage and how long it has been silent instead
         # of only reporting that the budget expired. The budget itself, the
         # unknown_outcome protection and the absence of retries are unchanged.
+        from creo_mechdog import flight_recorder
+
         progress = {}
         if worker_started:
             from creo_mechdog.native_stage import stall_report
@@ -258,12 +275,59 @@ def _run_job_dispatch(runtime: BridgeRuntime, job_id: str) -> None:
         )
         if progress:
             manifest["native_progress"] = progress
+        flight_recorder.record_event(
+            phase="worker_timeout",
+            job_id=job_id,
+            operation="create_plate",
+            process_state="timeout",
+            note=f"worker_started={worker_started}",
+        )
+        flight_recorder.dump_job_timeline(
+            directory,
+            job_id=job_id,
+            reason="worker_timeout",
+            status=manifest.get("status"),
+        )
     except Exception as exc:
+        from creo_mechdog import flight_recorder
+
         manifest.update(status="unknown_outcome" if worker_started else "failed", message=str(exc))
+        flight_recorder.record_event(
+            phase="job_exception",
+            job_id=job_id,
+            operation="create_plate",
+            process_state="exception",
+            note=f"{type(exc).__name__}: {exc}",
+        )
+        flight_recorder.dump_job_timeline(
+            directory,
+            job_id=job_id,
+            reason="job_exception",
+            status=manifest.get("status"),
+        )
     runtime.module.apply_terminal_stage(manifest)
     runtime.module.note_native_outcome(manifest)
     runtime.module.record_host_release(manifest)
     manifest["finished_at"] = runtime.module.now()
+    if (
+        manifest.get("status") == "unknown_outcome"
+        and not (directory / "flight_timeline.json").is_file()
+    ):
+        from creo_mechdog import flight_recorder
+
+        flight_recorder.record_event(
+            phase="job_unknown_outcome",
+            job_id=job_id,
+            operation="create_plate",
+            process_state="unknown_outcome",
+            note=manifest.get("message"),
+        )
+        flight_recorder.dump_job_timeline(
+            directory,
+            job_id=job_id,
+            reason="unknown_outcome",
+            status="unknown_outcome",
+        )
     runtime.module.write_json(directory / "job.json", manifest)
 
 

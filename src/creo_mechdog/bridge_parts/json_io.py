@@ -147,6 +147,29 @@ def _replace_json(runtime: BridgeRuntime, temp: Path, path: Path) -> None:
             delay = min(delay * 2, 0.05)
 
 
+def _refresh_query_index(runtime: BridgeRuntime, path: Path, value: object) -> None:
+    """Best-effort FEAT-113 incremental index refresh on job/model writes."""
+    try:
+        if not isinstance(value, dict) or not runtime.module.JOB_ID.fullmatch(path.parent.name):
+            return
+        if path.name == "job.json":
+            from creo_mechdog import query_index
+
+            query_index.upsert_job_entry(
+                path.parent.parent,
+                path.parent.name,
+                path,
+                value,
+                terminal_statuses=runtime.module.TERMINAL_JOB_STATUSES,
+            )
+        elif path.name == "model.json":
+            from creo_mechdog import query_index
+
+            query_index.upsert_model_entry(path.parent.parent, path.parent.name, path, value)
+    except Exception:  # noqa: BLE001 - sidecar cache never breaks metadata writes
+        return
+
+
 def write_json(runtime: BridgeRuntime, path: Path, value: dict, *, durable: bool = False) -> None:
     content = json.dumps(value, ensure_ascii=False, indent=2)
     # The final path can fit under the Windows limit while the old name with
@@ -170,6 +193,7 @@ def write_json(runtime: BridgeRuntime, path: Path, value: dict, *, durable: bool
                     f"Could not remove this writer's temporary file {temp}: {cleanup_error}"
                 )
         raise
+    _refresh_query_index(runtime, path, value)
 
 
 def _write_stamp_text(runtime: BridgeRuntime, path: Path, text: str) -> None:

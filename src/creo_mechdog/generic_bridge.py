@@ -70,7 +70,7 @@ from creo_mechdog.generic_parts.preflight import (  # noqa: F401
     _sketch_plane_normal_and_offset,
     callback_free_route_hint,
 )
-from creo_mechdog.model_queries import inspect_page, list_page, model_summary
+from creo_mechdog.model_queries import inspect_page, list_page
 from creo_mechdog.schema import (
     Assertions,
     LoftOp,
@@ -142,33 +142,21 @@ def list_models(
     # entries; status="archived" lists only them, and include_archived mixes
     # both into any status query.
     archived_only = status == "archived"
-    paths = sorted(MODELS.glob("*/model.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+    from creo_mechdog import query_index
+
+    all_summaries = query_index.load_model_summaries(MODELS, bridge.read_json)
     models = []
-    for path in paths:
-        # A single broken entry must not hide the registry listing; show a
-        # placeholder pointing at the maintenance tools instead (BUG-077).
-        try:
-            if path.stat().st_size > model_registry.BUDGET_BYTES:
-                raise model_registry.RegistryBudgetExceeded(file=path, failed_stage="list_models")
-            model = bridge.read_json(path)
-            if not isinstance(model, dict):
-                raise ValueError("not an object")
-        except (ValueError, OSError) as error:
-            model = {
-                "model_id": path.parent.name,
-                "status": "registry_entry_unreadable",
-                "registry_error": str(error),
-            }
-        archived = model.get("archived") is True
+    for summary in all_summaries:
+        archived = summary.get("archived") is True
         if archived_only:
             keep = archived
         else:
-            keep = (status is None or model.get("status") == status) and (
+            keep = (status is None or summary.get("status") == status) and (
                 include_archived or not archived
             )
         if keep:
-            models.append(model_summary(model))
-    return list_page(
+            models.append(summary)
+    response = list_page(
         models,
         model_info,
         detail,
@@ -177,6 +165,9 @@ def list_models(
         status=status,
         include_archived=include_archived,
     )
+    if detail != "full" and isinstance(response.get("models"), list):
+        response["models"] = [copy.deepcopy(item) for item in response["models"]]
+    return response
 
 
 MASS_PROPERTIES_TIMEOUT_SECONDS = 120.0
@@ -1268,6 +1259,24 @@ def cancel_job(job_id: str) -> dict:
         },
     )
     bridge.write_json(manifest_file, manifest, durable=True)
+    if outcome == "unknown_outcome":
+        from creo_mechdog import flight_recorder
+
+        flight_recorder.record_event(
+            phase="job_cancelled_unknown_outcome",
+            job_id=job_id,
+            model_id=manifest.get("model_id"),
+            operation="cancel_job",
+            process_state="unknown_outcome",
+            note=manifest.get("message"),
+        )
+        flight_recorder.dump_job_timeline(
+            directory,
+            job_id=job_id,
+            model_id=manifest.get("model_id"),
+            status="unknown_outcome",
+            reason="cancelled_after_worker_started",
+        )
     if termination.get("returncode") == 0 or confirmed:
         bridge.clear_channel_claim(job_id)
     if not started:
@@ -1334,11 +1343,25 @@ def _run_worker_with_watchdog(
     exe: Path, directory: Path, request: dict, manifest: dict, log
 ) -> int:
     """Run the native worker under the job budget and the stall watchdog."""
+    from creo_mechdog import flight_recorder
+
     budget = job_timeout_seconds(request)
     stall = stall_watchdog_seconds()
     stop = threading.Event()
     stall_state: dict = {}
     watcher = None
+    job_id = manifest.get("job_id") or directory.name
+    model_obj = request.get("model") if isinstance(request, dict) else None
+    model_id = model_obj.get("model_id") if isinstance(model_obj, dict) else None
+    exec_mode = "unknown"
+    t0 = time.monotonic()
+    flight_recorder.record_event(
+        phase="worker_start",
+        job_id=job_id,
+        model_id=model_id,
+        operation="execute_plan",
+        process_state="starting",
+    )
     if stall:
         watcher = threading.Thread(
             target=_watch_worker_log,
@@ -1353,8 +1376,10 @@ def _run_worker_with_watchdog(
 
         daemon_rc = worker_daemon.run_generic_via_daemon(exe, directory, request)
         if daemon_rc is not None:
+            exec_mode = "warm_daemon"
             returncode = daemon_rc
         else:
+            exec_mode = "cold_worker"
             proc = subprocess.run(
                 [str(exe), "generic", str(directory)],
                 cwd=directory,
@@ -1365,16 +1390,49 @@ def _run_worker_with_watchdog(
                 creationflags=bridge.HIDDEN,
             )
             returncode = proc.returncode
+    except subprocess.TimeoutExpired:
+        flight_recorder.record_event(
+            phase="worker_timeout",
+            job_id=job_id,
+            model_id=model_id,
+            operation="execute_plan",
+            duration_ms=(time.monotonic() - t0) * 1000.0,
+            daemon_state=exec_mode,
+            process_state="timeout",
+            note=f"budget_s={budget}",
+        )
+        raise
     finally:
         stop.set()
         if watcher is not None:
             watcher.join(timeout=TERMINATION_SECONDS)
+    elapsed_ms = (time.monotonic() - t0) * 1000.0
     if stall_state.get("stalled"):
         # The watcher keeps its own monotonic clock in this state; only measured
         # facts belong in the job evidence a client reads.
         stall_state.pop("last_growth", None)
         manifest["stall_watchdog"] = stall_state
+        flight_recorder.record_event(
+            phase="worker_stalled",
+            job_id=job_id,
+            model_id=model_id,
+            operation="execute_plan",
+            duration_ms=elapsed_ms,
+            daemon_state=exec_mode,
+            process_state="stalled",
+            note=str(stall_state.get("source") or "stall_watchdog"),
+        )
         raise WorkerStalled(str(stall_state.get("message")))
+    flight_recorder.record_event(
+        phase="worker_done",
+        job_id=job_id,
+        model_id=model_id,
+        operation="execute_plan",
+        duration_ms=elapsed_ms,
+        returncode=returncode,
+        daemon_state=exec_mode,
+        process_state="exited",
+    )
     return returncode
 
 
@@ -1752,6 +1810,16 @@ def submit(
                     holder_payload["blocking_job_status"] = blocking_job_status
                 if blocking_runner_alive is not None:
                     holder_payload["blocking_runner_alive"] = blocking_runner_alive
+                from creo_mechdog import flight_recorder
+
+                flight_recorder.record_event(
+                    phase="submit_channel_busy",
+                    job_id=pre_job_id,
+                    model_id=model_id,
+                    operation=blocking_op,
+                    process_state="busy",
+                    note=f"blocking_job_id={blocking_id}",
+                )
                 raise bridge.ToolkitBusy(busy_message, holder=holder_payload)
             if model["status"] != "ready":
                 raise ValueError("Model is not ready; inspect its last job before recovery")
@@ -2050,6 +2118,16 @@ def submit(
         # above is validation without side effects, so no partial state exists.
         holder = bridge.admission_holder()
         if holder:
+            from creo_mechdog import flight_recorder
+
+            flight_recorder.record_event(
+                phase="submit_channel_busy",
+                job_id=pre_job_id,
+                model_id=model_id,
+                operation="admission_holder",
+                process_state="busy",
+                note=f"blocking_job_id={holder.get('job_id')}",
+            )
             raise bridge.ToolkitBusy(holder=holder)
         udf_files = {}
         for index, op in enumerate(operations):
@@ -2299,6 +2377,23 @@ def submit(
             model_registry.write_model(path, model)
             manifest.update(status="failed", message=str(exc), finished_at=bridge.now())
             bridge.write_json(directory / "job.json", manifest)
+            from creo_mechdog import flight_recorder
+
+            flight_recorder.record_event(
+                phase="submit_spawn_failed",
+                job_id=job_id,
+                model_id=model_id,
+                operation="execute_plan",
+                process_state="spawn_failed",
+                note=f"{type(exc).__name__}: {exc}",
+            )
+            flight_recorder.dump_job_timeline(
+                directory,
+                job_id=job_id,
+                model_id=model_id,
+                status="failed",
+                reason="runner_spawn_failed",
+            )
             raise
         # Still inside the submit lock: the reservation is visible to the next
         # admission before this call returns (BUG-100).
@@ -2320,6 +2415,15 @@ def submit(
             model_id=model_id,
             operation="execute_plan",
             runner_pid=getattr(proc, "pid", None),
+        )
+        from creo_mechdog import flight_recorder
+
+        flight_recorder.record_event(
+            phase="submit_accepted",
+            job_id=job_id,
+            model_id=model_id,
+            operation="execute_plan",
+            process_state="queued",
         )
         # FEAT-023: job.json above keeps the normalized operations; only the
         # returned receipt depends on response_detail.
@@ -2381,15 +2485,26 @@ def run_generic_job(job_id: str, manifest: dict):
             prior_state["inspection"] = model_registry.inspection_of(prior)
         except Exception as exc:  # noqa: BLE001 - summary-only read failure
             prior_state["error"] = exc
+    from creo_mechdog import flight_recorder
+
     result_aliases = None
     result_inspection = None
     result = None
     worker_started = False
     returncode = None
+    abnormal_reason: str | None = None
+    job_t0 = time.monotonic()
     try:
         with bridge.toolkit_lock(
             wait_seconds=120, operation="execute_plan", job_id=job_id, model_id=model["model_id"]
         ):
+            flight_recorder.record_event(
+                phase="channel_acquired",
+                job_id=job_id,
+                model_id=model.get("model_id"),
+                operation="execute_plan",
+                process_state="running",
+            )
             try:
                 manifest.update(
                     status="running",
@@ -2419,6 +2534,16 @@ def run_generic_job(job_id: str, manifest: dict):
                         ),
                     )
                     model["status"] = admitted_status if readonly else "unknown_outcome"
+                    abnormal_reason = "missing_native_result"
+                    flight_recorder.record_event(
+                        phase="job_unknown_outcome",
+                        job_id=job_id,
+                        model_id=model.get("model_id"),
+                        operation="execute_plan",
+                        returncode=returncode,
+                        process_state="unknown_outcome",
+                        note="missing_native_result",
+                    )
                 else:
                     result = operation_results.annotate_native_result(
                         bridge.read_json(result_file),
@@ -2590,6 +2715,19 @@ def run_generic_job(job_id: str, manifest: dict):
                             ),
                         )
                         model["status"] = "unknown_outcome"
+                        abnormal_reason = "panel_execution_unconfirmed"
+                        flight_recorder.record_event(
+                            phase="job_unknown_outcome",
+                            job_id=job_id,
+                            model_id=model.get("model_id"),
+                            operation="execute_plan",
+                            returncode=returncode,
+                            toolkit_code=result.get("toolkit_code")
+                            if isinstance(result.get("toolkit_code"), int)
+                            else None,
+                            process_state="unknown_outcome",
+                            note="panel_execution_unconfirmed",
+                        )
                     elif (
                         result.get("disconnect_code") not in (None, 0)
                         or result.get("delivery_complete") is False
@@ -2605,6 +2743,19 @@ def run_generic_job(job_id: str, manifest: dict):
                             ),
                         )
                         model["status"] = admitted_status if readonly else "unknown_outcome"
+                        abnormal_reason = "finalization_unconfirmed"
+                        flight_recorder.record_event(
+                            phase="job_unknown_outcome",
+                            job_id=job_id,
+                            model_id=model.get("model_id"),
+                            operation="execute_plan",
+                            returncode=returncode,
+                            toolkit_code=result.get("toolkit_code")
+                            if isinstance(result.get("toolkit_code"), int)
+                            else None,
+                            process_state="unknown_outcome",
+                            note=f"disconnect_code={result.get('disconnect_code')}",
+                        )
                     elif returncode == 0 and result.get("success"):
                         job_verify_mode = request.get("verify_mode", "final_reload")
                         result.setdefault("verify_mode", job_verify_mode)
@@ -2808,12 +2959,32 @@ def run_generic_job(job_id: str, manifest: dict):
                     if worker_started
                     else ("ready" if model.get("part_file") else "failed")
                 )
+                abnormal_reason = "worker_timeout"
+                flight_recorder.record_event(
+                    phase="job_timeout",
+                    job_id=job_id,
+                    model_id=model.get("model_id"),
+                    operation="execute_plan",
+                    duration_ms=(time.monotonic() - job_t0) * 1000.0,
+                    process_state=manifest.get("status"),
+                    note=f"budget_s={budget};worker_started={worker_started}",
+                )
             except WorkerStalled as exc:
                 # BUG-131: a silent worker is killed and reported as unknown; the
                 # watchdog evidence (budget, silent seconds, log bytes) already
                 # rides on the manifest so the stall is visible while polling.
                 manifest.update(status="unknown_outcome", message=str(exc))
                 model["status"] = admitted_status if readonly else "unknown_outcome"
+                abnormal_reason = "worker_stalled"
+                flight_recorder.record_event(
+                    phase="job_stalled",
+                    job_id=job_id,
+                    model_id=model.get("model_id"),
+                    operation="execute_plan",
+                    duration_ms=(time.monotonic() - job_t0) * 1000.0,
+                    process_state="unknown_outcome",
+                    note=str(exc),
+                )
             except Exception as exc:
                 manifest.update(
                     status="unknown_outcome" if worker_started else "failed", message=str(exc)
@@ -2824,6 +2995,16 @@ def run_generic_job(job_id: str, manifest: dict):
                     else "unknown_outcome"
                     if worker_started
                     else ("ready" if model.get("part_file") else "failed")
+                )
+                abnormal_reason = "job_exception"
+                flight_recorder.record_event(
+                    phase="job_exception",
+                    job_id=job_id,
+                    model_id=model.get("model_id"),
+                    operation="execute_plan",
+                    duration_ms=(time.monotonic() - job_t0) * 1000.0,
+                    process_state=manifest.get("status"),
+                    note=f"{type(exc).__name__}: {exc}",
                 )
             # A killed helper or a saved checkpoint is not a confirmed operation outcome.
             # BUG-149: a read-only job has no model outcome to be uncertain about, so
@@ -2844,6 +3025,15 @@ def run_generic_job(job_id: str, manifest: dict):
             message=str(exc),
             busy=exc.payload,
             recovery_required="Model reservation retained; inspect before recovery",
+        )
+        abnormal_reason = "channel_busy"
+        flight_recorder.record_event(
+            phase="channel_busy",
+            job_id=job_id,
+            model_id=model.get("model_id"),
+            operation="execute_plan",
+            process_state="busy",
+            note=f"blocking_job_id={exc.payload.get('blocking_job_id')}",
         )
         if readonly:
             # BUG-149: the holder is another model's job (this model's reservation
@@ -2890,6 +3080,28 @@ def run_generic_job(job_id: str, manifest: dict):
             operations=request["operations"],
         )
     manifest["finished_at"] = bridge.now()
+    flight_recorder.record_event(
+        phase="job_terminal",
+        job_id=job_id,
+        model_id=model.get("model_id"),
+        operation="execute_plan",
+        duration_ms=(time.monotonic() - job_t0) * 1000.0,
+        returncode=returncode,
+        toolkit_code=(
+            result.get("toolkit_code")
+            if isinstance(result, dict) and isinstance(result.get("toolkit_code"), int)
+            else None
+        ),
+        process_state=manifest.get("status"),
+    )
+    if abnormal_reason is not None or manifest.get("status") == "unknown_outcome":
+        flight_recorder.dump_job_timeline(
+            directory,
+            job_id=job_id,
+            model_id=model.get("model_id"),
+            status=manifest.get("status"),
+            reason=abnormal_reason or "unknown_outcome",
+        )
     bridge.write_json(directory / "job.json", manifest)
 
 

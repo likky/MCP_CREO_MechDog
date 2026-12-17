@@ -14,9 +14,6 @@ from pathlib import Path
 
 from creo_mechdog.bridge_runtime import BridgeRuntime
 from creo_mechdog.compact_sections import resolve_sections
-from creo_mechdog.job_projection import (
-    compact_job_list_item,
-)
 from creo_mechdog.recovery import job_evidence
 
 #: FEAT-007: a job is final in these states; a long poll returns immediately.
@@ -430,6 +427,11 @@ def _read_job(
                     summary_rf["edge_min_adjacent_mm"] = min_adj
             if summary_rf:
                 manifest["round_failure_summary"] = summary_rf
+        from creo_mechdog import flight_recorder
+
+        timeline_info = flight_recorder.job_timeline_summary(directory)
+        if timeline_info is not None:
+            manifest["flight_timeline"] = timeline_info
     if detail == "compact":
         manifest = runtime.module.compact_job(manifest, sections)
         return manifest
@@ -469,13 +471,19 @@ def list_jobs(
         if detail != "compact":
             raise ValueError("sections require detail=compact")
         sections = resolve_sections(sections)
-    paths = sorted(runtime.jobs.glob("*/job.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+    from creo_mechdog import query_index
+
     if detail == "compact":
-        return [
-            compact_job_list_item(runtime.module.get_job(p.parent.name, detail="compact"))
-            for p in paths[:limit]
-        ]
-    return [runtime.module.get_job(p.parent.name, detail=detail) for p in paths[:limit]]
+        allow_cache_read = getattr(runtime.module.get_job, "__wrapped__", None) is get_job
+        return query_index.load_compact_jobs(
+            runtime.jobs,
+            limit=limit,
+            get_job_fn=lambda jid: runtime.module.get_job(jid, detail="compact"),
+            terminal_statuses=runtime.module.TERMINAL_JOB_STATUSES,
+            allow_cache_read=allow_cache_read,
+        )
+    job_ids = query_index.scan_sorted_job_ids(runtime.jobs, limit)
+    return [runtime.module.get_job(job_id, detail=detail) for job_id in job_ids]
 
 
 def job_path(runtime: BridgeRuntime, job_id: str) -> Path:
