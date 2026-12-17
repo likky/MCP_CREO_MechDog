@@ -217,6 +217,11 @@ void reload_managed_checkpoint(const std::wstring &checkpoint_file, ProMdlType t
 void remember(const J &op, ProFeature f, J extra);
 void require_scopable_body(int id);
 ProSelection resolve(const J &r);
+// FEAT-180: plane reference restricted to explicit candidate surface ids, and
+// the chamfer reference_surface resolver (adjacent-face disambiguation for a
+// single-edge set; see generic_refs.cpp).
+ProSelection resolve_plane_reference_within(const J &r, const std::vector<int> &candidate_ids);
+ProSelection resolve_chamfer_reference_surface(const J &face_spec, const J &set);
 std::string revolve_axis_plane_relation_text(const J &relation);
 int run_generic(const std::wstring &job);
 int run_generic_with_session(const std::wstring &job, ProProcessHandle *shared_process);

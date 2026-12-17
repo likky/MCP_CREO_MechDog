@@ -910,7 +910,10 @@ J generic_round(const J &op, bool chamfer) {
                     face_spec = &refs.at("reference_surface");
                 else
                     face_spec = &op.at(angle_chamfer ? "angle_reference" : "reference_surface");
-                ProSelection face = resolve(*face_spec);
+                // FEAT-180: a plane form is disambiguated against the set edge's
+                // adjacent faces so a coplanar face split into several patches
+                // resolves per edge instead of refusing with "N candidates".
+                ProSelection face = resolve_chamfer_reference_surface(*face_spec, refs);
                 ref(r, PRO_E_RNDCH_REFERENCE_SURFACE, face);
                 ProSelectionFree(&face);
             }

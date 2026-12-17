@@ -12,6 +12,7 @@ from typing import Any, Literal, get_args
 
 import creo_mechdog.server as _facade
 from creo_mechdog import bridge, recipe_loader
+from creo_mechdog.capabilities import KNOWN_LIMITATIONS
 from creo_mechdog.capability_pages import capabilities_response
 from creo_mechdog.config import COMPACT_TOOL_SET
 from creo_mechdog.model_queries import RESPONSE_BUDGET, serialized_size
@@ -289,6 +290,37 @@ def _enforce_capabilities_query_budget(result: dict[str, Any]) -> dict[str, Any]
     if serialized_size(result) <= RESPONSE_BUDGET:
         return result
 
+    # Stage 1.5 (FEAT-180): drop the one-line field descriptions; the
+    # ``fields`` parameter syntax itself survives until stage 2.
+    if isinstance(ops, dict):
+        for entry in ops.values():
+            fields = entry.get("fields") if isinstance(entry, dict) else None
+            if isinstance(fields, dict):
+                for field in fields.values():
+                    if isinstance(field, dict):
+                        field.pop("description", None)
+    result["truncation_note"] = (
+        "Query trimmed verbose family/tool summaries and field descriptions to fit the 32 KiB budget."
+    )
+    if serialized_size(result) <= RESPONSE_BUDGET:
+        return result
+
+    # Stage 1.75 (FEAT-180): the boundary highlights are supplementary prose;
+    # cap them before the ``fields`` parameter syntax is sacrificed. The note
+    # is set first so its bytes count toward the fit the cap loop enforces.
+    result["truncation_note"] = (
+        "Query exceeded 32 KiB budget; pass a narrower category or keyword for full field details."
+    )
+    highlights = result.get("matching_boundary_highlights")
+    if isinstance(highlights, list) and highlights and serialized_size(result) > RESPONSE_BUDGET:
+        # The truncation marker is set before capping so its own bytes count
+        # toward the fit the loop enforces (same for the stage-3 caps).
+        result["matching_boundary_highlights_truncated"] = True
+        while highlights and serialized_size(result) > RESPONSE_BUDGET:
+            highlights.pop()
+    if serialized_size(result) <= RESPONSE_BUDGET:
+        return result
+
     # Stage 2: drop full ``fields`` maps from matching_operations (keep ``required_fields``).
     if isinstance(ops, dict):
         for entry in ops.values():
@@ -301,24 +333,22 @@ def _enforce_capabilities_query_budget(result: dict[str, Any]) -> dict[str, Any]
         return result
 
     # Stage 3: cap list/dict item counts deterministically until within 32 KiB.
-    if isinstance(tools_list, list):
-        total_tools = len(tools_list)
+    if isinstance(tools_list, list) and tools_list and serialized_size(result) > RESPONSE_BUDGET:
+        result["matching_tools_truncated"] = True
         while tools_list and serialized_size(result) > RESPONSE_BUDGET:
             tools_list.pop()
-        if len(tools_list) < total_tools:
-            result["matching_tools_truncated"] = True
 
-    if isinstance(ops, dict) and serialized_size(result) > RESPONSE_BUDGET:
+    if isinstance(ops, dict) and ops and serialized_size(result) > RESPONSE_BUDGET:
+        result["matching_operations_truncated"] = True
         op_keys = list(ops.keys())
         while op_keys and serialized_size(result) > RESPONSE_BUDGET:
             ops.pop(op_keys.pop(), None)
-        result["matching_operations_truncated"] = True
 
-    if isinstance(families, dict) and serialized_size(result) > RESPONSE_BUDGET:
+    if isinstance(families, dict) and families and serialized_size(result) > RESPONSE_BUDGET:
+        result["matching_families_truncated"] = True
         fam_keys = list(families.keys())
         while fam_keys and serialized_size(result) > RESPONSE_BUDGET:
             families.pop(fam_keys.pop(), None)
-        result["matching_families_truncated"] = True
 
     return result
 
@@ -386,6 +416,11 @@ def _category_capabilities_response(
                 "required": is_req,
                 "type": str(finfo.annotation),
             }
+            # FEAT-180: one-line schema description next to the field syntax so
+            # a keyword query explains the field without opening the schema.
+            desc_line = _one_line_summary(finfo.description, limit=140)
+            if desc_line:
+                fields_summary[fname]["description"] = desc_line
         entry: dict[str, Any] = {
             "op": op_name,
             "category": _infer_op_category(op_name),
@@ -420,6 +455,20 @@ def _category_capabilities_response(
         ),
         key=lambda item: str(item.get("topic", "")),
     )
+
+    # FEAT-180: surface the boundary highlights whose text matches the keyword
+    # so e.g. keyword="chamfer" also explains the D1/D2 face direction and the
+    # per-set reference_surface rules instead of leaving them undiscoverable.
+    matching_highlights: list[dict[str, Any]] = []
+    if kw_text:
+        for item in KNOWN_LIMITATIONS:
+            hay = (
+                f"{item.get('id', '')} {item.get('condition', '')} {item.get('release', '')} "
+                f"{item.get('evidence', '')} {item.get('effect', '')}"
+            )
+            if not _tokens_match(kw_tokens, hay):
+                continue
+            matching_highlights.append(dict(item))
 
     tool_source = all_tool_entries if all_tool_entries is not None else []
     all_tool_names: set[str] = set()
@@ -489,6 +538,9 @@ def _category_capabilities_response(
             "recipes": matching_recipes,
         }
     )
+    if matching_highlights:
+        result["matching_boundary_highlight_count"] = len(matching_highlights)
+        result["matching_boundary_highlights"] = matching_highlights
     if (
         kw_text
         and not matching_families
@@ -510,7 +562,7 @@ async def creo_capabilities(
     category: str | None = None,
     keyword: str | None = None,
 ) -> dict[str, Any]:
-    """Describe capability boundaries, tool families, operation syntax, and hidden-tool routes. Default detail=compact returns one bounded summary page. Pass category ('surface', 'solid', 'sketch', 'sheetmetal', 'assembly', 'drawing', 'pattern', 'datum', 'feature') and/or keyword (e.g. 'flange', 'drawing', 'airfoil') to search execute_plan operation fields, recipes, and compact/full routing on demand. detail=full pages one section at a time with limit and next_cursor."""
+    """Describe capability boundaries, tool families, operation syntax, and hidden-tool routes. Default detail=compact returns one bounded summary page. Pass category ('surface', 'solid', 'sketch', 'sheetmetal', 'assembly', 'drawing', 'pattern', 'datum', 'feature') and/or keyword (e.g. 'flange', 'drawing', 'airfoil') to search execute_plan operation fields, recipes, matching boundary highlights, and compact/full routing on demand. detail=full pages one section at a time with limit and next_cursor."""
     tool_entries = [
         {"name": tool.name, "description": tool.description}
         for tool in await _facade.mcp.list_tools()

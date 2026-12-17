@@ -8,6 +8,97 @@
 #include "semantic_geom_resolver.h"
 #include <ProCurve.h>
 
+// FEAT-180: the {kind:'plane'} normal/offset predicate shared by the global
+// branch and the adjacency-restricted variant, so the two can never drift.
+static V plane_desired_direction(const J &r) {
+    if (r.contains("normal"))
+        return normalized(vec(r["normal"]));
+    const std::string axis = r.value("axis", "z");
+    return axis == "x" ? V{1, 0, 0} : axis == "y" ? V{0, 1, 0} : V{0, 0, 1};
+}
+
+static bool plane_matches(const J &p, const V &desired, double offset) {
+    if (!p.contains("normal"))
+        return false;
+    V normal = normalized(vec(p["normal"])), origin = vec(p["origin"]);
+    return fabs(fabs(dot(normal, desired)) - 1) < 1e-7 &&
+           fabs(dot(origin, desired) - offset) < 1e-6;
+}
+
+// FEAT-180: resolve a plane-form reference restricted to explicit candidate
+// surface ids (the chamfered edge's adjacent faces). Exactly one candidate
+// matching the requested normal/offset is accepted; zero or two matches refuse
+// with per-candidate diagnostics (id, normal, verdict) instead of guessing.
+ProSelection resolve_plane_reference_within(const J &r, const std::vector<int> &candidate_ids) {
+    const V desired = plane_desired_direction(r);
+    const double offset = r.value("offset", 0.0);
+    J state = selector_inspection_cache ? *selector_inspection_cache : inspection(false);
+    const J surfaces = state["surfaces"];
+    std::vector<int> matches;
+    J candidates_diag = J::array();
+    for (const int cid : candidate_ids) {
+        J rec = {{"id", cid}, {"matches", false}};
+        for (const auto &p : surfaces) {
+            if (!p.is_object() || !p.contains("id") || p.at("id").get<int>() != cid)
+                continue;
+            if (p.contains("normal"))
+                rec["normal"] = p.at("normal");
+            if (plane_matches(p, desired, offset)) {
+                matches.push_back(cid);
+                rec["matches"] = true;
+            }
+            break;
+        }
+        candidates_diag.push_back(std::move(rec));
+    }
+    if (matches.size() == 1)
+        return selection(matches[0], PRO_SURFACE);
+    throw std::runtime_error(
+        "Plane reference must identify exactly one surface among the chamfered edge's adjacent "
+        "faces; " +
+        std::to_string(matches.size()) + " of " + std::to_string(candidate_ids.size()) +
+        " adjacent candidate(s) match normal/offset " +
+        (r.contains("normal") ? J(r["normal"]).dump()
+                              : std::string("axis=") + r.value("axis", "z")) +
+        " offset=" + std::to_string(offset) + " (" + candidates_diag.dump() +
+        "). Use an explicit {kind:'surface',id:N} or {kind:'plane',id:N} from inspect to name the "
+        "face directly");
+}
+
+// FEAT-180: a chamfer reference_surface for a single-edge set is one of that
+// edge's two adjacent faces, so a plane form is disambiguated by adjacency
+// instead of refusing a face split into several coplanar patches (a C-slot
+// front face separated by a cavity). Non-plane forms and sets without a single
+// edge keep the global resolve() behaviour unchanged.
+ProSelection resolve_chamfer_reference_surface(const J &face_spec, const J &set) {
+    const bool plane_form = face_spec.is_object() && face_spec.value("kind", "") == "plane" &&
+                            !face_spec.contains("id") && !face_spec.contains("label");
+    if (!plane_form || !set.is_object() || !set.contains("edge"))
+        return resolve(face_spec);
+    ProSelection edge_sel = resolve(set.at("edge"));
+    ProModelitem mi = {};
+    ProError code = ProSelectionModelitemGet(edge_sel, &mi);
+    ProSelectionFree(&edge_sel);
+    if (code != PRO_TK_NO_ERROR || mi.type != PRO_EDGE)
+        return resolve(face_spec);
+    ProEdge edge = nullptr;
+    if (ProEdgeInit((ProSolid)board, mi.id, &edge) != PRO_TK_NO_ERROR)
+        return resolve(face_spec);
+    ProEdge next1 = nullptr, next2 = nullptr;
+    ProSurface face1 = nullptr, face2 = nullptr;
+    if (ProEdgeNeighborsGet(edge, &next1, &next2, &face1, &face2) != PRO_TK_NO_ERROR)
+        return resolve(face_spec);
+    std::vector<int> adjacent;
+    for (ProSurface surface : {face1, face2}) {
+        int sid = -1;
+        if (surface && ProSurfaceIdGet(surface, &sid) == PRO_TK_NO_ERROR)
+            adjacent.push_back(sid);
+    }
+    if (adjacent.empty())
+        return resolve(face_spec);
+    return resolve_plane_reference_within(face_spec, adjacent);
+}
+
 ProSelection resolve(const J &r) {
     // BUG-094 backstop: fail with a clear message instead of a JSON missing-key error.
     if (!r.is_object() || !r.contains("kind") || !r["kind"].is_string())
@@ -476,21 +567,11 @@ ProSelection resolve(const J &r) {
                                                             : "Plane geometry id not found: ") +
                                      std::to_string(id));
         }
-        V desired;
-        if (r.contains("normal"))
-            desired = normalized(vec(r["normal"]));
-        else {
-            std::string axis = r.value("axis", "z");
-            desired = axis == "x" ? V{1, 0, 0} : axis == "y" ? V{0, 1, 0} : V{0, 0, 1};
-        }
+        V desired = plane_desired_direction(r);
         double offset = r.value("offset", 0.0);
         std::vector<int> matches;
         for (auto &p : candidates) {
-            if (!p.contains("normal"))
-                continue;
-            V normal = normalized(vec(p["normal"])), origin = vec(p["origin"]);
-            if (fabs(fabs(dot(normal, desired)) - 1) < 1e-7 &&
-                fabs(dot(origin, desired) - offset) < 1e-6)
+            if (plane_matches(p, desired, offset))
                 matches.push_back(p["id"].get<int>());
         }
         if (kind == "datum_plane" && fabs(offset) < 1e-9 && matches.size() > 1)

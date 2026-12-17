@@ -928,7 +928,13 @@ KNOWN_LIMITATIONS = (
         "and other Creo versions stay unverified. FEAT-177: with reference_mode='sequential' each "
         "reference set may carry its own 'reference_surface' so one op can chamfer edges on "
         "different faces (set value wins, the operation-level value is the per-set fallback; "
-        "outside 'sequential' set-level keys are refused)",
+        "outside 'sequential' set-level keys are refused). FEAT-180: a "
+        "{kind:'plane',normal,offset} reference_surface is matched against the chamfered edge's "
+        "two adjacent faces, so one face split into several coplanar patches (for example a "
+        "C-slot front face separated by a cavity) resolves per edge inside one op instead of "
+        "refusing with 'N candidate surface(s) match'; zero or two adjacent matches still refuse "
+        "and name the adjacent face ids and normals, and explicit {kind:'surface',id:N} keeps "
+        "its meaning",
     },
 )
 
