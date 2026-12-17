@@ -27,4 +27,5 @@
 - 实现（提交 `61f1fb79`）：`component_identity.py` 新增 `decorate_interference_parts`（与组件投影共用 `_bindings_by_feature_id` 严格绑定：model_identity+`component_path[0]`；顶层对出 `label`/`source_model_id`/`source_revision`/`label_state`，多绑定/未绑定 `label=None`；嵌套路径仅出 `top_component_label`/`top_source_model_id` 且 `label_state="nested_path"`；原 `component_path`/`model_name` 原样保留、输入不被就地改写）；`generic_bridge.py` 作业结果注释链接入，`creo_check_interference` 与 `creo_execute_plan` 两入口同源；`compact_operation` 对 `interferences` 整块保留（无需改 `CHECK_INTERFERENCE_KEYS`）。
 - 单测：`tests/unit/test_feat179_interference_identity.py` 6 例（单绑定/未绑定/多绑定/嵌套/模型内联别名解析/compact 透出）。
 - 门禁：`tools/dev_check.py --skip-unit` 全绿；全量单测见批次收尾提交。
-- 未测：Creo 10 实机总装 6 对干涉直出 label（本批实机验收覆盖）；`aabb_overlaps` 身份装饰（明确不在范围）；WorkBuddy 黑盒。
+- 实机（Creo 10，本批实机脚本 case 2）：总装 3 实例（i001/i002 重叠、i003 分离）`check_interference` 直出 `pair ['i001','i002']`（`label_state="single"`、`source_model_id`/`source_revision` 齐全、`component_path`/`model_name` 保留），干涉体积 1000.000 mm³ 与解析 5×20×10 一致（job `518a2598…`）。
+- 未测：`aabb_overlaps` 身份装饰（明确不在范围）；WorkBuddy 黑盒。

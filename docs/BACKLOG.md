@@ -75,10 +75,10 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 
 | ID / 工作卡 | 优先级 | 当前状态 | 目标版本 | 简短剩余工作 / 依赖 |
 | --- | --- | --- | --- | --- |
-| [BUG-306](work-items/BUG-306.md) | P1 | 已有修复但待验收 | 0.87.0 | 只读作业改写簿记键使 `creo_inspect_model` 游标失效。修复：模型快照指纹只覆盖已保存快照本体（细节对 ref/内联归一），列表身份剔除簿记键（`mtime` 重排仍按设计拒绝）。单测 5 例 + 门禁过（`7f8a1584`）；剩：Creo 10 实机翻页链、WorkBuddy 黑盒。 |
-| [FEAT-179](work-items/FEAT-179.md) | P1 | 已有修复但待验收 | 0.87.0 | `check_interference` 干涉对直出 `label`/`source_model_id`/`label_state`（严格绑定不误绑，嵌套仅顶层归属）。单测 6 例（`61f1fb79`）；剩：Creo 10 实机总装干涉直出对照、WorkBuddy 黑盒。 |
-| [FEAT-180](work-items/FEAT-180.md) | P1 | 已有修复但待验收 | 0.87.0 | 倒角 `{kind:"plane"}` 参考面按待倒角边相邻面消歧（共面分离面单 op 成解，0/2 命中明确拒绝）；`creo_capabilities` 透出 `matching_boundary_highlights` 与字段 description（预算阶梯内）。单测 7 例 + 编译/格式/行数门禁过（`48375e52`）；剩：Creo 10 实机 P11 单 op 对照拆两 op、WorkBuddy 黑盒。 |
-| [BUG-307](work-items/BUG-307.md) | P2 | 已有修复但待验收 | 0.87.0 | 补 `center_of_gravity_mm`/`radius_mm` 兼容别名（旧键保留）；默认 compact 消除 `inspection`/`inspection_summary` 相同摘要重复拷贝（与 poll P2-1 同向，显式 sections 两块名可命中）。单测 7 例 + golden 7/7 免重生成（`7f8a1584`）；剩：Creo 10 实机字节数对照、WorkBuddy 黑盒。 |
+| [BUG-306](work-items/BUG-306.md) | P1 | 已有修复但待验收 | 0.87.0 | 只读作业改写簿记键使 `creo_inspect_model` 游标失效。修复：模型快照指纹只覆盖已保存快照本体（细节对 ref/内联归一），列表身份剔除簿记键（`mtime` 重排仍按设计拒绝）。单测 5 例 + 门禁过（`7f8a1584`）；实机翻页链过（job `518a2598…`）；剩：WorkBuddy 黑盒。 |
+| [FEAT-179](work-items/FEAT-179.md) | P1 | 已有修复但待验收 | 0.87.0 | `check_interference` 干涉对直出 `label`/`source_model_id`/`label_state`（严格绑定不误绑，嵌套仅顶层归属）。单测 6 例（`61f1fb79`）；实机干涉直出 i001/i002 过（job `518a2598…`）；剩：WorkBuddy 黑盒。 |
+| [FEAT-180](work-items/FEAT-180.md) | P1 | 已有修复但待验收 | 0.87.0 | 倒角 `{kind:"plane"}` 参考面按待倒角边相邻面消歧（共面分离面单 op 成解，0/2 命中明确拒绝）；`creo_capabilities` 透出 `matching_boundary_highlights` 与字段 description（预算阶梯内）。单测 7 例 + 编译/格式/行数门禁过（`48375e52`）；实机单 op 对照拆两 op dV=0/dA=0 过（jobs `62f34001…`/`33142085…`）；剩：WorkBuddy 黑盒。 |
+| [BUG-307](work-items/BUG-307.md) | P2 | 已有修复但待验收 | 0.87.0 | 补 `center_of_gravity_mm`/`radius_mm` 兼容别名（旧键保留）；默认 compact 消除 `inspection`/`inspection_summary` 相同摘要重复拷贝（与 poll P2-1 同向，显式 sections 两块名可命中）。单测 7 例 + golden 7/7 免重生成（`7f8a1584`）；实机 compact 单摘要块 18,242 字节过（job `c947220b…`）；剩：WorkBuddy 黑盒。 |
 | [DEV-135](work-items/DEV-135.md) | P2 | 已有修复但待验收 | 0.87.0 | `creo-modeling` Skill 同步 0.87.0（`semantic_ref` 全边包含、倒角方向与共面分离面、`response_detail="summary"` 首选、干涉身份与只读游标边界）。文档链接门禁过（`0e04428b`）；剩：调用端实读验证。 |
 | [DEV-133](work-items/DEV-133.md) | P1 | 已有修复但待验收 | 0.86.0 | 新增 `native/toolkit_raii.h` 统一 RAII 守卫并迁移 Worker TU 的 ProArray/ProSelection/ProElement/ProElempath 分配点；离线原生单测、MSVC 构建与实机 5 个作业通过；剩：更多实机回归。 |
 | [DEV-134](work-items/DEV-134.md) | P2 | 已有修复但待验收 | 0.86.0 | 补 `creo-mechdog` 控制台入口与根垫片 import 时 `DeprecationWarning`（脚本入口零告警），补回归单测并同步迁移/架构文档；剩：旧客户端配置复核。 |
