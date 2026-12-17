@@ -42,6 +42,41 @@
       "title": "Batch Feature Graph IR & Semantic Geometry References",
       "summary": "How to author creo-ir/1.0 batch graphs for creo_execute_ir and target surfaces/edges/curves with semantic_ref (bbox_mm, normal, adjacent_normals, length_mm) instead of fragile IDs.",
       "applies_to_tools": ["creo_execute_ir", "creo_execute_plan", "creo_round", "creo_chamfer"]
+    },
+    {
+      "topic": "shaft_step_and_keyway",
+      "file": "shaft_step_and_keyway.md",
+      "title": "Stepped Shaft & Keyway Workflow (revolve + keyseat cut)",
+      "summary": "Step shaft family: closed XZ polyline profile revolved 360 deg, flat keyseat cut via offset XY sketch plus extrude cut, end chamfer or shoulder round with edge_filter, volume/bbox anchors and revolve axis rules.",
+      "applies_to_tools": ["creo_execute_plan", "creo_execute_ir", "creo_revolve", "creo_extrude", "creo_chamfer", "creo_round"]
+    },
+    {
+      "topic": "flange_and_bolt_hole_pattern",
+      "file": "flange_and_bolt_hole_pattern.md",
+      "title": "Flange Disk & Bolt Hole Pattern (axis_pattern / linear_pattern)",
+      "summary": "Flange disk family: disc extrude, center bore, bolt-hole leader cut, datum_axis and axis_pattern PCD ring (or 2D linear_pattern grid), hole-rim chamfer with edge_filter, leader rules and cylinder surface inspection.",
+      "applies_to_tools": ["creo_execute_plan", "creo_execute_ir", "creo_axis_pattern", "creo_linear_pattern", "creo_extrude", "creo_hole", "creo_inspect_model"]
+    },
+    {
+      "topic": "thin_wall_housing",
+      "file": "thin_wall_housing.md",
+      "title": "Thin-Wall Housing (shell + round + thin extrude)",
+      "summary": "Thin-wall enclosure family: rounded_rectangle outer body, shell with removed opening plane, round/chamfer edge_filter dry_run precheck, degenerate full-round grouping, thin extrude walls, volume estimate and probe_points cavity checks.",
+      "applies_to_tools": ["creo_execute_plan", "creo_execute_ir", "creo_shell", "creo_round", "creo_chamfer", "creo_extrude", "creo_probe_points"]
+    },
+    {
+      "topic": "sheetmetal_bent_bracket",
+      "file": "sheetmetal_bent_bracket.md",
+      "title": "Sheetmetal Bent Bracket (planar wall + flange + bend)",
+      "summary": "Sheetmetal bracket family: creo_new_sheetmetal native_planar template, sheetmetal_planar_wall origin/gauging, sheetmetal_flange on free outer edge via edge_geometry, bend_outside/y_factor/auto_relief, sheetmetal_bend height route, flat pattern and volume checks.",
+      "applies_to_tools": ["creo_new_sheetmetal", "creo_execute_plan", "creo_sheetmetal_planar_wall", "creo_sheetmetal_flange", "creo_sheetmetal_bend", "creo_sheetmetal_flat_pattern"]
+    },
+    {
+      "topic": "assembly_and_interference",
+      "file": "assembly_and_interference.md",
+      "title": "Assembly Placement & Interference Self-Check",
+      "summary": "Multi-part assembly family: assemble_component fixed/packaged poses with Euler or orthonormalize rotation_matrix, creo_check_interference business identity and exact vs AABB proxy, component_bounds/creo_list_components paging, snapshot refresh and remove/replace.",
+      "applies_to_tools": ["creo_execute_plan", "creo_new_assembly", "creo_assemble_component", "creo_check_interference", "creo_inspect_model", "creo_list_components", "creo_regenerate"]
     }
   ]
 }

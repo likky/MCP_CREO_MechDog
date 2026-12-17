@@ -5,7 +5,7 @@ description: 调用 MCP_CREO_MechDog 工具在 Creo 中建模、改模、装配�
 
 # Creo 调用端建模
 
-面向**调用方**：只通过 MCP 工具建模，不读、不改 MCP 源码。基线版本 **0.87.0**（含 BUG-306 只读查询不打断翻页 / BUG-307 字段别名与 compact 去重 / FEAT-179 干涉业务身份 / FEAT-180 倒角共面分离面消歧；此前 0.83.0 含 DEV-127 / FEAT-175）；版本不同时先 `creo_server_info` 核对，参数以工具 schema、`creo_capabilities` 与 `creo_get_recipe` 为准，本 skill 只给决策顺序与经验。
+面向**调用方**：只通过 MCP 工具建模，不读、不改 MCP 源码。基线版本 **0.88.0**（含 BUG-306 只读查询不打断翻页 / BUG-307 字段别名与 compact 去重 / FEAT-179 干涉业务身份 / FEAT-180 倒角共面分离面消歧；0.83.0 含 DEV-127 / FEAT-175）；版本不同时先 `creo_server_info` 核对，参数以工具 schema、`creo_capabilities` 与 `creo_get_recipe` 为准，本 skill 只给决策顺序与经验。
 
 ## 先分模式
 
@@ -16,14 +16,15 @@ description: 调用 MCP_CREO_MechDog 工具在 Creo 中建模、改模、装配�
 
 1. **锚点表前置**：动手前把每个零件、每道工序的目标列成表——该工序 ΔV、累计体积、面积、质心、包络——并标明每个数是**实测值**还是**估算值**。估算值不能当验收值（规格书里“按平均料厚估算”的数可能差 30%）。
 2. **几何机读化（按复杂度选路）**：简单规则轮廓（如 < 8–10 段、无多段圆弧换算）**直接写 JSON 提交**，不要强行写脚本（`circle` 支持 `radius` 或 `diameter`）。仅当来自 TXT/点表、单草图 ≥ 8–10 段、或含多段需由圆心+半径换算圆弧时，才写轻量幂等脚本：弧一律写成**三点弧并取劣弧**（不信文字里的“顺/逆”），**相邻两弧求精确交点/相切归一化**，过点样条优先用 `b_spline` + `through_points`（<4 点省略 `degree` 或传 `start_tangent`/`end_tangent` 做三次插值，**保持 `dimensioning="auto"` 或 `"coordinates"`，切勿传 `"autodim"`**）或在需要时改 Sagitta 自适应折线并控单草图 ≤ 25–30 实体，本地自检打印 `max_gap` 与实体数，保持脚本极简、不过度封装（详见 [sketch](references/sketch.md)）。
-3. **按需检索低频能力、配方与放样回调决策**：`compact` 模式默认只暴露 20 个核心工具；遇到钣金、工程图、翼型、高级曲面、特征重排序等低频操作时，先调用 `creo_capabilities(category=..., keyword=...)`（如 `keyword="flange"`、`keyword="drawing"`、`keyword="airfoil"`）查出 `matching_operations` 的精确 op 名与必填字段，及 `matching_tools[].route` 指向的 `creo_execute_plan` 计划操作再提交。`creo_get_recipe()` 列主题，相关的读全文。涉及放样/自由曲面时先调 `creo_callback_status`（查看 `readiness`、源码漂移时的 `probe_readiness`/`loft_admittable_now`，以及通道忙时的 `last_verified_readiness`/`last_verified_age_seconds`）：回调未就绪（`not_loaded` 需人工在 Creo Auxiliary Applications 点 Start 或设 `allow_resident_callback_autostart=true` 后重启 Creo）时，直建 `loft`/`surface_loft(resident_panel)` 不可使用，必须改用 `creo_new_loft_part` 或 `creo_capabilities(category="surface")` 顶部的 `callback_free_alternatives`：
+3. **按需检索低频能力、配方与放样回调决策**：`compact` 模式默认只暴露 20 个核心工具；遇到钣金、工程图、翼型、高级曲面、特征重排序等低频操作时，先调用 `creo_capabilities(category=..., keyword=...)`（如 `keyword="flange"`、`keyword="drawing"`、`keyword="airfoil"`）查出 `matching_operations` 的精确 op 名与必填字段，及 `matching_tools[].route` 指向的 `creo_execute_plan` 计划操作再提交。`creo_capabilities(detail="full", section=..., limit=..., cursor=...)` 翻页时 `cursor` 同时接受 `next_cursor` 与 `"offset:limit"` 简写（如 `"10:50"`）。`creo_get_recipe()` 列主题，相关的读全文：高频零件族配方含 `shaft_step_and_keyway`（台阶轴与键槽）、`flange_and_bolt_hole_pattern`（法兰盘与螺栓孔阵列）、`thin_wall_housing`（薄壁外壳抽壳圆角）、`sheetmetal_bent_bracket`（钣金折弯支架）、`assembly_and_interference`（装配与干涉自检），以及原有的曲面/放样/IR 主题。涉及放样/自由曲面时先调 `creo_callback_status`（查看 `readiness`、源码漂移时的 `probe_readiness`/`loft_admittable_now`，以及通道忙时的 `last_verified_readiness`/`last_verified_age_seconds`）：回调未就绪（`not_loaded` 需人工在 Creo Auxiliary Applications 点 Start 或设 `allow_resident_callback_autostart=true` 后重启 Creo）时，直建 `loft`/`surface_loft(resident_panel)` 不可使用，必须改用 `creo_new_loft_part` 或 `creo_capabilities(category="surface")` 顶部的 `callback_free_alternatives`：
    - **`creo_new_loft_part` 可继续追加非放样特征保持单件**：它不能向已有零件插入放样，但**生成的新零件是普通可编辑零件**（带 `model_id`、`revision=1`），可直接再用 `creo_execute_plan` 追加 `sketch`/`extrude`/`revolve`/`hole`/`datum_axis`/`axis_pattern`/`round` 等特征并保持单件单实体，无需把轮毂/孔/阵列拆成多零件总装；只有“同一零件内有多个独立放样体”时才拆件总装。同名试错默认传 `replace_if_exists=true`。
    - **无端相切外凸与回转替代**：`creo_new_loft_part` 支持同族平行主平面 `XY` 沿 Z / `YZ` 沿 X / `XZ` 沿 Y 严格递增偏移，但不暴露端点相切/切线因子控制（3 截面 `smooth` 易中段外鼓，可补中间过渡截面压住外凸）；轴对称/正交纺锤与臂端锥优先用三点圆弧 `revolve(mode="add")` 等价替代（正交相交体直接 `mode="add"` 自动并合，勿绕 `boolean_bodies(union)`）。薄壁 U 形绕尖环带须拆成单舷独立放样件（自交截面会在准入前直接拦截，见 [sweep](references/sweep.md)）。
 4. **合并提交与 `plan_file`**：每次提交都有固定的保存→重载→检查开销（约 40–90 s）。同一零件的低风险特征尽量放进一个 `creo_execute_plan`；对称特征在同一 plan 里用镜像展开（见 [cut](references/cut.md)）。大模型/多阶段计划或大截面放样优先写本地 JSON 数组文件，通过 `plan_file` 提交（`creo_execute_plan` 与 `creo_new_loft_part` 均支持 `plan_file`、`replace_if_exists`、`wait_seconds`），避免内联大载荷。
 5. **高风险操作先预演**：圆角/倒角先 `dry_run=true`，看完 `compact` 直出的 `precheck`（`non_tangent_edge_count`、`tangent_edge_count`、`estimated_material_delta_mm3`、`half_thickness_warning`）与 `edge_filter_matches[].matched_count` 再提交；已报 `half_thickness_warning` / `degenerate_full_round`（2×R 满板厚）直接按相邻面拆两次调用，绝不硬交整组（见 [round](references/round.md)）。
 6. **轮询与读结果**：用 `detail="poll"` 加 `wait_seconds` 轮询；常规批量建模**首提传 `response_detail="summary"`**（顶层直出 `center_of_gravity_mm`/包络/重载校验，体量最小不落盘），要看单个 op 的细节再用 `detail="compact"` 加 `sections` 过滤（见 [job_results](references/job_results.md)），不要为读结果写一次性解析脚本。
 7. **逐工序验收**：每个 op 的 `material_delta_mm3` 对锚点表打勾，留意顶层 `zero_material_delta_count` / `warnings`（加料 op 落入已有实体内部会触发 `zero_material_delta` 告警）；最后核对体积、面积、质心（0.82.0+ `detail="summary"` 顶层已直出 `center_of_gravity_mm`）与 `saved_file_reloaded_and_verified=true`。JPEG 预览用 `fit="tight"` 已按 8 角点投影自适应贴边留边距，宽/竖屏大长宽比自动过采样居中裁切（回执顶层带 `effective_zoom`、`aspect_crop_applied` 与 `viewport_model_bbox_mm` 便于自查）。
-8. **收尾回写**：按下文规则追加经验条目。
+8. **多视角视觉与几何自检（画完自己看图纠偏）**：按 [visual_check](references/visual_check.md) 执行闭环——`creo_export_model(format="jpeg")` 串行导出 `isometric` + `front` + `right` + `top`（`fit="tight"`，读 `result.preview.path` 实际看图）→ 用 `volume_mm3` / `bounding_box_mm` / `center_of_gravity_mm` / `saved_file_reloaded_and_verified` 对锚点表 → 按需查圆柱面/孔位、`creo_probe_points` 空腔、装配 `creo_check_interference` → 不符时按常见失败自愈表换策略，同一假设失败 2 次必须停手重读诊断。
+9. **收尾回写**：按下文规则追加经验条目。
 
 ## 红线
 
@@ -46,6 +47,7 @@ description: 调用 MCP_CREO_MechDog 工具在 Creo 中建模、改模、装配�
 | 切除方向、`through_all`、`into_material`、`cut_side`、镜像 | [references/cut.md](references/cut.md) |
 | 扫掠 section frame、`helical_sweep` 真实 3D 螺纹、薄壁 U 形放样拆单舷、非 XY 放样 | [references/sweep.md](references/sweep.md) |
 | 读 job 结果、结果太大、截断 | [references/job_results.md](references/job_results.md) |
+| 建模后多视角视觉/几何自检、常见失败快速自愈 | [references/visual_check.md](references/visual_check.md) |
 | 未归类的新经验、装配矩阵、规格书口径 | [references/lessons.md](references/lessons.md) |
 
 ## 经验回写（让本 skill 持续变好）
