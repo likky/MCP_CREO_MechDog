@@ -147,9 +147,30 @@ def toolkit_lock(
                 break
             except OSError as exc:
                 if exc.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
+                    from creo_mechdog import flight_recorder
+
+                    flight_recorder.record_event(
+                        phase="channel_lock_error",
+                        job_id=job_id,
+                        model_id=model_id,
+                        operation=operation,
+                        process_state="os_error",
+                        note=f"errno={exc.errno}: {exc}",
+                    )
                     raise
                 if clock.monotonic() >= deadline:
-                    raise module.ToolkitBusy(holder=module.toolkit_owner()) from None
+                    from creo_mechdog import flight_recorder
+
+                    holder = module.toolkit_owner()
+                    flight_recorder.record_event(
+                        phase="channel_lock_busy",
+                        job_id=job_id,
+                        model_id=model_id,
+                        operation=operation,
+                        process_state="busy",
+                        note=f"blocking_job_id={holder.get('job_id')}",
+                    )
+                    raise module.ToolkitBusy(holder=holder) from None
                 clock.sleep(0.25)
         try:
             module.write_json(

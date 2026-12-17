@@ -96,6 +96,7 @@ def compact_job(runtime: BridgeRuntime, manifest: dict, sections: list[str] | No
         "native_progress",
         "stall_watchdog",
         "owner_liveness",
+        "flight_timeline",
         # BUG-158: the budget pair travels with the compact view too; dropping it
         # here would make the terminal projection disagree with the receipt.
         "budgets",
@@ -315,6 +316,7 @@ def summary_job(manifest: dict) -> dict:
         "recovery_required",
         "recovery",
         "recovery_pending_released",
+        "flight_timeline",
         "budgets",
     )
     summary = {key: manifest[key] for key in keys if key in manifest}
