@@ -4,7 +4,7 @@
   "previous_version": "0.86.0",
   "previous_release_tag": "v0.86.0",
   "previous_release_commit": "dc986c12212d593b691cbce0583a15db614fcc83",
-  "remote_verification": "pending",
+  "remote_verification": "verified",
   "delivery_ids": [
     "BUG-306",
     "BUG-307",
