@@ -535,7 +535,10 @@ class NativeFeedbackContractsTest(unittest.TestCase):
             },
         }
         compact = bridge.compact_job(manifest)
-        self.assertEqual(compact["result"]["inspection"]["total_surface_area_mm2"], 1234.5)
+        # BUG-307: the default compact view keeps the one summary block
+        # (inspection_summary) instead of a duplicated inspection copy.
+        self.assertNotIn("inspection", compact["result"])
+        self.assertEqual(compact["result"]["inspection_summary"]["total_surface_area_mm2"], 1234.5)
 
         sectioned = bridge.compact_job(manifest, sections=["inspection_summary"])
         self.assertIn("inspection_summary", sectioned["result"])

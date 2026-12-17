@@ -175,8 +175,9 @@ class SurfaceAreaVerdictTests(unittest.TestCase):
         self.assertIn("surface_areas_available", stored)
         self.assertIsNone(stored["surface_areas_available"])
         self.assertEqual(stored["surface_areas_state"], "unknown")
-        # The normalized summary is also the fallback inspection block.
-        self.assertIsNone(compact["result"]["inspection"]["surface_areas_available"])
+        # BUG-307: the normalized summary is the single summary block in the
+        # default compact view; the duplicate inspection copy is gone.
+        self.assertNotIn("inspection", compact["result"])
 
     def test_compact_job_assembly_summary_is_not_a_false_zero(self):
         manifest = {

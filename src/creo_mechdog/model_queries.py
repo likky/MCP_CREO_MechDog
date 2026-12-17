@@ -553,6 +553,10 @@ def normalize_summary(summary: Any) -> Any:
     if not isinstance(summary, dict):
         return summary
     projected = dict(summary)
+    if projected.get("center_of_gravity") is not None and "center_of_gravity_mm" not in projected:
+        # BUG-307: detail='summary' names the same reading center_of_gravity_mm;
+        # keep the historical key and add the alias so the views agree.
+        projected["center_of_gravity_mm"] = projected["center_of_gravity"]
     if projected.get("model_type") == "assembly":
         return assembly_counts_projection(projected)
     if "surface_areas_available" not in projected or "surface_areas_state" not in projected:
@@ -812,6 +816,10 @@ def inspection_summary(inspection: Any) -> dict[str, Any]:
     available, state_label = _surface_area_state(state, counts, is_assembly)
     summary["surface_areas_available"] = available
     summary["surface_areas_state"] = state_label
+    if summary.get("center_of_gravity") is not None and "center_of_gravity_mm" not in summary:
+        # BUG-307: detail='summary' names the same reading center_of_gravity_mm;
+        # keep the historical key and add the alias so the views agree.
+        summary["center_of_gravity_mm"] = summary["center_of_gravity"]
     if "bounding_box_extremes" in summary:
         summary["bounding_box_extremes"] = _enrich_part_bounding_box_extremes(
             summary["bounding_box_extremes"], state
@@ -1047,6 +1055,73 @@ def model_summary(model: dict[str, Any]) -> dict[str, Any]:
 
 def fingerprint(value: Any) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=True).encode()).hexdigest()
+
+
+#: BUG-306: the saved model snapshot body — the fields whose change means the
+#: records a paged query serves are no longer the ones the cursor was issued
+#: for. Read-only jobs rewrite bookkeeping keys instead (``last_query_at``,
+#: ``last_live_inspection``/``_ref``, ``last_job``, ``pending_job``) and must
+#: never move the snapshot identity.
+SNAPSHOT_BODY_KEYS = (
+    "model_id",
+    "revision",
+    "part_sha256",
+    "part_file",
+    "snapshot_source",
+    "snapshot_refreshed_at",
+    "feature_state",
+    "updated_at",
+)
+
+#: BUG-306: detail payload families hashed through their ref-or-inline content
+#: identity so the sidecar split (``model_registry.split_details``) never moves
+#: the fingerprint between two pages of one inspection.
+SNAPSHOT_DETAIL_KEYS = ("inspection", "aliases")
+
+#: BUG-306: bookkeeping keys a read-only job rewrites inside ``model_summary``
+#: output; they describe query traffic, not the listed models.
+LIST_BOOKKEEPING_KEYS = ("last_job", "last_query_at", "pending_job")
+
+
+def _detail_identity(model: dict[str, Any], key: str) -> str | None:
+    """Content identity of a detail family across inline and sidecar storage."""
+    from creo_mechdog.inspection_refs import content_digest
+
+    ref = model.get(f"{key}_ref")
+    if isinstance(ref, dict) and isinstance(ref.get("sha256"), str):
+        return ref["sha256"]
+    inline = model.get(key)
+    if isinstance(inline, dict) and inline:
+        return content_digest(inline)
+    return None
+
+
+def model_snapshot_fingerprint(model: dict[str, Any]) -> str:
+    """The paging snapshot identity of one model: the saved snapshot body only.
+
+    BUG-306: a read-only job (``check_interference``, export, ...) used to move
+    ``fingerprint(model)`` through bookkeeping writes and permanently invalidated
+    every outstanding ``creo_inspect_model`` cursor ("Snapshot or query
+    changed"). Real changes still move this identity: ``revision`` /
+    ``part_sha256`` / ``part_file``, a snapshot refresh (``snapshot_source`` /
+    ``snapshot_refreshed_at`` / inspection content), ``feature_state`` or
+    ``updated_at``.
+    """
+    body: dict[str, Any] = {key: model.get(key) for key in SNAPSHOT_BODY_KEYS}
+    for key in SNAPSHOT_DETAIL_KEYS:
+        body[f"{key}_identity"] = _detail_identity(model, key)
+    return fingerprint(body)
+
+
+def _list_entry_identity(summary: dict[str, Any]) -> dict[str, Any]:
+    """BUG-306: list identity without the bookkeeping a read-only job stamps."""
+    entry = {key: value for key, value in summary.items() if key not in LIST_BOOKKEEPING_KEYS}
+    snapshot = entry.get("snapshot")
+    if isinstance(snapshot, dict):
+        entry["snapshot"] = {
+            key: value for key, value in snapshot.items() if key != "mutation_pending"
+        }
+    return entry
 
 
 def encode_cursor(value: dict[str, Any]) -> str:
@@ -1306,6 +1381,19 @@ def section_records(model: dict[str, Any], section: str) -> list[Any] | None:
             }
             for f in values
         ]
+    if section == "surfaces":
+        # BUG-307: surface records name a cylinder/cone/torus radius `radius`
+        # while surface_filter takes `radius_mm`; publish the mm alias on the
+        # query view and keep the native key unchanged.
+        surfaced = []
+        for record in values:
+            if isinstance(record, dict) and "radius" in record and "radius_mm" not in record:
+                item = dict(record)
+                item["radius_mm"] = record["radius"]
+                surfaced.append(item)
+            else:
+                surfaced.append(record)
+        return surfaced
     return values
 
 
@@ -1732,7 +1820,7 @@ def inspect_page(
     identity: dict[str, Any] = {
         "model_id": model["model_id"],
         "revision": model["revision"],
-        "snapshot_hash": fingerprint(model),
+        "snapshot_hash": model_snapshot_fingerprint(model),
         "section": section,
     }
     if label is not None:
@@ -2014,7 +2102,7 @@ def list_page(
         raise ValueError("include_archived must be true or false")
     identity = {
         "detail": detail,
-        "snapshot_hash": fingerprint(models),
+        "snapshot_hash": fingerprint([_list_entry_identity(summary) for summary in models]),
         "include_archived": include_archived,
     }
     if status is not None:

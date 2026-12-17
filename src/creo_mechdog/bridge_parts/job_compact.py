@@ -152,6 +152,19 @@ def compact_job(runtime: BridgeRuntime, manifest: dict, sections: list[str] | No
         summary_requested = sections is not None and "inspection_summary" in sections
         if "inspection_summary" in result or summary_requested:
             native["inspection_summary"] = dict(authoritative)
+        # BUG-307: a split result used to publish the identical authoritative
+        # summary twice (result.inspection AND result.inspection_summary, about
+        # 5.3 KB duplicated on a two-op part and enough to trip the 32 KiB host
+        # spill). When the caller selected no sections, keep the
+        # `inspection_summary` copy the polling views already prefer and drop
+        # the duplicate `inspection` block; an explicit sections request still
+        # sees both names (apply_sections filters afterwards).
+        if (
+            sections is None
+            and "inspection_summary" in native
+            and native.get("inspection") == native["inspection_summary"]
+        ):
+            native.pop("inspection", None)
         if "inspection_ref" in result:
             native["inspection_ref"] = result["inspection_ref"]
         # DEV-122/BUG-263: the per-component audit lives only in the full
