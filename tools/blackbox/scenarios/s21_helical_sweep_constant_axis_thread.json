@@ -1,0 +1,62 @@
+{
+  "id": "s21_helical_sweep_constant_axis_thread",
+  "title": "Helical sweep M6x0.25 cut thread with default constant_axis zero-twist frame",
+  "category": "solid",
+  "tool_profile": "compact",
+  "covers": ["BUG-298", "FEAT-174"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "build",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s21_hel_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_rod",
+            "plane": "XZ",
+            "entities": [{"type": "circle", "name": "c", "center": [0, 0], "radius": 3.0}]
+          },
+          {"op": "extrude", "label": "rod", "sketch": "sk_rod", "depth": 8.0, "direction": "negative"},
+          {
+            "op": "helical_sweep",
+            "label": "m6_thr",
+            "origin": [0, 1.5, 0],
+            "axis": [0, 1, 0],
+            "radius": 2.91981,
+            "pitch": 0.25,
+            "turns": 6.0,
+            "points_per_turn": 16,
+            "mode": "cut",
+            "profile": [
+              {
+                "type": "polyline",
+                "name": "m6_tooth",
+                "points": [
+                  [-0.05511, -0.03125],
+                  [0.13019, -0.13825],
+                  [0.13019, 0.13825],
+                  [-0.05511, 0.03125]
+                ],
+                "closed": true
+              }
+            ]
+          }
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 180},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.inspection_summary.volume_mm3", "op": "range", "min": 210.0, "max": 225.5},
+        {"path": "result.operations[3].sweep_geometry.section_frame", "op": "exists", "value": true},
+        {"path": "result.operations[3].helical_sweep.frame_mode", "op": "equals", "value": "constant_axis"}
+      ]
+    }
+  ]
+}

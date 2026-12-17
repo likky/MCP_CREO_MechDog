@@ -1,0 +1,76 @@
+{
+  "id": "s19_axis_pattern_auto_reorder_and_mirror",
+  "title": "Post-leader datum_axis auto-reorder in axis_pattern and feature mirror expansion",
+  "category": "pattern_mirror",
+  "tool_profile": "compact",
+  "covers": ["FEAT-173", "FEAT-170"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "build",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s19_pat_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_disk",
+            "plane": "XY",
+            "entities": [{"type": "circle", "name": "c0", "center": [0, 0], "radius": 30}]
+          },
+          {"op": "extrude", "label": "disk", "sketch": "sk_disk", "depth": 8},
+          {
+            "op": "sketch",
+            "label": "sk_hole",
+            "plane": "XY",
+            "offset": 8,
+            "entities": [{"type": "circle", "name": "ch", "center": [18, 0], "radius": 3}]
+          },
+          {"op": "extrude", "label": "hole_leader", "sketch": "sk_hole", "depth": 8, "mode": "cut", "direction": "negative"},
+          {
+            "op": "datum_axis",
+            "label": "z_axis",
+            "references": [
+              {"kind": "datum_plane", "axis": "x"},
+              {"kind": "datum_plane", "axis": "y"}
+            ]
+          },
+          {
+            "op": "axis_pattern",
+            "label": "hole_pat",
+            "leader": "hole_leader",
+            "axis": {"kind": "datum_axis_feature", "label": "z_axis"},
+            "count": 4,
+            "increment_deg": 90
+          },
+          {
+            "op": "sketch",
+            "label": "sk_lug",
+            "plane": "XY",
+            "offset": 8,
+            "entities": [{"type": "rectangle", "name": "rl", "min": [-5, 25], "max": [5, 40]}]
+          },
+          {"op": "extrude", "label": "lug", "sketch": "sk_lug", "depth": 6, "mode": "add"},
+          {
+            "op": "mirror",
+            "label": "mir_lug",
+            "plane": {"kind": "datum_plane", "axis": "x"},
+            "references": [{"kind": "feature", "label": "lug"}],
+            "keep_original": true
+          }
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.mirror_expanded_count", "op": "range", "min": 1, "max": 10},
+        {"path": "result.inspection_summary.volume_mm3", "op": "range", "min": 21500.0, "max": 23500.0}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "id": "s13_verify_mode_memory_and_replace_if_exists",
+  "title": "verify_mode=memory fast pass followed by replace_if_exists with final_reload",
+  "category": "solid",
+  "tool_profile": "compact",
+  "covers": ["FEAT-159", "FEAT-160", "FEAT-170"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "fast",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s13_rep_${run_id}",
+        "replace_if_exists": true,
+        "verify_mode": "memory",
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk1",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r", "min": [0, 0], "max": [10, 10]}]
+          },
+          {"op": "extrude", "label": "e1", "sketch": "sk1", "depth": 10}
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.volume_mm3", "op": "approx", "target": 1000.0, "abs_tol": 0.1}
+      ]
+    },
+    {
+      "id": "replaced",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s13_rep_${run_id}",
+        "replace_if_exists": true,
+        "verify_mode": "final_reload",
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk2",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r", "min": [0, 0], "max": [20, 10]}]
+          },
+          {"op": "extrude", "label": "e2", "sketch": "sk2", "depth": 10}
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.volume_mm3", "op": "approx", "target": 2000.0, "abs_tol": 0.1}
+      ]
+    }
+  ]
+}

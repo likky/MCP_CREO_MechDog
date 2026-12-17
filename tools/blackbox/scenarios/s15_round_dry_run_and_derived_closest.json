@@ -1,0 +1,104 @@
+{
+  "id": "s15_round_dry_run_and_derived_closest",
+  "title": "Round dry_run precheck preserved in compact and derived closest mode with delta bounds",
+  "category": "round_chamfer",
+  "tool_profile": "compact",
+  "covers": ["BUG-293", "FEAT-160", "FEAT-178", "FEAT-153"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "base",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s15_rnd_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_tube",
+            "plane": "XY",
+            "entities": [{"type": "circle", "name": "tc", "center": [0, 0], "radius": 3.5}]
+          },
+          {"op": "extrude", "label": "tube", "sketch": "sk_tube", "depth": 20}
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"}
+      ]
+    },
+    {
+      "id": "dry_run",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_id": "${base.model_id}",
+        "expected_revision": "${base.revision}",
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "round",
+            "label": "rim_dry",
+            "dry_run": true,
+            "size": 0.5,
+            "references": [
+              {
+                "edge": {
+                  "kind": "edge_filter",
+                  "near_point_mm": [3.5, 0, 20],
+                  "curve_type": "arc",
+                  "merge_same_circle": true,
+                  "expected_count": 1
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.operations[0].precheck", "op": "exists", "value": true}
+      ]
+    },
+    {
+      "id": "apply_round",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_id": "${base.model_id}",
+        "expected_revision": "${dry_run.revision}",
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "round",
+            "label": "rim_round",
+            "size": 0.5,
+            "expected_material_delta_mm3": {"min": -5.0, "max": -0.2},
+            "references": [
+              {
+                "edge": {
+                  "kind": "edge_filter",
+                  "near_point_mm": [3.5, 0, 20],
+                  "curve_type": "arc",
+                  "merge_same_circle": true,
+                  "expected_count": 1
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.operations[0].material_delta_mm3", "op": "range", "min": -5.0, "max": -0.2}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "id": "s02_capabilities_keyword_search_and_boundaries",
+  "title": "Capabilities keyword search, boundary highlights, and callback-free surface alternatives",
+  "category": "protocol",
+  "tool_profile": "compact",
+  "covers": ["FEAT-175", "FEAT-180", "BUG-288"],
+  "requires_creo": false,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "cap_chamfer",
+      "tool": "creo_capabilities",
+      "args": {"category": "solid", "keyword": "chamfer"},
+      "assertions": [
+        {"path": "matching_operations.chamfer.op", "op": "equals", "value": "chamfer"},
+        {"path": "matching_operations.chamfer.fields.reference_surface.description", "op": "type", "value": "str"},
+        {"path": "matching_boundary_highlight_count", "op": "range", "min": 1, "max": 50}
+      ]
+    },
+    {
+      "id": "cap_surface",
+      "tool": "creo_capabilities",
+      "args": {"category": "surface"},
+      "assertions": [
+        {"path": "callback_free_alternatives", "op": "exists", "value": true},
+        {"path": "matching_tool_count", "op": "range", "min": 1, "max": 50}
+      ]
+    }
+  ]
+}

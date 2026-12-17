@@ -14,10 +14,10 @@
 | --- | --- |
 | 仍需修复 | 3 |
 | 待复现/待核实 | 32 |
-| 已有修复但待验收 | 290 |
+| 已有修复但待验收 | 292 |
 | 观察中 | 5 |
 | 其它 agent 处理范围 | 20 |
-| 开发中 | 2 |
+| 开发中 | 0 |
 | 部分交付，剩余待验收 | 64 |
 | 部分交付，剩余待规划 | 28 |
 | 待规划 | 56 |
@@ -75,6 +75,8 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 
 | ID / 工作卡 | 优先级 | 当前状态 | 目标版本 | 简短剩余工作 / 依赖 |
 | --- | --- | --- | --- | --- |
+| [DEV-136](work-items/DEV-136.md) | P1 | 已有修复但待验收 | 未排期 | 公开 MCP stdio 黑盒回归代理 `tools/blackbox/` + 24 个金标场景（覆盖 44 项）+ 单测与打包白名单；Creo 10 实机 24/24 通过（`9a0af9`，不替代 WorkBuddy 人工黑盒）。剩：Creo 9/12.4 矩阵与合入/发版。 |
+| [DEV-137](work-items/DEV-137.md) | P2 | 已有修复但待验收 | 未排期 | 只读分诊 `tools/triage_acceptance.py`：待验收 354 项多标签入桶并与 DEV-136 交叉产出 Rule 1(9)/1b(23)/2(26)/3(8) 候选清单；离线单测与全量门禁过。剩：维护者确认是否采用批量裁定规则与合入/发版。 |
 | [BUG-308](work-items/BUG-308.md) | P1 | 已有修复但待验收 | 0.87.1 | 修复 `tools/live_tests/test_bug306_feat179_feat180_bug307_live.py` 的 2 处 Ruff 导入排序与格式回归（`v0.87.0` 推送后致 CI 失败）；`ruff check`/`ruff format --check` 与 `dev_check --skip-unit` 恢复 0 回归；最终验收=v0.87.1 推送后 GitHub Actions `Development checks` 全绿。 |
 | [BUG-306](work-items/BUG-306.md) | P1 | 已有修复但待验收 | 0.87.0 | 只读作业改写簿记键使 `creo_inspect_model` 游标失效。修复：模型快照指纹只覆盖已保存快照本体（细节对 ref/内联归一），列表身份剔除簿记键（`mtime` 重排仍按设计拒绝）。单测 5 例 + 门禁过（`7f8a1584`）；实机翻页链过（job `518a2598…`）；剩：WorkBuddy 黑盒。 |
 | [FEAT-179](work-items/FEAT-179.md) | P1 | 已有修复但待验收 | 0.87.0 | `check_interference` 干涉对直出 `label`/`source_model_id`/`label_state`（严格绑定不误绑，嵌套仅顶层归属）。单测 6 例（`61f1fb79`）；实机干涉直出 i001/i002 过（job `518a2598…`）；剩：WorkBuddy 黑盒。 |
@@ -406,8 +408,6 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 
 | ID / 工作卡 | 优先级 | 当前状态 | 目标版本 | 简短剩余工作 / 依赖 |
 | --- | --- | --- | --- | --- |
-| [DEV-136](work-items/DEV-136.md) | P1 | 开发中 | 未排期 | 公开 MCP stdio 黑盒回归代理 `tools/blackbox/` + 首批 ≥20 个金标场景（`covers` 关联条目）+ 离线单测；Creo 10 实机全量跑通并出报告；不替代 WorkBuddy 人工黑盒。 |
-| [DEV-137](work-items/DEV-137.md) | P2 | 开发中 | 未排期 | 只读分诊 `tools/triage_acceptance.py`：待验收条目按剩余缺口分桶并与 DEV-136 报告交叉出“可提请裁定”清单；批量裁定规则提案待维护者确认。 |
 
 ## 部分交付，剩余待验收
 
@@ -576,6 +576,8 @@ BUG 分类是互斥主分类；“其它 agent”行仍写明已完成子项与�
 | [FEAT-121](work-items/FEAT-121.md) | P2 | 部分交付，剩余待规划 | 0.59.0 | 作业内局部 checkpoint 与逐轮廓试建（缺口文档 5.3）：`creo_execute_plan` 当前单作业单 checkpoint，复杂轮廓失败即整批回滚。2026-12-04 已评估并冻结边界：替代路线是拆小作业 + `expected_revision` + `restore_baseline`，单草图可先单独提交；作业内多 checkpoint 需原生保存/回滚语义，未冻结前不实施，不改变单通道与版本保护契约。另已交付安全收口：`validate_save_position()` 在作业创建前拒绝 mid-plan `save`（中间 save 是静默 no-op），错误给出拆作业/恢复路线并声明 `No job was created`；单测 4 项。 |
 
 ## 近期动态
+
+- 2026-12-17：在 `codex/DEV-136-blackbox-regression` 完成 P0“清偿验收债”首期建设（DEV-136、DEV-137）：新增仅经公开 MCP stdio 协议执行的黑盒回归代理 `tools/blackbox/` 与 24 个金标场景（Creo 10 实机 `9a0af9` 24/24 通过、覆盖 44 个台账条目），以及只读分诊工具 `tools/triage_acceptance.py`（354 项待验收全部入桶并输出 Rule 1/1b/2/3 候选清单）。
 
 - 2026-12-17：按当日机械爪反馈（`2026-12-17_CREO_0.86.0_…`）完成 5 项修复/整理并登记 FEAT-181 评估卡（目标 0.87.0）：BUG-306 只读作业不再打断 `creo_inspect_model` 翻页游标（快照指纹只覆盖已保存快照本体）、FEAT-179 `check_interference` 干涉对直出业务身份、FEAT-180 倒角共面分离面按边邻接消歧 + `creo_capabilities` 边界高亮/字段描述检索、BUG-307 字段别名与 compact 重复摘要去重、DEV-135 `creo-modeling` Skill 同步 0.87.0；离线单测与门禁全绿，Creo 10 实机验收与发版随后续提交。
 - 2026-12-16（晚）：按当日两份反馈完成 9 项修复/整理并实机取证（目标 0.85.0）：BUG-302 compact golden 描述指纹环境漂移（20/20 静态化）、BUG-303 三位小数圆弧闭合默认拒绝（判定镜像执行链 auto-weld，端点形/角度形均默认通过）、FEAT-177 `chamfer(d1_d2)` per-set 参考面（单 op 与拆两 op V/A 逐位一致）、BUG-304 圆柱包络少报降级提示、FEAT-178 `near_point_mm` 自动 closest、BUG-305 失败回执 `cleanup_compensated` 语义、DEV-130 打包冒烟门禁（篡改 golden 负例红）、DEV-131 Arc `dir`/cut_tip 文档澄清、DEV-132 本地 `work/` 草稿风格排除；Creo 10 实机 `tools/live_tests/test_bug303_feat177_feat178_bug304_live.py` 4/4 CASE_PASS。

@@ -1,0 +1,52 @@
+{
+  "id": "s14_export_preview_tight_fit",
+  "title": "Read-only JPEG preview with fit=tight and non-square aspect ratio",
+  "category": "inspection",
+  "tool_profile": "compact",
+  "covers": ["FEAT-160", "FEAT-162", "BUG-289", "BUG-292"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "build",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s14_bar_${run_id}",
+        "replace_if_exists": true,
+        "skip_preview": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk1",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r", "min": [0, 0], "max": [120, 20]}]
+          },
+          {"op": "extrude", "label": "bar", "sketch": "sk1", "depth": 10}
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"}
+      ]
+    },
+    {
+      "id": "preview",
+      "tool": "creo_export_model",
+      "args": {
+        "model_id": "${build.model_id}",
+        "format": "jpeg",
+        "jpeg_options": {"view": "isometric", "fit": "tight", "width_px": 900, "height_px": 320}
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "revision", "op": "equals", "value": 1},
+        {"path": "result.preview.status", "op": "equals", "value": "written"},
+        {"path": "result.operations[0].preview.effective_zoom", "op": "type", "value": "number"}
+      ]
+    }
+  ]
+}

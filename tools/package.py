@@ -75,6 +75,9 @@ def source_files(root: Path | None = None):
     golden_root = root / "tests/unit/golden"
     if golden_root.is_dir():
         files.extend(p for p in golden_root.rglob("*.json") if p.is_file())
+    bb_scenarios_root = root / "tools/blackbox/scenarios"
+    if bb_scenarios_root.is_dir():
+        files.extend(p for p in bb_scenarios_root.glob("*.json") if p.is_file())
     files.append(root / "native/third_party/LICENSE.nlohmann-json")
     files.extend(
         path

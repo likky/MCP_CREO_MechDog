@@ -1,0 +1,64 @@
+{
+  "id": "s03_static_preflight_sketch_rejections",
+  "title": "Static preflight rejects bowtie self-intersection and open gap offline",
+  "category": "negative",
+  "tool_profile": "compact",
+  "covers": ["FEAT-176", "BUG-277", "BUG-291"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "open_gap",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_neg_gap_${run_id}",
+        "replace_if_exists": true,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_open",
+            "plane": "XY",
+            "entities": [
+              {"type": "line", "name": "l1", "start": [0, 0], "end": [10, 0]},
+              {"type": "line", "name": "l2", "start": [10, 0], "end": [10, 10]},
+              {"type": "line", "name": "l3", "start": [10, 10], "end": [0, 10]}
+            ]
+          },
+          {"op": "extrude", "label": "ext", "sketch": "sk_open", "depth": 5}
+        ]
+      },
+      "expect_mcp_error": true,
+      "assertions": [
+        {"path": "native_called", "op": "equals", "value": false},
+        {"path": "error_code", "op": "equals", "value": "PYTHON_PREFLIGHT_REJECTED"}
+      ]
+    },
+    {
+      "id": "bowtie",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_neg_bow_${run_id}",
+        "replace_if_exists": true,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_bow",
+            "plane": "XY",
+            "entities": [
+              {"type": "line", "name": "l1", "start": [0, 0], "end": [10, 10]},
+              {"type": "line", "name": "l2", "start": [10, 10], "end": [10, 0]},
+              {"type": "line", "name": "l3", "start": [10, 0], "end": [0, 10]},
+              {"type": "line", "name": "l4", "start": [0, 10], "end": [0, 0]}
+            ]
+          },
+          {"op": "extrude", "label": "ext", "sketch": "sk_bow", "depth": 5}
+        ]
+      },
+      "expect_mcp_error": true,
+      "assertions": [
+        {"path": "native_called", "op": "equals", "value": false},
+        {"path": "errors[*].code", "op": "contains", "value": "SKETCH_SELF_INTERSECTION"}
+      ]
+    }
+  ]
+}

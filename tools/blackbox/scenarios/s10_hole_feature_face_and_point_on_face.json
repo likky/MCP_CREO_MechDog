@@ -1,0 +1,54 @@
+{
+  "id": "s10_hole_feature_face_and_point_on_face",
+  "title": "Single-plan hole placement with feature_face and point_on_face",
+  "category": "solid",
+  "tool_profile": "compact",
+  "covers": ["FEAT-152"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "build",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s10_hole_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_blk",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r", "min": [0, 0], "max": [40, 30]}]
+          },
+          {"op": "extrude", "label": "blk", "sketch": "sk_blk", "depth": 10},
+          {
+            "op": "hole",
+            "label": "h1",
+            "placement": {"kind": "feature_face", "feature": "blk", "face": "top"},
+            "reference1": {"kind": "datum_plane", "axis": "x"},
+            "reference2": {"kind": "datum_plane", "axis": "y"},
+            "offset1": 10,
+            "offset2": 15,
+            "diameter": 6,
+            "depth": 10
+          },
+          {
+            "op": "hole",
+            "label": "h2",
+            "placement": {"kind": "point_on_face", "point_mm": [30, 15, 10], "normal": [0, 0, 1]},
+            "diameter": 6,
+            "depth": 10
+          }
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.volume_mm3", "op": "approx", "target": 11434.5133, "abs_tol": 0.5}
+      ]
+    }
+  ]
+}

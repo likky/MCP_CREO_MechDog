@@ -1,0 +1,64 @@
+{
+  "id": "s11_revolve_and_shell",
+  "title": "External-axis ring revolve and shell wall removal",
+  "category": "solid",
+  "tool_profile": "compact",
+  "covers": ["FEAT-159", "FEAT-171"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "build",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s11_revsh_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_box",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "box", "min": [0, 0], "max": [20, 30]}]
+          },
+          {"op": "extrude", "label": "box_solid", "sketch": "sk_box", "depth": 10},
+          {
+            "op": "shell",
+            "label": "hollow",
+            "thickness": 2,
+            "remove_surfaces": [{"kind": "plane", "axis": "z", "offset": 10}]
+          },
+          {
+            "op": "datum_axis",
+            "label": "rev_axis",
+            "references": [
+              {"kind": "datum_plane", "axis": "y"},
+              {"kind": "datum_plane", "axis": "z"}
+            ]
+          },
+          {
+            "op": "sketch",
+            "label": "sk_boss",
+            "plane": "XZ",
+            "entities": [{"type": "rectangle", "name": "ring", "min": [4, -10], "max": [8, -6]}]
+          },
+          {
+            "op": "revolve",
+            "label": "rev_boss",
+            "sketch": "sk_boss",
+            "axis": {"kind": "datum_axis_feature", "label": "rev_axis"},
+            "angle": 360,
+            "mode": "add"
+          }
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.volume_mm3", "op": "range", "min": 2670.0, "max": 4500.0}
+      ]
+    }
+  ]
+}

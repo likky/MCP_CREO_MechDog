@@ -1,0 +1,54 @@
+{
+  "id": "s09_analytic_tilted_plane_sketch",
+  "title": "Reference-free analytic tilted plane sketch with symmetric through_all cut",
+  "category": "sketch",
+  "tool_profile": "compact",
+  "covers": ["FEAT-158", "BUG-294", "BUG-295"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "build",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s09_tilt_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_base",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r1", "min": [-10, -5], "max": [10, 5]}]
+          },
+          {"op": "extrude", "label": "base_blk", "sketch": "sk_base", "depth": 40, "mode": "add"},
+          {
+            "op": "sketch",
+            "label": "sk_oblique",
+            "plane": {
+              "origin": [0, 0, 20],
+              "normal": [0, 0.6, 0.8],
+              "u_axis": [1, 0, 0]
+            },
+            "entities": [{"type": "rectangle", "name": "r_cut", "min": [-4, -3], "max": [4, 3]}]
+          },
+          {
+            "op": "extrude",
+            "label": "oblique_cut",
+            "sketch": "sk_oblique",
+            "depth_type": "through_all",
+            "direction": "symmetric",
+            "mode": "cut"
+          }
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.volume_mm3", "op": "range", "min": 6000.0, "max": 7900.0}
+      ]
+    }
+  ]
+}

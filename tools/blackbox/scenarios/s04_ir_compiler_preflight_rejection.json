@@ -1,0 +1,38 @@
+{
+  "id": "s04_ir_compiler_preflight_rejection",
+  "title": "IR compiler rejects invalid depth offline with structured self-healing receipt",
+  "category": "negative",
+  "tool_profile": "compact",
+  "covers": ["FEAT-176"],
+  "requires_creo": false,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "bad_ir",
+      "tool": "creo_execute_ir",
+      "args": {
+        "ir": {
+          "schema_version": "creo-ir/1.0",
+          "units": "mm",
+          "model_name": "bb_bad_ir_${run_id}",
+          "nodes": [
+            {
+              "id": "sk1",
+              "type": "sketch",
+              "plane": "XY",
+              "entities": [
+                {"type": "rectangle", "name": "r", "min": [0, 0], "max": [10, 10]}
+              ]
+            },
+            {"id": "boss", "type": "extrude", "sketch": "sk1", "depth": 0}
+          ]
+        }
+      },
+      "expect_mcp_error": true,
+      "assertions": [
+        {"path": "native_called", "op": "equals", "value": false},
+        {"path": "error_code", "op": "equals", "value": "IR_SCHEMA_VALIDATION_FAILED"}
+      ]
+    }
+  ]
+}

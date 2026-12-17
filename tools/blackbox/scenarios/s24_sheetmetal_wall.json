@@ -1,0 +1,37 @@
+{
+  "id": "s24_sheetmetal_wall",
+  "title": "Sheetmetal first wall creation via creo_execute_plan in compact mode",
+  "category": "sheetmetal",
+  "tool_profile": "compact",
+  "covers": ["BUG-299"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "build",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s24_sm_${run_id}",
+        "model_type": "sheetmetal",
+        "replace_if_exists": true,
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "wall_profile",
+            "plane": "XY",
+            "entities": [{"type": "line", "name": "l", "start": [0, 0], "end": [40, 0]}]
+          },
+          {"op": "sheetmetal_wall", "label": "wall", "sketch": "wall_profile", "depth": 30, "thickness": 1}
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.inspection_summary.volume_mm3", "op": "approx", "target": 1200.0, "abs_tol": 0.2}
+      ]
+    }
+  ]
+}

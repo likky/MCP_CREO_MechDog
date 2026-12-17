@@ -1,0 +1,135 @@
+{
+  "id": "s22_assembly_interference_identity_and_paging_cursor",
+  "title": "Assembly interference component identity and read-only paging cursor survival",
+  "category": "assembly",
+  "tool_profile": "full",
+  "covers": ["BUG-306", "FEAT-179", "BUG-276", "BUG-288"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "part_a",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s22_pa_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_a",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r", "min": [0, 0], "max": [20, 20]}]
+          },
+          {"op": "extrude", "label": "body_a", "sketch": "sk_a", "depth": 10}
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [{"path": "status", "op": "equals", "value": "succeeded"}]
+    },
+    {
+      "id": "part_b",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s22_pb_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_b",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r", "min": [0, 0], "max": [20, 20]}]
+          },
+          {"op": "extrude", "label": "body_b", "sketch": "sk_b", "depth": 10}
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [{"path": "status", "op": "equals", "value": "succeeded"}]
+    },
+    {
+      "id": "asm",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s22_asm_${run_id}",
+        "model_type": "assembly",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "assemble_component",
+            "label": "i001",
+            "source_model_id": "${part_a.model_id}",
+            "translation": [0, 0, 0],
+            "placement": "fixed"
+          },
+          {
+            "op": "assemble_component",
+            "label": "i002",
+            "source_model_id": "${part_b.model_id}",
+            "translation": [15, 0, 0],
+            "placement": "fixed"
+          },
+          {
+            "op": "assemble_component",
+            "label": "i003",
+            "source_model_id": "${part_b.model_id}",
+            "translation": [50, 0, 0],
+            "placement": "fixed"
+          }
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [{"path": "status", "op": "equals", "value": "succeeded"}]
+    },
+    {
+      "id": "page1",
+      "tool": "creo_inspect_model",
+      "args": {
+        "model_id": "${asm.model_id}",
+        "detail": "full",
+        "section": "component_bounds",
+        "limit": 1
+      },
+      "assertions": [
+        {"path": "next_cursor", "op": "type", "value": "str"},
+        {"path": "data.component_bounds", "op": "len_eq", "value": 1}
+      ]
+    },
+    {
+      "id": "interference",
+      "tool": "creo_check_interference",
+      "args": {"model_id": "${asm.model_id}"},
+      "assertions": [
+        {"path": "has_interference", "op": "equals", "value": true},
+        {"path": "interference_count", "op": "equals", "value": 1},
+        {"path": "total_interference_volume_mm3", "op": "approx", "target": 1000.0, "abs_tol": 1.0},
+        {"path": "interferences[0].part_1.label_state", "op": "equals", "value": "single"},
+        {"path": "interferences[0].part_2.label_state", "op": "equals", "value": "single"},
+        {"path": "interferences[0].part_1.label", "op": "in", "value": ["i001", "i002"]},
+        {"path": "interferences[0].part_2.label", "op": "in", "value": ["i001", "i002"]}
+      ]
+    },
+    {
+      "id": "page2",
+      "tool": "creo_inspect_model",
+      "args": {
+        "model_id": "${asm.model_id}",
+        "detail": "full",
+        "section": "component_bounds",
+        "limit": 1,
+        "cursor": "${page1.next_cursor}"
+      },
+      "assertions": [
+        {"path": "data.component_bounds", "op": "len_eq", "value": 1},
+        {"path": "data.component_bounds[0].feature_id", "op": "not_equals", "value": "${page1.data.component_bounds[0].feature_id}"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "id": "s08_cut_side_outside_and_into_material",
+  "title": "Extrude cut_side=outside and into_material=true blind cut",
+  "category": "solid",
+  "tool_profile": "compact",
+  "covers": ["FEAT-156", "FEAT-162"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "build",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s08_cut_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_blk",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r0", "min": [-20, -20], "max": [20, 20]}]
+          },
+          {"op": "extrude", "label": "blk", "sketch": "sk_blk", "depth": 10},
+          {
+            "op": "sketch",
+            "label": "sk_keep",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r1", "min": [-10, -10], "max": [10, 10]}]
+          },
+          {
+            "op": "extrude",
+            "label": "trim_outer",
+            "sketch": "sk_keep",
+            "mode": "cut",
+            "cut_side": "outside",
+            "depth_type": "through_all"
+          },
+          {
+            "op": "sketch",
+            "label": "sk_pocket",
+            "plane": "XY",
+            "offset": 10,
+            "entities": [{"type": "rectangle", "name": "rp", "min": [-5, -5], "max": [5, 5]}]
+          },
+          {
+            "op": "extrude",
+            "label": "pocket",
+            "sketch": "sk_pocket",
+            "mode": "cut",
+            "depth": 4,
+            "into_material": true
+          }
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.operations[3].material_side_readback.applied_cut_side", "op": "equals", "value": "outside"},
+        {"path": "result.inspection_summary.volume_mm3", "op": "approx", "target": 3600.0, "abs_tol": 0.2}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "id": "s20_new_loft_part_yz_and_append_extrude",
+  "title": "Callback-free YZ plane loft via creo_new_loft_part and subsequent extrude on the same part",
+  "category": "surface_loft",
+  "tool_profile": "compact",
+  "covers": ["FEAT-168", "FEAT-166", "BUG-297"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "loft",
+      "tool": "creo_new_loft_part",
+      "args": {
+        "model_name": "bb_s20_loft_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "interpolation": "straight",
+        "sections": [
+          {
+            "op": "sketch",
+            "label": "sec0",
+            "plane": "YZ",
+            "offset": 0,
+            "entities": [{"type": "rectangle", "name": "r0", "min": [-10, -10], "max": [10, 10]}]
+          },
+          {
+            "op": "sketch",
+            "label": "sec1",
+            "plane": "YZ",
+            "offset": 40,
+            "entities": [{"type": "rectangle", "name": "r1", "min": [-5, -5], "max": [5, 5]}]
+          }
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.volume_mm3", "op": "range", "min": 8000.0, "max": 12000.0}
+      ]
+    },
+    {
+      "id": "append_boss",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_id": "${loft.model_id}",
+        "expected_revision": "${loft.revision}",
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_end",
+            "plane": "YZ",
+            "offset": 40,
+            "entities": [{"type": "rectangle", "name": "re", "min": [-5, -5], "max": [5, 5]}]
+          },
+          {"op": "extrude", "label": "tail", "sketch": "sk_end", "depth": 10, "mode": "add"}
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.volume_mm3", "op": "range", "min": 9000.0, "max": 13000.0}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "id": "s07_bspline_through_points_tangents",
+  "title": "Closed b_spline through_points with start/end tangents extrudes accurately",
+  "category": "sketch",
+  "tool_profile": "compact",
+  "covers": ["FEAT-169", "FEAT-156", "BUG-278"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "build",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s07_bspl_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "compact",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_bs",
+            "plane": "XY",
+            "entities": [
+              {"type": "line", "name": "l1", "start": [0, 0], "end": [0, 5]},
+              {
+                "type": "b_spline",
+                "name": "bs1",
+                "degree": 3,
+                "through_points": [[0, 5], [15, 10], [30, 5]],
+                "start_tangent": [1, 0.5],
+                "end_tangent": [1, -0.5]
+              },
+              {"type": "line", "name": "l2", "start": [30, 5], "end": [30, 0]},
+              {"type": "line", "name": "l3", "start": [30, 0], "end": [0, 0]}
+            ]
+          },
+          {"op": "extrude", "label": "ext_bs", "sketch": "sk_bs", "depth": 8, "mode": "add"}
+        ]
+      },
+      "wait_job": {"detail": "compact", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.operations[0].solver.used", "op": "equals", "value": "coordinates"},
+        {"path": "result.operations[0].geometry_deviation.max_deviation_mm", "op": "range", "min": 0.0, "max": 0.01},
+        {"path": "result.inspection_summary.volume_mm3", "op": "range", "min": 1800.0, "max": 2600.0}
+      ]
+    }
+  ]
+}

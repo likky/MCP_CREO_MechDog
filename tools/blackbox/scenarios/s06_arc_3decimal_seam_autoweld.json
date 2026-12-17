@@ -1,0 +1,77 @@
+{
+  "id": "s06_arc_3decimal_seam_autoweld",
+  "title": "3-decimal arc seam auto-welds closed by default in endpoint and angle forms",
+  "category": "sketch",
+  "tool_profile": "compact",
+  "covers": ["BUG-303"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "build",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s06_seam_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_ep",
+            "plane": "XY",
+            "offset": 0,
+            "entities": [
+              {"type": "line", "name": "l3", "start": [5.05, 50.0], "end": [5.05, 10.0]},
+              {
+                "type": "arc",
+                "name": "a4_ep",
+                "center": [10.0, 9.293],
+                "radius": 5.0,
+                "start": [5.05, 10.0],
+                "end": [5.0, 9.293],
+                "dir": 1
+              },
+              {"type": "line", "name": "l5", "start": [5.0, 9.293], "end": [5.0, 0.0]},
+              {"type": "line", "name": "l6", "start": [5.0, 0.0], "end": [60.0, 0.0]},
+              {"type": "line", "name": "l7", "start": [60.0, 0.0], "end": [60.0, 50.0]},
+              {"type": "line", "name": "l8", "start": [60.0, 50.0], "end": [5.05, 50.0]}
+            ]
+          },
+          {"op": "extrude", "label": "ext_ep", "sketch": "sk_ep", "depth": 5.0, "mode": "add"},
+          {
+            "op": "sketch",
+            "label": "sk_ang",
+            "plane": "XY",
+            "offset": 6.0,
+            "entities": [
+              {"type": "line", "name": "l3", "start": [5.05, 50.0], "end": [5.05, 10.0]},
+              {
+                "type": "arc",
+                "name": "a4_ang",
+                "center": [10.0, 9.293],
+                "radius": 5.0,
+                "start_angle": 171.86989764584402,
+                "end_angle": 180.0,
+                "dir": 1
+              },
+              {"type": "line", "name": "l5", "start": [5.0, 9.293], "end": [5.0, 0.0]},
+              {"type": "line", "name": "l6", "start": [5.0, 0.0], "end": [60.0, 0.0]},
+              {"type": "line", "name": "l7", "start": [60.0, 0.0], "end": [60.0, 50.0]},
+              {"type": "line", "name": "l8", "start": [60.0, 50.0], "end": [5.05, 50.0]}
+            ]
+          },
+          {"op": "extrude", "label": "ext_ang", "sketch": "sk_ang", "depth": 5.0, "mode": "add"}
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.volume_mm3", "op": "range", "min": 25000.0, "max": 28000.0},
+        {"path": "result.bounding_box_mm.size[0]", "op": "approx", "target": 55.0, "abs_tol": 0.2},
+        {"path": "result.bounding_box_mm.size[1]", "op": "approx", "target": 50.0, "abs_tol": 0.2}
+      ]
+    }
+  ]
+}

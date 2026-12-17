@@ -1,0 +1,50 @@
+{
+  "id": "s18_edge_filter_on_face_plane",
+  "title": "Round all top-face edges using analytic edge_filter.on_face plane",
+  "category": "round_chamfer",
+  "tool_profile": "compact",
+  "covers": ["FEAT-161", "FEAT-167"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "build",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s18_onf_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_b",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r", "min": [0, 0], "max": [20, 20]}]
+          },
+          {"op": "extrude", "label": "blk", "sketch": "sk_b", "depth": 10},
+          {
+            "op": "round",
+            "label": "top_rnd",
+            "size": 1.0,
+            "references": [
+              {
+                "edge": {
+                  "kind": "edge_filter",
+                  "on_face": {"kind": "plane", "normal": [0, 0, 1], "offset": 10.0},
+                  "expected_count": 4
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.volume_mm3", "op": "range", "min": 3970.0, "max": 3992.0}
+      ]
+    }
+  ]
+}

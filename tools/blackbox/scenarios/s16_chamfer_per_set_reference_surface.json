@@ -1,0 +1,93 @@
+{
+  "id": "s16_chamfer_per_set_reference_surface",
+  "title": "Single sequential d1_d2 chamfer with per-set reference_surface on both ends of a through hole",
+  "category": "round_chamfer",
+  "tool_profile": "compact",
+  "covers": ["FEAT-177", "FEAT-164"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "base",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s16_chm_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_plate",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r", "min": [0, 0], "max": [40, 40]}]
+          },
+          {"op": "extrude", "label": "plate", "sketch": "sk_plate", "depth": 10},
+          {
+            "op": "sketch",
+            "label": "sk_hole",
+            "plane": "XY",
+            "offset": 10,
+            "entities": [{"type": "circle", "name": "hc", "center": [20, 20], "radius": 4}]
+          },
+          {"op": "extrude", "label": "hole", "sketch": "sk_hole", "depth": 10, "mode": "cut", "direction": "negative"}
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"}
+      ]
+    },
+    {
+      "id": "chamfer",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_id": "${base.model_id}",
+        "expected_revision": "${base.revision}",
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "chamfer",
+            "label": "hole_break",
+            "chamfer_type": "d1_d2",
+            "distance_1": 1.0,
+            "distance_2": 1.0,
+            "reference_mode": "sequential",
+            "references": [
+              {
+                "edge": {
+                  "kind": "edge_filter",
+                  "near_point_mm": [24.0, 20.0, 10.0],
+                  "curve_type": "arc",
+                  "merge_same_circle": true,
+                  "expected_count": 1,
+                  "expected_count_mode": "closest"
+                },
+                "reference_surface": {"kind": "plane", "normal": [0, 0, 1], "offset": 10.0}
+              },
+              {
+                "edge": {
+                  "kind": "edge_filter",
+                  "near_point_mm": [24.0, 20.0, 0.0],
+                  "curve_type": "arc",
+                  "merge_same_circle": true,
+                  "expected_count": 1,
+                  "expected_count_mode": "closest"
+                },
+                "reference_surface": {"kind": "plane", "normal": [0, 0, 1], "offset": 0.0}
+              }
+            ]
+          }
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.volume_mm3", "op": "range", "min": 15400.0, "max": 15495.0}
+      ]
+    }
+  ]
+}

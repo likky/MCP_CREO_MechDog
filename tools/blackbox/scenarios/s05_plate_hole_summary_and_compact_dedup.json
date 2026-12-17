@@ -1,0 +1,65 @@
+{
+  "id": "s05_plate_hole_summary_and_compact_dedup",
+  "title": "Summary inline receipt, compact single inspection block, CG alias, and cylinder radius_mm",
+  "category": "solid",
+  "tool_profile": "compact",
+  "covers": ["BUG-307", "FEAT-165", "FEAT-171", "FEAT-174"],
+  "requires_creo": true,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "build",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s05_plate_${run_id}",
+        "replace_if_exists": true,
+        "response_detail": "summary",
+        "wait_seconds": 25,
+        "operations": [
+          {
+            "op": "sketch",
+            "label": "sk_p",
+            "plane": "XY",
+            "entities": [{"type": "rectangle", "name": "r", "min": [0, 0], "max": [30, 30]}]
+          },
+          {"op": "extrude", "label": "plate", "sketch": "sk_p", "depth": 8, "mode": "add"},
+          {
+            "op": "sketch",
+            "label": "sk_h",
+            "plane": "XY",
+            "offset": 8,
+            "entities": [{"type": "circle", "name": "c", "center": [15, 15], "radius": 5}]
+          },
+          {"op": "extrude", "label": "hole", "sketch": "sk_h", "depth": 8, "mode": "cut", "direction": "negative"}
+        ]
+      },
+      "wait_job": {"detail": "summary", "timeout_seconds": 120},
+      "require_reloaded": true,
+      "assertions": [
+        {"path": "status", "op": "equals", "value": "succeeded"},
+        {"path": "result.volume_mm3", "op": "approx", "target": 6571.6815, "abs_tol": 0.2},
+        {"path": "result.center_of_gravity_mm[0]", "op": "approx", "target": 15.0, "abs_tol": 0.05},
+        {"path": "result.center_of_gravity_mm[1]", "op": "approx", "target": 15.0, "abs_tol": 0.05},
+        {"path": "result.center_of_gravity_mm[2]", "op": "approx", "target": 4.0, "abs_tol": 0.05}
+      ]
+    },
+    {
+      "id": "compact_view",
+      "tool": "creo_get_job",
+      "args": {"job_id": "${build.job_id}", "detail": "compact"},
+      "assertions": [
+        {"path": "result.inspection_summary", "op": "exists", "value": true},
+        {"path": "result.inspection", "op": "absent", "value": true},
+        {"path": "result.inspection_summary.center_of_gravity_mm[0]", "op": "approx", "target": 15.0, "abs_tol": 0.05}
+      ]
+    },
+    {
+      "id": "surfaces",
+      "tool": "creo_inspect_model",
+      "args": {"model_id": "${build.model_id}", "detail": "full", "section": "surfaces"},
+      "assertions": [
+        {"path": "data.surfaces[*].radius_mm", "op": "contains", "value": 5.0}
+      ]
+    }
+  ]
+}

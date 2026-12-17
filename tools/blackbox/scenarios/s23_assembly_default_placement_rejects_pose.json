@@ -1,0 +1,33 @@
+{
+  "id": "s23_assembly_default_placement_rejects_pose",
+  "title": "Assembly placement=default refuses nonzero translation at admission",
+  "category": "negative",
+  "tool_profile": "compact",
+  "covers": ["BUG-288"],
+  "requires_creo": false,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "bad_asm",
+      "tool": "creo_execute_plan",
+      "args": {
+        "model_name": "bb_s23_asm_${run_id}",
+        "model_type": "assembly",
+        "replace_if_exists": true,
+        "operations": [
+          {
+            "op": "assemble_component",
+            "label": "c1",
+            "source_model_id": "00000000000000000000000000000000",
+            "placement": "default",
+            "translation": [10, 0, 0]
+          }
+        ]
+      },
+      "expect_mcp_error": true,
+      "assertions": [
+        {"path": "_raw_text", "op": "contains_all", "value": ["default", "fixed"]}
+      ]
+    }
+  ]
+}

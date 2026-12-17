@@ -1,0 +1,41 @@
+{
+  "id": "s01_protocol_server_and_compact_surface",
+  "title": "Compact tool surface, server info, seed list, and recipe index",
+  "category": "protocol",
+  "tool_profile": "compact",
+  "covers": ["FEAT-159", "FEAT-163", "FEAT-166", "BUG-281", "BUG-302"],
+  "requires_creo": false,
+  "requires_callback": false,
+  "steps": [
+    {
+      "id": "server_info",
+      "tool": "creo_server_info",
+      "args": {},
+      "assertions": [
+        {"path": "server_name", "op": "equals", "value": "MCP_CREO_MechDog"},
+        {"path": "tool_profile", "op": "equals", "value": "compact"},
+        {"path": "tool_count", "op": "equals", "value": 20},
+        {"path": "units.length", "op": "equals", "value": "mm"},
+        {"path": "units.angle", "op": "equals", "value": "deg"}
+      ]
+    },
+    {
+      "id": "seeds",
+      "tool": "creo_list_seeds",
+      "args": {},
+      "assertions": [
+        {"path": "available_count", "op": "range", "min": 12, "max": 100},
+        {"path": "callback_free_route", "op": "exists", "value": true}
+      ]
+    },
+    {
+      "id": "recipes",
+      "tool": "creo_get_recipe",
+      "args": {},
+      "assertions": [
+        {"path": "recipe_count", "op": "range", "min": 4, "max": 50},
+        {"path": "recipes[*].topic", "op": "contains_all", "value": ["boundary_blend", "ir_and_semantic_refs"]}
+      ]
+    }
+  ]
+}
