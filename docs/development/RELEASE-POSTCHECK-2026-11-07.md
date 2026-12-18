@@ -67,6 +67,17 @@
 
 发布提交 `dc986c12212d593b691cbce0583a15db614fcc83` 上运行 `tools/test_unit.py`（run_id `5cf29023dee14a4fa04d1dacb8a422ef`）共登记 5663 项，其中 14 项跳过，失败与错误均为 0；DEV-130 解压冒烟在 `tools/package.py` 内实跑（4 个 golden 快照套件从源码 ZIP 解压后通过）。`tools/check_release_records.py --version 0.86.0` 与 `--post-release` 均通过。
 
+## v0.89.1（2026-12-18，打包时点）
+
+交付 1 个条目（`BUG-311`；公开工具 130 / 默认 compact 20，内置种子 12 枚）：修复 `v0.89.0` `FEAT-113` 500 条目查询索引基准单测在普通 Windows 下的确定性耗时断言失败（改为零读盘/索引解析计数确定性断言与 `CREO_MCP_ENFORCE_PERF_BENCH`/`CREO_MCP_SKIP_PERF_BENCH` 开关），优化 `query_index._scan_target_files` 延迟 `Path` 构造，将 `test_feat113_query_index` 纳入 `tools/package.py` 的 `CLEAN_TREE_SMOKE_MODULES` 解压冒烟，并同步开发/建模 skill 至 `0.89.0` 基线。[版本说明](../release-notes/RELEASE_NOTES_0.89.1.md) · [发布记录](../validation/RELEASE-0.89.1.md)
+
+- `MCP_CREO_MechDog-0.89.1-source.zip`
+- `MCP_CREO_MechDog-0.89.1-source.zip.sha256`
+- `MCP_CREO_MechDog-0.89.1-seed-library.zip`
+- `MCP_CREO_MechDog-0.89.1-seed-library.zip.sha256`
+
+种子包 SHA256 为 `858df3cab0532ec6f9045916297f06b577c3c234a77d023640775d598267beae`（种子库内容未变更，仅种子清单版本随 0.89.1 对齐），12 枚种子共 30 个文件，两次独立构包一致。源码包与种子包的摘要分别位于同名 sidecar。发布后执行，当前未验证。[GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.89.1)
+
 ## v0.89.0（2026-12-17，打包时点）
 
 交付 4 个条目（`FEAT-113`、`FEAT-137`、`FEAT-182`、`DEV-141`；公开工具 130 / 默认 compact 20，内置种子 12 枚）：新增 5 篇机械零件族配方与 `creo-modeling` 多视角视觉自检闭环、`creo_capabilities` 支持 `offset:limit` 分页、`list_jobs`/`list_models` 增量索引缓存（500 目录 4.2x–16.3x 提速）与 200 条有界飞行记录器、统一声明式 `ResultProjector` 及 `native/generic_dispatch.cpp` 84 操作静态分派注册表（重编 `creo_worker.exe` 通过 Creo 10 实机 `run_id=c5dd1e` 56/56 黑盒）。[版本说明](../release-notes/RELEASE_NOTES_0.89.0.md) · [发布记录](../validation/RELEASE-0.89.0.md)

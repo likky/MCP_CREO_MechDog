@@ -8,6 +8,7 @@
 
 | ID | 优先级 | 状态 | 目标版本 | 完成摘要与证据 |
 | --- | --- | --- | --- | --- |
+| BUG-311 | P1 | 已完成（0.89.1 交付） | 0.89.1 | 修复 0.89.0 `FEAT-113` 500 条目查询索引基准单测默认硬编码 `<0.5x` 相对耗时导致的普通 Windows 确定性失败：改为读盘/索引解析计数等确定性断言并支持 `CREO_MCP_ENFORCE_PERF_BENCH`/`CREO_MCP_SKIP_PERF_BENCH` 环境变量开关，新增慢 `os.stat` 确定性回归用例；优化 `query_index._scan_target_files` 延迟构造 `Path`；将 `test_feat113_query_index` 纳入 `tools/package.py` `CLEAN_TREE_SMOKE_MODULES` 解压冒烟；同步 `creo-mechdog-dev` 与 `creo-modeling` skill。 |
 | FEAT-113 | P3 | 已完成（0.89.0 交付） | 0.89.0 | 新增 `query_index.py` 增量侧车索引缓存，加速 `creo_list_jobs`/`creo_list_models`（500 目录基准测试 `list_models` 磁盘命中 9.1x / 内存 16.3x、`list_jobs` 4.2x–4.5x），原子写入、35ms racy window 防护与损坏自愈；Creo 10 公开 MCP 端到端通过。 |
 | FEAT-137 | P2 | 已完成（0.89.0 交付） | 0.89.0 | `creo_capabilities(detail="full")` 的 `cursor` 同时兼容不透明游标与 `"offset:limit"` 简写（如 `"0:5"`）；单测 12 项与 MCP stdio 端到端验证通过。 |
 | FEAT-182 | P2 | 已完成（0.89.0 交付） | 0.89.0 | 扩充 5 篇高频机械零件族实战配方（台阶轴/法兰盘/薄壁壳体/钣金支架/装配干涉，总数 6→11，镜像至 `templates/recipes/`），并在 `.agents/skills/creo-modeling/references/visual_check.md` 建立多视角 JPEG + 几何回执视觉自检闭环。 |
