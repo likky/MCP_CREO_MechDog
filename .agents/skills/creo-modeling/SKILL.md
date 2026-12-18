@@ -5,7 +5,7 @@ description: 调用 MCP_CREO_MechDog 工具在 Creo 中建模、改模、装配�
 
 # Creo 调用端建模
 
-面向**调用方**：只通过 MCP 工具建模，不读、不改 MCP 源码。基线版本 **0.88.0**（含 BUG-306 只读查询不打断翻页 / BUG-307 字段别名与 compact 去重 / FEAT-179 干涉业务身份 / FEAT-180 倒角共面分离面消歧；0.83.0 含 DEV-127 / FEAT-175）；版本不同时先 `creo_server_info` 核对，参数以工具 schema、`creo_capabilities` 与 `creo_get_recipe` 为准，本 skill 只给决策顺序与经验。
+面向**调用方**：只通过 MCP 工具建模，不读、不改 MCP 源码。基线版本 **0.89.0**（含 `FEAT-182` 5 篇零件族配方与视觉自检闭环 / `FEAT-137` `creo_capabilities` `offset:limit` 游标 / `FEAT-113` 列表增量索引 / `DEV-141` `flight_timeline` 异常飞行记录器；此前 0.87.0 含 BUG-306 只读查询不打断翻页 / BUG-307 字段别名与 compact 去重 / FEAT-179 干涉业务身份 / FEAT-180 倒角共面分离面消歧；0.83.0 含 DEV-127 / FEAT-175）；版本不同时先 `creo_server_info` 核对，参数以工具 schema、`creo_capabilities` 与 `creo_get_recipe` 为准，本 skill 只给决策顺序与经验。
 
 ## 先分模式
 

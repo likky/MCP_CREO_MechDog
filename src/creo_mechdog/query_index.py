@@ -174,12 +174,12 @@ def _save_index(root: Path, kind: str, entries: dict[str, dict[str, Any]]) -> No
         _MEM_CACHE[key] = (st.st_mtime_ns, st.st_size, dict(entries))
 
 
-def _scan_target_files(root: Path, filename: str) -> list[tuple[str, Path, os.stat_result]]:
+def _scan_target_files(root: Path, filename: str) -> list[tuple[str, str, os.stat_result]]:
     """Scan ``root/*/<filename>`` using ``os.scandir`` without full glob overhead."""
     try:
         if not root.is_dir():
             return []
-        found: list[tuple[str, Path, os.stat_result]] = []
+        found: list[tuple[str, str, os.stat_result]] = []
         with os.scandir(root) as it:
             for entry in it:
                 try:
@@ -189,7 +189,7 @@ def _scan_target_files(root: Path, filename: str) -> list[tuple[str, Path, os.st
                     st = os.stat(target_str)
                 except OSError:
                     continue
-                found.append((entry.name, Path(target_str), st))
+                found.append((entry.name, target_str, st))
         return found
     except OSError:
         return []
@@ -230,7 +230,7 @@ def load_model_summaries(
     if not use_index:
         scanned.sort(key=lambda item: item[2].st_mtime, reverse=True)
         return [
-            _compute_model_summary(model_id, file_path, st.st_size, reader)
+            _compute_model_summary(model_id, Path(file_path), st.st_size, reader)
             for model_id, file_path, st in scanned
         ]
     if not scanned and not (models_dir / INDEX_FILENAME).exists():
@@ -254,7 +254,7 @@ def load_model_summaries(
         if is_hit:
             summary = cached["summary"]
         else:
-            summary = _compute_model_summary(model_id, file_path, st.st_size, reader)
+            summary = _compute_model_summary(model_id, Path(file_path), st.st_size, reader)
             entries[model_id] = {
                 "mtime": st.st_mtime,
                 "mtime_ns": st.st_mtime_ns,

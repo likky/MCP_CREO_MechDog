@@ -1,6 +1,6 @@
 # 读 job 结果
 
-基线 0.87.0（含 BUG-306 / BUG-307 / FEAT-179 / FEAT-180；此前 0.83.0 含 DEV-127 / FEAT-175、0.82.1 含 BUG-299 / DEV-126）。字段以 `creo_get_job` schema 为准。
+基线 0.89.0（含 `FEAT-113` 列表增量索引 / `FEAT-137` `offset:limit` 分页 / `DEV-141` `flight_timeline` 异常飞行记录器；此前 0.87.0 含 BUG-306 / BUG-307 / FEAT-179 / FEAT-180、0.83.0 含 DEV-127 / FEAT-175、0.82.1 含 BUG-299 / DEV-126）。字段以 `creo_get_job` schema 为准。
 
 ## 读法选择
 
@@ -51,4 +51,6 @@
 - **通道恢复 SOP（`recheck_required`）与共享 Creo 并发（`toolkit_busy`）**：
   - 遇到 `recheck_required` 时执行：`creo_startup_status(retry=true)` → 等待完成 → `creo_session_status` 确认 `connected=true` → 原样重提（**BUG-295 起**每次成功作业会自动刷新 `toolkit_health.json` 为 `connected=true`，不再被历史失败残留持续阻断）；若 `creo_server_info` 提示 `source_changed_since_startup=true`，通知用户重启 MCP 服务。
   - 遇到 `toolkit_busy` 且 `blocking_model_id` 不属于当前任务（多客户端共享同一 Creo）时，**不要轮询修改或恢复对方模型**，等待 `retry_after_seconds`（默认 5 s）后重提即可；绝不重提已返回 `job_id` 的任务。
+- **`flight_timeline` 异常飞行记录器（0.89.0 / DEV-141）**：作业进入 `failed` 或 `unknown_outcome` 时，`creo_get_job` 会透出 `flight_timeline` 摘要（指向该作业目录下的 `flight_timeline.json`），记录最近 200 条关键阶段事件用于定位卡死/超时。
+- **列表查询增量索引（0.89.0 / FEAT-113）**：`creo_list_models` 与 `creo_list_jobs(detail="compact")` 通过 `models/`、`jobs/` 下的 `_query_index.json` 侧车索引避免重复解析历史 JSON，外改/损坏时自动重建（活跃作业仍实时读取，不缓存）。
 - `jobs/` 下按 `<run_id>/` 分目录并记录 manifest（第几次尝试、为什么、结果），重试时不易拿错文件。

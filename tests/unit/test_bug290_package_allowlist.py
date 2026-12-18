@@ -53,6 +53,12 @@ class TestBug290PackageAllowlist(unittest.TestCase):
                 self.assertTrue(dst.is_file(), f"Missing extracted file: {rel}")
                 self.assertEqual(dst.read_bytes(), (REPO_ROOT / rel).read_bytes())
 
+    def test_clean_tree_smoke_modules_include_golden_and_query_index(self) -> None:
+        self.assertTrue(
+            set(pkg_tool.GOLDEN_SMOKE_MODULES) <= set(pkg_tool.CLEAN_TREE_SMOKE_MODULES)
+        )
+        self.assertIn("tests.unit.test_feat113_query_index", pkg_tool.CLEAN_TREE_SMOKE_MODULES)
+
 
 if __name__ == "__main__":
     unittest.main()

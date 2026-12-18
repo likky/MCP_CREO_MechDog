@@ -122,16 +122,23 @@ GOLDEN_SMOKE_MODULES = (
     "tests.unit.test_ir_contract_golden",
 )
 
+#: BUG-311: clean-tree smoke modules executed from the unpacked source ZIP
+#: (golden snapshot suites plus environment-independent query-index checks).
+CLEAN_TREE_SMOKE_MODULES = (
+    *GOLDEN_SMOKE_MODULES,
+    "tests.unit.test_feat113_query_index",
+)
+
 
 def smoke_test_unpacked_archive(archive: Path, *, expect_tests: bool = True) -> list[str]:
-    """Run the golden-snapshot unit tests from the unpacked source ZIP (DEV-130).
+    """Run the clean-tree smoke suites from the unpacked source ZIP (DEV-130, BUG-311).
 
     Returns human-readable problems; an empty list means the packaged tree
-    passes its own snapshot tests (or ships no test suite at all, when
-    ``expect_tests`` is false — asset-gate fixtures package stub trees on
-    purpose). The archive's own files are the only input, so a snapshot that
-    drifted from the packaged code turns into a red gate before anything is
-    published.
+    passes its own snapshot and clean-tree smoke tests (or ships no test suite
+    at all, when ``expect_tests`` is false — asset-gate fixtures package stub
+    trees on purpose). The archive's own files are the only input, so a snapshot
+    or unit test that drifted from the packaged code turns into a red gate
+    before anything is published.
     """
     if not expect_tests:
         return []
@@ -146,7 +153,7 @@ def smoke_test_unpacked_archive(archive: Path, *, expect_tests: bool = True) -> 
         env = dict(os.environ)
         env["CREO_MCP_TOOL_PROFILE"] = "full"
         env["PYTHONPATH"] = os.pathsep.join([str(unpacked), str(unpacked / "src")])
-        command = [sys.executable, "-B", "-m", "unittest", "-v", *GOLDEN_SMOKE_MODULES]
+        command = [sys.executable, "-B", "-m", "unittest", "-v", *CLEAN_TREE_SMOKE_MODULES]
         completed = subprocess.run(
             command,
             cwd=unpacked,
@@ -158,7 +165,7 @@ def smoke_test_unpacked_archive(archive: Path, *, expect_tests: bool = True) -> 
         if completed.returncode != 0:
             tail = (completed.stdout + completed.stderr).strip().splitlines()[-25:]
             problems.append(
-                f"{archive.name}: golden snapshot tests failed from the unpacked tree"
+                f"{archive.name}: clean-tree smoke tests failed from the unpacked tree"
                 + (f": {' | '.join(tail)}" if tail else "")
             )
         # The packaged tree must also carry its own source identity; a smoke run
@@ -257,7 +264,7 @@ def main():
         return 1
     print(
         "Unpacked-archive smoke gate: "
-        f"{len(GOLDEN_SMOKE_MODULES)} golden snapshot suites pass from the source ZIP"
+        f"{len(CLEAN_TREE_SMOKE_MODULES)} clean-tree smoke suites pass from the source ZIP"
     )
     seed_sidecar = seed_archive.with_suffix(".zip.sha256")
     print(f"Public source: {archive}; {len(files)} files; SHA256 {checksum}")

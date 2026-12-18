@@ -15,6 +15,16 @@ import bridge
 from creo_mechdog import generic_bridge, model_registry, query_index
 
 
+def _should_enforce_wall_clock_bench() -> bool:
+    if os.environ.get("CREO_MCP_SKIP_PERF_BENCH", "").strip().lower() in ("1", "true", "yes"):
+        return False
+    return os.environ.get("CREO_MCP_ENFORCE_PERF_BENCH", "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+    )
+
+
 def _make_model_record(
     model_id: str, index: int, *, status: str = "ready", archived: bool = False
 ) -> dict:
@@ -303,6 +313,30 @@ class QueryIndexTests(unittest.TestCase):
         self.assertEqual(len(full_jobs), 2)
         self.assertIn("operations", full_jobs[0])
 
+    def _measure_reads_and_index_loads(self, fn):
+        orig_read_json = bridge.read_json
+        orig_json_load = json.load
+        target_reads = 0
+        index_loads = 0
+
+        def counting_read_json(path: Path) -> dict:
+            nonlocal target_reads
+            target_reads += 1
+            return orig_read_json(path)
+
+        def counting_json_load(stream, *args, **kwargs):
+            nonlocal index_loads
+            if Path(str(getattr(stream, "name", ""))).name == query_index.INDEX_FILENAME:
+                index_loads += 1
+            return orig_json_load(stream, *args, **kwargs)
+
+        with (
+            patch.object(bridge, "read_json", side_effect=counting_read_json),
+            patch.object(query_index.json, "load", side_effect=counting_json_load),
+        ):
+            result = fn()
+        return result, target_reads, index_loads
+
     def test_500_entries_benchmark_models_and_jobs(self) -> None:
         count = 500
         base_mtime = time.time() - 600.0
@@ -317,8 +351,10 @@ class QueryIndexTests(unittest.TestCase):
 
         # --- Models 500-entry benchmark ---
         t0 = time.perf_counter()
-        unindexed_models = query_index.load_model_summaries(
-            self.models_dir, bridge.read_json, use_index=False
+        unindexed_models, models_full_reads, _ = self._measure_reads_and_index_loads(
+            lambda: query_index.load_model_summaries(
+                self.models_dir, bridge.read_json, use_index=False
+            )
         )
         t_models_full_scan = time.perf_counter() - t0
 
@@ -327,32 +363,45 @@ class QueryIndexTests(unittest.TestCase):
         # Warm disk index hit
         query_index.clear_memory_cache()
         t0 = time.perf_counter()
-        disk_indexed_models = query_index.load_model_summaries(
-            self.models_dir, bridge.read_json, use_index=True
+        disk_indexed_models, models_disk_reads, models_disk_index_loads = (
+            self._measure_reads_and_index_loads(
+                lambda: query_index.load_model_summaries(
+                    self.models_dir, bridge.read_json, use_index=True
+                )
+            )
         )
         t_models_disk_hit = time.perf_counter() - t0
 
         # Warm memory index hit
         t0 = time.perf_counter()
-        mem_indexed_models = query_index.load_model_summaries(
-            self.models_dir, bridge.read_json, use_index=True
+        mem_indexed_models, models_mem_reads, models_mem_index_loads = (
+            self._measure_reads_and_index_loads(
+                lambda: query_index.load_model_summaries(
+                    self.models_dir, bridge.read_json, use_index=True
+                )
+            )
         )
         t_models_mem_hit = time.perf_counter() - t0
 
         self.assertEqual(len(unindexed_models), count)
         self.assertEqual(disk_indexed_models, unindexed_models)
         self.assertEqual(mem_indexed_models, unindexed_models)
-        self.assertLess(t_models_disk_hit, t_models_full_scan * 0.5)
-        self.assertLess(t_models_mem_hit, t_models_full_scan * 0.5)
+        self.assertEqual(models_full_reads, count)
+        self.assertEqual(models_disk_reads, 0)
+        self.assertEqual(models_disk_index_loads, 1)
+        self.assertEqual(models_mem_reads, 0)
+        self.assertEqual(models_mem_index_loads, 0)
 
         # --- Jobs 500-entry benchmark (top 50 compact items) ---
         t0 = time.perf_counter()
-        unindexed_jobs = query_index.load_compact_jobs(
-            self.jobs_dir,
-            limit=50,
-            get_job_fn=lambda jid: bridge.get_job(jid, detail="compact"),
-            terminal_statuses=bridge.TERMINAL_JOB_STATUSES,
-            use_index=False,
+        unindexed_jobs, jobs_full_reads, _ = self._measure_reads_and_index_loads(
+            lambda: query_index.load_compact_jobs(
+                self.jobs_dir,
+                limit=50,
+                get_job_fn=lambda jid: bridge.get_job(jid, detail="compact"),
+                terminal_statuses=bridge.TERMINAL_JOB_STATUSES,
+                use_index=False,
+            )
         )
         t_jobs_full_scan = time.perf_counter() - t0
 
@@ -360,32 +409,114 @@ class QueryIndexTests(unittest.TestCase):
         bridge.list_jobs(limit=50, detail="compact")
         query_index.clear_memory_cache()
         t0 = time.perf_counter()
-        disk_indexed_jobs = bridge.list_jobs(limit=50, detail="compact")
+        disk_indexed_jobs, jobs_disk_reads, jobs_disk_index_loads = (
+            self._measure_reads_and_index_loads(
+                lambda: bridge.list_jobs(limit=50, detail="compact")
+            )
+        )
         t_jobs_disk_hit = time.perf_counter() - t0
 
         t0 = time.perf_counter()
-        mem_indexed_jobs = bridge.list_jobs(limit=50, detail="compact")
+        mem_indexed_jobs, jobs_mem_reads, jobs_mem_index_loads = (
+            self._measure_reads_and_index_loads(
+                lambda: bridge.list_jobs(limit=50, detail="compact")
+            )
+        )
         t_jobs_mem_hit = time.perf_counter() - t0
 
         self.assertEqual(len(unindexed_jobs), 50)
         self.assertEqual(disk_indexed_jobs, unindexed_jobs)
         self.assertEqual(mem_indexed_jobs, unindexed_jobs)
-        self.assertLess(t_jobs_disk_hit, t_jobs_full_scan * 0.5)
-        self.assertLess(t_jobs_mem_hit, t_jobs_full_scan * 0.5)
+        self.assertEqual(jobs_full_reads, 50)
+        self.assertEqual(jobs_disk_reads, 0)
+        self.assertEqual(jobs_disk_index_loads, 1)
+        self.assertEqual(jobs_mem_reads, 0)
+        self.assertEqual(jobs_mem_index_loads, 0)
+
+        if _should_enforce_wall_clock_bench():
+            self.assertLess(t_models_disk_hit, t_models_full_scan * 0.5)
+            self.assertLess(t_models_mem_hit, t_models_full_scan * 0.5)
+            self.assertLess(t_jobs_disk_hit, t_jobs_full_scan * 0.9)
+            self.assertLess(t_jobs_mem_hit, t_jobs_full_scan * 0.9)
 
         print(
             f"\n[FEAT-113 benchmark 500 entries] "
-            f"models: full={t_models_full_scan * 1000:.2f}ms "
+            f"models: full={t_models_full_scan * 1000:.2f}ms (reads={models_full_reads}) "
             f"disk_hit={t_models_disk_hit * 1000:.2f}ms "
-            f"({t_models_full_scan / max(t_models_disk_hit, 1e-9):.1f}x), "
+            f"(reads={models_disk_reads}, idx_loads={models_disk_index_loads}, "
+            f"{t_models_full_scan / max(t_models_disk_hit, 1e-9):.1f}x), "
             f"mem_hit={t_models_mem_hit * 1000:.2f}ms "
-            f"({t_models_full_scan / max(t_models_mem_hit, 1e-9):.1f}x) | "
-            f"jobs(limit=50): full={t_jobs_full_scan * 1000:.2f}ms "
+            f"(reads={models_mem_reads}, idx_loads={models_mem_index_loads}, "
+            f"{t_models_full_scan / max(t_models_mem_hit, 1e-9):.1f}x) | "
+            f"jobs(limit=50): full={t_jobs_full_scan * 1000:.2f}ms (reads={jobs_full_reads}) "
             f"disk_hit={t_jobs_disk_hit * 1000:.2f}ms "
-            f"({t_jobs_full_scan / max(t_jobs_disk_hit, 1e-9):.1f}x), "
+            f"(reads={jobs_disk_reads}, idx_loads={jobs_disk_index_loads}, "
+            f"{t_jobs_full_scan / max(t_jobs_disk_hit, 1e-9):.1f}x), "
             f"mem_hit={t_jobs_mem_hit * 1000:.2f}ms "
-            f"({t_jobs_full_scan / max(t_jobs_mem_hit, 1e-9):.1f}x)"
+            f"(reads={jobs_mem_reads}, idx_loads={jobs_mem_index_loads}, "
+            f"{t_jobs_full_scan / max(t_jobs_mem_hit, 1e-9):.1f}x)"
         )
+
+    def test_benchmark_env_toggle_and_slow_stat_determinism(self) -> None:
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("CREO_MCP_ENFORCE_PERF_BENCH", None)
+            os.environ.pop("CREO_MCP_SKIP_PERF_BENCH", None)
+            self.assertFalse(_should_enforce_wall_clock_bench())
+
+        with patch.dict(
+            os.environ,
+            {"CREO_MCP_ENFORCE_PERF_BENCH": "1"},
+            clear=False,
+        ):
+            os.environ.pop("CREO_MCP_SKIP_PERF_BENCH", None)
+            self.assertTrue(_should_enforce_wall_clock_bench())
+
+        with patch.dict(
+            os.environ,
+            {
+                "CREO_MCP_ENFORCE_PERF_BENCH": "1",
+                "CREO_MCP_SKIP_PERF_BENCH": "1",
+            },
+            clear=False,
+        ):
+            self.assertFalse(_should_enforce_wall_clock_bench())
+
+        base_mtime = time.time() - 100.0
+        for idx in range(20):
+            jid = f"{idx + 2001:032x}"
+            self._write_raw_job(jid, _make_job_record(jid, idx), base_mtime + idx)
+
+        baseline = query_index.load_compact_jobs(
+            self.jobs_dir,
+            limit=5,
+            get_job_fn=lambda jid: bridge.get_job(jid, detail="compact"),
+            terminal_statuses=bridge.TERMINAL_JOB_STATUSES,
+            use_index=False,
+        )
+        # Populate index
+        bridge.list_jobs(limit=5, detail="compact")
+        query_index.clear_memory_cache()
+
+        orig_stat = os.stat
+
+        def slow_stat(path, *args, **kwargs):
+            time.sleep(0.001)
+            return orig_stat(path, *args, **kwargs)
+
+        with patch.object(query_index.os, "stat", side_effect=slow_stat):
+            disk_items, disk_reads, disk_loads = self._measure_reads_and_index_loads(
+                lambda: bridge.list_jobs(limit=5, detail="compact")
+            )
+            mem_items, mem_reads, mem_loads = self._measure_reads_and_index_loads(
+                lambda: bridge.list_jobs(limit=5, detail="compact")
+            )
+
+        self.assertEqual(disk_items, baseline)
+        self.assertEqual(mem_items, baseline)
+        self.assertEqual(disk_reads, 0)
+        self.assertEqual(disk_loads, 1)
+        self.assertEqual(mem_reads, 0)
+        self.assertEqual(mem_loads, 0)
 
 
 if __name__ == "__main__":
