@@ -487,9 +487,8 @@ def _category_capabilities_response(
                 "required": is_req,
                 "type": _format_field_type(finfo.annotation),
             }
-            # FEAT-180 / BUG-316: one-line schema description wide enough for
-            # transform_13 / chamfer rules without truncating mid-sentence.
-            desc_line = _one_line_summary(finfo.description, limit=260)
+            # FEAT-180 / BUG-316: concise one-line schema description (<=140 chars).
+            desc_line = _one_line_summary(finfo.description, limit=140)
             if desc_line:
                 fields_summary[fname]["description"] = desc_line
         entry: dict[str, Any] = {

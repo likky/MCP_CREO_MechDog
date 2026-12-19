@@ -149,10 +149,8 @@ class AssemblyPose(StrictModel):
         default=None,
         exclude=True,
         description=(
-            "FEAT-183: cross-software 13-tuple pose [r00..r22, tx, ty, tz, scale] (e.g. "
-            "SolidWorks MathTransform.ArrayData). Unpacked into rotation_matrix (3x3 row-vector "
-            "by default; pass rotation_convention='column' if column-vector) and translation (mm). "
-            "Mutually exclusive with rotation, rotation_matrix, and non-zero translation."
+            "13-tuple [r00..r22,tx,ty,tz,scale] -> rotation_matrix (pass "
+            "rotation_convention='column' for P=A*p+T) + translation (mm)."
         ),
     )
     transform_13_length_unit: Literal["m", "mm"] = Field(
