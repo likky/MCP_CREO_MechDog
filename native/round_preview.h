@@ -82,10 +82,89 @@ inline double conservative_max_feasible_size_mm(double limit_mm) {
     return est;
 }
 
+inline void classify_edge_convexity(ProEdge edge, ProSurface s1, const double n1[3],
+                                    const double n2[3], const double tm[3], double dihedral_deg,
+                                    J &entry) {
+    if (dihedral_deg < 1.0 || dihedral_deg > 179.0) {
+        entry["edge_convexity"] = "tangent";
+        return;
+    }
+    const double tlen = std::sqrt(tm[0] * tm[0] + tm[1] * tm[1] + tm[2] * tm[2]);
+    if (tlen <= 1e-12 || !edge || !s1) {
+        entry["edge_convexity"] = "unknown";
+        return;
+    }
+    int dir1 = 1;
+    if (ProEdgeDirGet(edge, s1, &dir1) != PRO_TK_NO_ERROR) {
+        entry["edge_convexity"] = "unknown";
+        return;
+    }
+    const double sgn = (dir1 == PRO_EDGE_OPPOSITE_DIRECTION) ? -1.0 : 1.0;
+    const double t1[3] = {sgn * tm[0] / tlen, sgn * tm[1] / tlen, sgn * tm[2] / tlen};
+    // b1 = n1 x t1 points into s1's interior when s1's outer loop is CCW around outward n1.
+    const double b1[3] = {n1[1] * t1[2] - n1[2] * t1[1], n1[2] * t1[0] - n1[0] * t1[2],
+                          n1[0] * t1[1] - n1[1] * t1[0]};
+    const double cvx_dot = n2[0] * b1[0] + n2[1] * b1[1] + n2[2] * b1[2];
+    entry["convexity_dot"] = cvx_dot;
+    // Empirically verified on Creo 10 (L-bracket): cvx_dot = +1.0 for convex (90 deg outer),
+    // cvx_dot = -1.0 for concave (90 deg inner).
+    if (cvx_dot > 1e-3)
+        entry["edge_convexity"] = "convex";
+    else if (cvx_dot < -1e-3)
+        entry["edge_convexity"] = "concave";
+    else
+        entry["edge_convexity"] = "unknown";
+}
+
+inline int append_dedup_per_edge(const J &dedup_receipt, J &per_edge) {
+    int dropped_count = 0;
+    if (!dedup_receipt.is_array())
+        return 0;
+    for (const auto &grp : dedup_receipt) {
+        if (!grp.is_object() || !grp.contains("dropped_edge_ids") ||
+            !grp["dropped_edge_ids"].is_array())
+            continue;
+        const int kept_id = grp.value("kept_edge_id", -1);
+        for (const auto &did : grp["dropped_edge_ids"]) {
+            if (!did.is_number_integer())
+                continue;
+            per_edge.push_back({{"edge_id", did.get<int>()},
+                                {"status", "deduplicated"},
+                                {"kept_edge_id", kept_id >= 0 ? J(kept_id) : J(nullptr)},
+                                {"reason", "same_circle_deduplicated"}});
+            dropped_count++;
+        }
+    }
+    return dropped_count;
+}
+
+inline void append_adjacent_fillet_guidance(const J &edge_diags, const std::string &failure_class,
+                                            std::string &guidance) {
+    if (failure_class != "kernel_rejected" || !guidance.empty() || !edge_diags.is_array())
+        return;
+    for (const auto &ed : edge_diags) {
+        if (!ed.is_object() || !ed.contains("adjacent_surfaces") ||
+            !ed["adjacent_surfaces"].is_array())
+            continue;
+        for (const auto &sf : ed["adjacent_surfaces"]) {
+            if (!sf.is_object())
+                continue;
+            const std::string tname = sf.value("type_name", std::string(""));
+            if (tname == "fillet" || tname == "torus") {
+                guidance = "Edge borders an existing round/fillet surface (" + tname +
+                           "); try reducing the requested radius below the neighboring blend "
+                           "clearance or applying the larger radius first.";
+                return;
+            }
+        }
+    }
+}
+
 inline J collect_feasibility_warnings(const J &edge_diags, double req_size) {
     J warnings = J::array();
     for (const auto &ed : edge_diags) {
         const int eid = ed.value("edge_id", -1);
+        const bool is_concave = ed.value("edge_convexity", std::string("")) == "concave";
         if (ed.contains("dihedral_angle_deg") && ed["dihedral_angle_deg"].is_number()) {
             double dih = ed["dihedral_angle_deg"].get<double>();
             if (dih < 1.0 || dih > 179.0) {
@@ -102,21 +181,33 @@ inline J collect_feasibility_warnings(const J &edge_diags, double req_size) {
             continue;
         double min_adj = -1.0;
         for (const char *vk : {"start_vertex", "end_vertex"}) {
-            if (ed.contains(vk) && ed[vk].is_object() && ed[vk].contains("min_adjacent_edge_mm") &&
-                ed[vk]["min_adjacent_edge_mm"].is_number()) {
-                double v = ed[vk]["min_adjacent_edge_mm"].get<double>();
-                if (min_adj < 0.0 || v < min_adj)
-                    min_adj = v;
+            if (ed.contains(vk) && ed[vk].is_object()) {
+                const J &vobj = ed[vk];
+                const char *key = (vobj.contains("min_non_tangent_adjacent_edge_mm") &&
+                                   vobj["min_non_tangent_adjacent_edge_mm"].is_number())
+                                      ? "min_non_tangent_adjacent_edge_mm"
+                                      : "min_adjacent_edge_mm";
+                if (vobj.contains(key) && vobj[key].is_number()) {
+                    double v = vobj[key].get<double>();
+                    if (min_adj < 0.0 || v < min_adj)
+                        min_adj = v;
+                }
             }
         }
         if (min_adj > 0.0 && req_size >= min_adj) {
-            warnings.push_back(
-                {{"edge_id", eid},
-                 {"kind", "radius_exceeds_adjacent_edge"},
-                 {"requested_size_mm", req_size},
-                 {"min_adjacent_edge_mm", min_adj},
-                 {"limiting_geometry_mm", min_adj},
-                 {"max_feasible_size_mm", conservative_max_feasible_size_mm(min_adj)}});
+            J warn = {{"edge_id", eid},
+                      {"kind", "radius_exceeds_adjacent_edge"},
+                      {"requested_size_mm", req_size},
+                      {"min_adjacent_edge_mm", min_adj},
+                      {"limiting_geometry_mm", min_adj},
+                      {"max_feasible_size_mm", conservative_max_feasible_size_mm(min_adj)}};
+            if (is_concave) {
+                warn["advisory"] = true;
+                warn["severity"] = "info";
+                warn["note"] = "Concave fillet adds material and may succeed even when R >= "
+                               "min_adjacent_edge_mm.";
+            }
+            warnings.push_back(std::move(warn));
         }
         if (ed.contains("adjacent_surfaces") && ed["adjacent_surfaces"].is_array()) {
             for (const auto &sf : ed["adjacent_surfaces"]) {
@@ -124,14 +215,20 @@ inline J collect_feasibility_warnings(const J &edge_diags, double req_size) {
                     sf["approx_width_mm"].is_number()) {
                     double w = sf["approx_width_mm"].get<double>();
                     if (w > 0.0 && req_size > w * 1.05) {
-                        warnings.push_back(
-                            {{"edge_id", eid},
-                             {"surface_id", sf.value("id", -1)},
-                             {"kind", "radius_exceeds_adjacent_surface_width"},
-                             {"requested_size_mm", req_size},
-                             {"approx_surface_width_mm", w},
-                             {"limiting_geometry_mm", w},
-                             {"max_feasible_size_mm", conservative_max_feasible_size_mm(w)}});
+                        J warn = {{"edge_id", eid},
+                                  {"surface_id", sf.value("id", -1)},
+                                  {"kind", "radius_exceeds_adjacent_surface_width"},
+                                  {"requested_size_mm", req_size},
+                                  {"approx_surface_width_mm", w},
+                                  {"limiting_geometry_mm", w},
+                                  {"max_feasible_size_mm", conservative_max_feasible_size_mm(w)}};
+                        if (is_concave) {
+                            warn["advisory"] = true;
+                            warn["severity"] = "info";
+                            warn["note"] = "Concave fillet adds material and may succeed even "
+                                           "when R exceeds adjacent surface width.";
+                        }
+                        warnings.push_back(std::move(warn));
                     }
                 }
             }

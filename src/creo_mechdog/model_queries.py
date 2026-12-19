@@ -1782,6 +1782,23 @@ def _matches_surface_filter(record: dict[str, Any], flt: dict[str, Any]) -> bool
     return True
 
 
+def _normalize_inspect_fields(fields: Any) -> list[str] | None:
+    if fields is None:
+        return None
+    if not isinstance(fields, (list, tuple)) or not fields:
+        raise ValueError(
+            "fields must be a non-empty list of record keys; omit it to return every field"
+        )
+    normalized: list[str] = []
+    for field in fields:
+        if not isinstance(field, str) or not field:
+            raise ValueError(f"fields entries must be non-empty strings; got {field!r}")
+        if field in normalized:
+            raise ValueError(f"fields lists {field!r} twice; ask for each key once")
+        normalized.append(field)
+    return normalized
+
+
 def inspect_page(
     model: dict[str, Any],
     detail: str = "compact",
@@ -1793,6 +1810,7 @@ def inspect_page(
     label: str | None = None,
     surface_filter: dict[str, Any] | None = None,
     include_extent: bool = False,
+    fields: list[str] | None = None,
 ) -> dict[str, Any]:
     if detail not in ("compact", "full"):
         raise ValueError("detail must be compact or full")
@@ -1804,10 +1822,11 @@ def inspect_page(
             or label is not None
             or surface_filter is not None
             or include_extent
+            or fields is not None
         ):
             raise ValueError(
                 "section='status' does not accept cursor, near, max_distance_mm, label, "
-                "surface_filter or include_extent"
+                "surface_filter, include_extent or fields"
             )
         return {
             **_status_view(model),
@@ -1826,8 +1845,14 @@ def inspect_page(
         or max_distance_mm is not None
         or surface_filter is not None
         or include_extent
+        or fields is not None
     ):
-        raise ValueError("section/cursor/near/surface_filter/include_extent require detail=full")
+        raise ValueError(
+            "section/cursor/near/surface_filter/include_extent/fields require detail=full"
+        )
+    if fields is not None and section is None:
+        raise ValueError("fields requires detail=full and a specific section")
+    normalized_fields = _normalize_inspect_fields(fields)
     if include_extent and section != "features":
         raise ValueError("include_extent requires section=features")
     if max_distance_mm is not None and near is None:
@@ -1903,6 +1928,8 @@ def inspect_page(
         identity["near"] = near_point
         if near_limit is not None:
             identity["max_distance_mm"] = near_limit
+    if normalized_fields is not None:
+        identity["fields"] = normalized_fields
     if token and any(token.get(key) != value for key, value in identity.items()):
         raise ValueError("Snapshot or query changed; restart inspection without cursor")
     # Small legacy full snapshots remain available without collection reshaping.
@@ -2084,6 +2111,17 @@ def inspect_page(
                 "scanned_total": scanned,
                 "matched_total": len(records),
             }
+    if normalized_fields is not None:
+        records = [
+            (
+                name,
+                {key: record[key] for key in normalized_fields if key in record}
+                if isinstance(record, dict)
+                else record,
+            )
+            for name, record in records
+        ]
+        response["fields"] = normalized_fields
     start = token["offset"] if token else 0
     if start > len(records):
         raise ValueError("Invalid query cursor offset")

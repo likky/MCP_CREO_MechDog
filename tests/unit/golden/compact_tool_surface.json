@@ -236,9 +236,10 @@
         "max_distance_mm",
         "label",
         "surface_filter",
-        "include_extent"
+        "include_extent",
+        "fields"
       ],
-      "schema_sha256": "9c0692a452917c7399cde8a87d41f449d871c7a80d747ff025cc27959aed34ff"
+      "schema_sha256": "5978434144e57b1be1b675115666045eb2224aa212e992203e3eb15d938b16f0"
     },
     {
       "description_sha256": "c5ee57245dba4ccd312c0851fcf33dad60d8a93cd2b61306cac5f2d481dcd04d",

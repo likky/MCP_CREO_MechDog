@@ -159,4 +159,11 @@
 - **倒角 `d1_d2` 落面方向不明只能靠质心反推** → D1 落未被 `reference_surface` 命名的相邻面、D2 落 `reference_surface`（Creo 10 块探针）；查 `creo_capabilities(keyword="chamfer")` 的 `chamfer_d1_d2_direction` 高亮 → 0.71.0 起语义 → **已并入 round.md**
 - **`response_detail="compact"` 回执 >30 KB 被宿主落盘**（P15 2-op 小零件 1,044 行，job `28d0adec…`）→ 常规批量首提 `response_detail="summary"`；**0.87.0（BUG-307）起** compact/poll 不再重复携带两份相同摘要，`inspection_summary` 质心补 `center_of_gravity_mm` 别名、`surfaces[]` 补 `radius_mm` 别名 → **已并入 job_results.md**
 - **只读 `check_interference` 打断 `creo_inspect_model` 翻页游标**（`Snapshot or query changed`，ASM job `cddabb2a…`）→ **0.87.0（BUG-306）起** 只读查询不再使 `next_cursor` 失效（真改模仍失效；`creo_list_models` 被重排时仍按设计拒绝续页）→ **已并入 job_results.md**
-- **干涉回执只有 Creo 内部拷贝名**（`C_CDDABB2A10624613_1`，6 对干涉要手动翻 `component_bounds` 反查）→ **0.87.0（FEAT-179）起** `part_1`/`part_2` 直出 `label`/`source_model_id`/`label_state` → **已并入 job_results.md**
+- **干涉回执只有 Creo 内部拷贝名**（`C_CDDABB2A10624613_1`，6 对干涉要手动翻 `component_bounds` 反查）→ **0.87.0（FEAT-179）起** `part_1`/`part_2` 直出 `label`/`source_model_id`/`label_state` → **已并入 job_results.md**
+
+## 2026-12-19 · 四旋翼无人机 v1.4 · 0.90.0 全机复建（BUG-313 / BUG-314 / FEAT-187 / FEAT-188）
+- **远端偏置面深盲切 `CUT_MATERIAL_REMOVED_MM3=0.0`**（P01 `YZ offset=-254, depth=236.22` 失败，改 `offset=0, start_offset/depth=35` 一次成功）→ 简单方块上 `YZ/XY` 负偏置方向本身正常，复杂曲面/圆角交叉体优先从中心面配合 `start_offset` 切；失败回执 `cut_geometry_context` 已补齐 `feature_extent_mm` 与 `extrude_tree_readback`（`BUG-313`） → **已并入 cut.md**
+- **`round(dry_run=true)` 超过 10 边静默截断、凹圆角估算 `-ΔV` 符号反、同面圆弧误报 `half_thickness_warning`、`sequential` 少去重边** → `BUG-314` 已改为全边计算 `precheck`（前 10 条回显 + `edge_diagnostics_total`）、按 `edge_convexity` 正确区分凹 `+ΔV`/凸 `-ΔV`、区分同面圆弧 `same_face_tangent_warning` 与对向薄壁、`per_edge` 追加 `status:"deduplicated"`、`round_failure_summary` 直出 `failure_class`/`max_feasible_size_mm` → **已并入 round.md**
+- **十字纺锤大圆角与相邻小圆角避让**：P01 应先完成十字交线大凹圆角 `R177.8` 再叠方台/开槽；相邻已存在 `R2.54` 倒圆的棱边直接上 `R3.81` 易干涉失败，应先确认相邻面是否已有 `fillet`/`torus`（`BUG-314` 失败引导已自动提醒） → 0.90.0+ → 通用
+- **60+ 边分页载荷过大与 Creo 10 预览显示坐标系三角架** → `FEAT-187` 新增 `creo_inspect_model(detail="full", section=..., fields=[...])` 字段投影，并在 `native/preview.h` 补齐 `DISPLAY_COORD_SYS` 等真实 Creo 10 配置选项 → **已并入 round.md / visual_check.md**
+- **Y-up 零件/装配预设视角错位** → 传自定义 `jpeg_options.view_matrix` 获取严格 Y-up 俯/前/右视 → **已并入 visual_check.md**

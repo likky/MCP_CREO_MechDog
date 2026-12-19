@@ -209,7 +209,7 @@ static bool eval_surface_normal_at_point(ProSurface srf, const double pt[3], dou
 // BUG-180: collect geometric diagnostics for referenced round/chamfer edges so
 // single-edge and multi-edge failures expose adjacent surface types, dihedral
 // angle, and vertex sliver/tangent neighbors instead of a bare regen status.
-J diagnose_round_edges(const J &refs, double mm_scale) {
+J diagnose_round_edges(const J &refs, double mm_scale, size_t max_edges) {
     struct EdgeSample {
         int id = -1;
         double len_mm = 0.0;
@@ -269,7 +269,7 @@ J diagnose_round_edges(const J &refs, double mm_scale) {
     const double vtx_tol_native = mm_scale > 0.0 ? 0.05 / mm_scale : 0.05;
     auto vertex_info = [&](int self_id, const double pt[3], const double self_tan[3]) -> J {
         int adj_count = 0;
-        double min_len = -1.0;
+        double min_len = -1.0, min_non_tan_len = -1.0;
         J tangent_ids = J::array();
         const double st_len = std::sqrt(self_tan[0] * self_tan[0] + self_tan[1] * self_tan[1] +
                                         self_tan[2] * self_tan[2]);
@@ -287,6 +287,7 @@ J diagnose_round_edges(const J &refs, double mm_scale) {
             adj_count++;
             if (min_len < 0.0 || e.len_mm < min_len)
                 min_len = e.len_mm;
+            bool is_tan = false;
             const double *other_tan = (d0 <= d1) ? e.t0 : e.t1;
             const double ot_len =
                 std::sqrt(other_tan[0] * other_tan[0] + other_tan[1] * other_tan[1] +
@@ -296,17 +297,24 @@ J diagnose_round_edges(const J &refs, double mm_scale) {
                                           self_tan[2] * other_tan[2]) /
                                          (st_len * ot_len));
                 cos_a = std::min(1.0, std::max(0.0, cos_a));
-                if (std::acos(cos_a) * 180.0 / pi <= 1.0 && tangent_ids.size() < 8)
-                    tangent_ids.push_back(e.id);
+                if (std::acos(cos_a) * 180.0 / pi <= 1.0) {
+                    is_tan = true;
+                    if (tangent_ids.size() < 8)
+                        tangent_ids.push_back(e.id);
+                }
             }
+            if (!is_tan && (min_non_tan_len < 0.0 || e.len_mm < min_non_tan_len))
+                min_non_tan_len = e.len_mm;
         }
         return {{"adjacent_edge_count", adj_count},
                 {"min_adjacent_edge_mm", min_len >= 0.0 ? J(min_len) : J(nullptr)},
+                {"min_non_tangent_adjacent_edge_mm",
+                 min_non_tan_len >= 0.0 ? J(min_non_tan_len) : J(nullptr)},
                 {"tangent_adjacent_edge_ids", tangent_ids}};
     };
 
     J diagnostics = J::array();
-    const size_t limit = std::min<size_t>(refs.size(), 10);
+    const size_t limit = std::min<size_t>(refs.size(), max_edges);
     for (size_t i = 0; i < limit; ++i) {
         if (!refs[i].is_object() || !refs[i].contains("edge"))
             continue;
@@ -368,10 +376,13 @@ J diagnose_round_edges(const J &refs, double mm_scale) {
                 }
                 entry["adjacent_surfaces"] = std::move(adj_surfs);
                 if (normal_count == 2) {
-                    double dot_n = normals[0][0] * normals[1][0] + normals[0][1] * normals[1][1] +
-                                   normals[0][2] * normals[1][2];
-                    dot_n = std::max(-1.0, std::min(1.0, dot_n));
-                    entry["dihedral_angle_deg"] = std::acos(std::fabs(dot_n)) * 180.0 / pi;
+                    double dot_n = std::max(-1.0, std::min(1.0, normals[0][0] * normals[1][0] +
+                                                                    normals[0][1] * normals[1][1] +
+                                                                    normals[0][2] * normals[1][2]));
+                    double dih = std::acos(std::fabs(dot_n)) * 180.0 / pi;
+                    entry["dihedral_angle_deg"] = dih;
+                    round_preview::classify_edge_convexity(edge, s1, normals[0], normals[1], tm,
+                                                           dih, entry);
                 }
             }
             diagnostics.push_back(std::move(entry));
@@ -384,8 +395,10 @@ J diagnose_round_edges(const J &refs, double mm_scale) {
 #include "round_per_edge.h"
 
 static J diagnose_full_round_reference(const J &ref_obj, double mm_scale) {
-    return diagnose_full_round_reference_impl(ref_obj, mm_scale, diagnose_round_edges,
-                                              round_surface_type_name);
+    return diagnose_full_round_reference_impl(
+        ref_obj, mm_scale,
+        [](const J &refs, double scale) { return diagnose_round_edges(refs, scale); },
+        round_surface_type_name);
 }
 
 // BUG-179 / BUG-281 (P1-3): implementation lives in round_per_edge.h to keep TU under 2000 lines.
@@ -742,43 +755,8 @@ J generic_round(const J &op, bool chamfer) {
     J resolved_op = op;
     resolved_op["references"] = resolved_refs;
     // FEAT-142: read-only preview mode (dry_run=true).
-    if (op.value("dry_run", false)) {
-        const MillimeterScale preview_scale =
-            length_scale_to_mm((ProMdl)board, inspect_length_units(board));
-        const double preview_mm_scale = preview_scale.known ? preview_scale.scale : 1.0;
-        const double req_size = (op.contains("size") && op["size"].is_number())
-                                    ? op["size"].get<double>()
-                                    : ((op.contains("distance_1") && op["distance_1"].is_number())
-                                           ? op["distance_1"].get<double>()
-                                           : 0.0);
-        J edge_diags = diagnose_round_edges(resolved_refs, preview_mm_scale);
-        J preview = {{"dry_run", true},
-                     {"resolved_count", (int)resolved_refs.size()},
-                     {"resolved_references", resolved_refs},
-                     {"edge_diagnostics", edge_diags},
-                     {"duplicate_circle_pairs",
-                      round_preview::detect_duplicate_circle_pairs(resolved_refs, preview_scale,
-                                                                   preview_mm_scale)},
-                     {"radius_feasibility_warnings",
-                      round_preview::collect_feasibility_warnings(edge_diags, req_size)}};
-        if (req_size > 0.0)
-            preview["size"] = req_size;
-        if (!edge_filter_receipts.empty())
-            preview["edge_filter_matches"] = edge_filter_receipts;
-        std::vector<DegenerateRoundPair> deg_pairs;
-        if (!chamfer && req_size > 0.0) {
-            deg_pairs =
-                find_all_degenerate_full_round_pairs(resolved_refs, req_size, preview_mm_scale);
-            if (!deg_pairs.empty()) {
-                preview["degenerate_full_round"] = degenerate_full_round_json(
-                    deg_pairs, req_size,
-                    degenerate_full_round_guidance(req_size, deg_pairs.front(), deg_pairs.size()));
-            }
-        }
-        preview["precheck"] =
-            build_round_precheck_metrics(edge_diags, deg_pairs, req_size, chamfer);
-        return preview;
-    }
+    if (op.value("dry_run", false))
+        return build_round_dry_run_preview(op, resolved_refs, edge_filter_receipts, chamfer);
     // BUG-267: a full round is a single set (edge pair or surface triplet); the
     // radius is implicit and reference_mode does not apply. Refuse malformed
     // or multi-set requests before any feature tree is built.
@@ -819,6 +797,7 @@ J generic_round(const J &op, bool chamfer) {
             }
         }
     }
+    const int requested_ref_count = (int)resolved_refs.size();
     const bool auto_dedup = op.value("deduplicate_same_circle", true);
     const J dedup_receipt =
         round_preview::deduplicate_same_circle_references(resolved_refs, chamfer, auto_dedup);
@@ -1139,12 +1118,17 @@ J generic_round(const J &op, bool chamfer) {
                 "); see operations[...].round_failure.failed_references for per-edge evidence");
         }
         remember(op, first_feat, {{"sequential_feature_ids", seq_ids}});
+        const int dedup_dropped = round_preview::append_dedup_per_edge(dedup_receipt, per_edge);
         J details = {{"reference_mode", "sequential"},
                      {"sequential_feature_ids", seq_ids},
                      {"per_edge", per_edge},
                      {"per_reference_results", per_ref},
+                     {"requested_reference_count", requested_ref_count},
+                     {"executed_reference_count", (int)resolved_refs.size()},
                      {"created_surface_count", total_created_surfaces},
                      {"created_surface_area_mm2", total_created_area_mm2}};
+        if (dedup_dropped > 0)
+            details["deduplicated_reference_count"] = dedup_dropped;
         if (op.contains("size") && !op["size"].is_null())
             details["size"] = op.at("size");
         if (two_distance_chamfer) {
@@ -1384,6 +1368,7 @@ J generic_round(const J &op, bool chamfer) {
                     diag["max_feasible_size_mm"] = surf_max_est;
                 }
             }
+            round_preview::append_adjacent_fillet_guidance(edge_diags, failure_class, guidance);
             diag["failure_class"] = failure_class;
             if (!guidance.empty())
                 diag["guidance"] = guidance;

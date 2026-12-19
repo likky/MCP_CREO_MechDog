@@ -683,6 +683,7 @@ def inspect_model(
     label: str | None = None,
     surface_filter: dict | None = None,
     include_extent: bool = False,
+    fields: list[str] | None = None,
 ) -> dict:
     return inspect_page(
         model_info(model_id),
@@ -695,6 +696,7 @@ def inspect_model(
         label=label,
         surface_filter=surface_filter,
         include_extent=include_extent,
+        fields=fields,
     )
 
 

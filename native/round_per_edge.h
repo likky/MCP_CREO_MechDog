@@ -20,7 +20,56 @@ struct DegenerateRoundPair {
     int a = -1;
     int b = -1;
     double distance_mm = 0.0;
+    bool same_planar_face = false;
+    int shared_surface_id = -1;
 };
+
+static bool check_same_planar_circular_pair(int id_a, int id_b, int &shared_sid_out) {
+    shared_sid_out = -1;
+    ProEdge ea = nullptr, eb = nullptr;
+    if (ProEdgeInit((ProSolid)board, id_a, &ea) != PRO_TK_NO_ERROR ||
+        ProEdgeInit((ProSolid)board, id_b, &eb) != PRO_TK_NO_ERROR)
+        return false;
+    auto is_arc_edge = [](ProEdge e) -> bool {
+        ProGeomitemdata *data = nullptr;
+        if (ProEdgeDataGet(e, &data) != PRO_TK_NO_ERROR || !data)
+            return false;
+        ProCurvedata *curve = data->data.p_curve_data;
+        ProEnttype ct = PRO_ENT_NONE;
+        const bool ok =
+            curve && ProCurvedataTypeGet(curve, &ct) == PRO_TK_NO_ERROR && ct == PRO_ENT_ARC;
+        ProGeomitemdataFree(&data);
+        return ok;
+    };
+    if (!is_arc_edge(ea) && !is_arc_edge(eb))
+        return false;
+    ProEdge n1 = nullptr, n2 = nullptr;
+    ProSurface sa1 = nullptr, sa2 = nullptr, sb1 = nullptr, sb2 = nullptr;
+    if (ProEdgeNeighborsGet(ea, &n1, &n2, &sa1, &sa2) != PRO_TK_NO_ERROR ||
+        ProEdgeNeighborsGet(eb, &n1, &n2, &sb1, &sb2) != PRO_TK_NO_ERROR)
+        return false;
+    ProSurface sa[2] = {sa1, sa2}, sb[2] = {sb1, sb2};
+    for (int i = 0; i < 2; ++i) {
+        if (!sa[i])
+            continue;
+        int ida = -1;
+        if (ProSurfaceIdGet(sa[i], &ida) != PRO_TK_NO_ERROR || ida < 0)
+            continue;
+        ProSrftype st = PRO_SRF_NONE;
+        if (ProSurfaceTypeGet(sa[i], &st) != PRO_TK_NO_ERROR || st != PRO_SRF_PLANE)
+            continue;
+        for (int j = 0; j < 2; ++j) {
+            if (!sb[j])
+                continue;
+            int idb = -1;
+            if (ProSurfaceIdGet(sb[j], &idb) == PRO_TK_NO_ERROR && idb == ida) {
+                shared_sid_out = ida;
+                return true;
+            }
+        }
+    }
+    return false;
+}
 
 static bool edge_ref_id(const J &ref, int &id) {
     if (!ref.is_object() || !ref.contains("edge"))
@@ -86,8 +135,11 @@ static std::vector<DegenerateRoundPair> find_all_degenerate_full_round_pairs(con
             if (!std::isfinite(min_distance) || min_distance <= 1e-6)
                 continue;
             const double miss = std::fabs(min_distance - target);
-            if (miss <= tol)
-                ranked.push_back({miss, {ids[i], ids[j], min_distance}});
+            if (miss <= tol) {
+                int shared_sid = -1;
+                const bool same_plane = check_same_planar_circular_pair(ids[i], ids[j], shared_sid);
+                ranked.push_back({miss, {ids[i], ids[j], min_distance, same_plane, shared_sid}});
+            }
         }
     }
     std::sort(ranked.begin(), ranked.end(),
@@ -110,9 +162,14 @@ static bool find_degenerate_full_round_pair(const J &refs, double size_mm, doubl
 static J degenerate_pairs_json(const std::vector<DegenerateRoundPair> &pairs, size_t limit = 24) {
     J arr = J::array();
     for (size_t i = 0; i < pairs.size() && i < limit; ++i) {
-        arr.push_back({{"edge_id_1", pairs[i].a},
-                       {"edge_id_2", pairs[i].b},
-                       {"edge_distance_mm", pairs[i].distance_mm}});
+        J item = {{"edge_id_1", pairs[i].a},
+                  {"edge_id_2", pairs[i].b},
+                  {"edge_distance_mm", pairs[i].distance_mm}};
+        if (pairs[i].same_planar_face) {
+            item["same_planar_face"] = true;
+            item["shared_surface_id"] = pairs[i].shared_surface_id;
+        }
+        arr.push_back(std::move(item));
     }
     return arr;
 }
@@ -413,6 +470,8 @@ static J build_round_precheck_metrics(const J &edge_diags,
     J out = J::object();
     J tangent_ids = J::array();
     double non_tangent_len_mm = 0.0;
+    double convex_len_mm = 0.0, concave_len_mm = 0.0, unknown_len_mm = 0.0;
+    int convex_count = 0, concave_count = 0;
     std::vector<int> non_tangent_ids;
     for (const auto &entry : edge_diags) {
         if (!entry.is_object())
@@ -429,31 +488,66 @@ static J build_round_precheck_metrics(const J &edge_diags,
             if (eid > 0)
                 tangent_ids.push_back(eid);
         } else {
-            if (len > 0.0)
-                non_tangent_len_mm += len;
+            const double pos_len = len > 0.0 ? len : 0.0;
+            non_tangent_len_mm += pos_len;
+            const std::string cvx = entry.value("edge_convexity", std::string("unknown"));
+            if (cvx == "convex") {
+                convex_len_mm += pos_len;
+                convex_count++;
+            } else if (cvx == "concave") {
+                concave_len_mm += pos_len;
+                concave_count++;
+            } else {
+                unknown_len_mm += pos_len;
+            }
             if (eid > 0)
                 non_tangent_ids.push_back(eid);
         }
     }
+    out["evaluated_edge_count"] = (int)edge_diags.size();
     out["tangent_edge_ids"] = tangent_ids;
     out["non_tangent_edge_count"] = (int)non_tangent_ids.size();
     out["non_tangent_total_length_mm"] = non_tangent_len_mm;
+    out["convex_edge_count"] = convex_count;
+    out["concave_edge_count"] = concave_count;
     if (req_size > 0.0 && non_tangent_len_mm > 0.0) {
         // Circular fillet cross-section = (1 - pi/4) * R^2; 45-deg chamfer = 0.5 * d^2.
         const double factor = is_chamfer ? 0.5 : (1.0 - 0.7853981633974483);
-        const double est_delta = -(factor * req_size * req_size * non_tangent_len_mm);
+        const double est_delta = is_chamfer ? -(factor * req_size * req_size * non_tangent_len_mm)
+                                            : (factor * req_size * req_size *
+                                               (concave_len_mm - convex_len_mm - unknown_len_mm));
+        const double mag = factor * req_size * req_size * non_tangent_len_mm;
+        const bool mixed = !is_chamfer && convex_count > 0 && concave_count > 0;
+        const double lo = std::min(est_delta * 0.65, est_delta * 1.35) - (mixed ? 0.25 * mag : 0.0);
+        const double hi = std::max(est_delta * 0.65, est_delta * 1.35) + (mixed ? 0.25 * mag : 0.0);
         out["estimated_material_delta_mm3"] = est_delta;
         out["suggested_expected_material_delta_mm3"] = {
-            {"min", est_delta * 1.35},
-            {"max", est_delta * 0.65},
+            {"min", lo},
+            {"max", hi},
         };
     }
-    if (!is_chamfer && !deg_pairs.empty()) {
+    std::vector<DegenerateRoundPair> opposing_pairs;
+    std::vector<DegenerateRoundPair> same_face_pairs;
+    for (const auto &pair : deg_pairs) {
+        if (pair.same_planar_face)
+            same_face_pairs.push_back(pair);
+        else
+            opposing_pairs.push_back(pair);
+    }
+    if (!same_face_pairs.empty()) {
+        out["same_face_tangent_warning"] = true;
+        out["same_face_pair_count"] = (int)same_face_pairs.size();
+        out["same_face_tangent_note"] =
+            "Selected circular edges on the same planar face sit ~2*R apart (e.g. hole rim and "
+            "outer arc); single_feature often succeeds while sequential mode may fail on the "
+            "second edge; full_round does not apply.";
+    }
+    if (!is_chamfer && !opposing_pairs.empty()) {
         out["half_thickness_warning"] = true;
         out["half_thickness_warning_source"] = "twin_pairs";
-        out["twin_pair_count"] = (int)deg_pairs.size();
+        out["twin_pair_count"] = (int)opposing_pairs.size();
         std::set<int> group_a, group_b;
-        for (const auto &pair : deg_pairs) {
+        for (const auto &pair : opposing_pairs) {
             if (group_a.count(pair.a) || group_b.count(pair.b)) {
                 group_a.insert(pair.a);
                 group_b.insert(pair.b);
@@ -528,4 +622,50 @@ static J build_round_precheck_metrics(const J &edge_diags,
         out["half_thickness_warning"] = false;
     }
     return out;
+}
+
+static J build_round_dry_run_preview(const J &op, const J &resolved_refs,
+                                     const J &edge_filter_receipts, bool chamfer) {
+    const MillimeterScale preview_scale =
+        length_scale_to_mm((ProMdl)board, inspect_length_units(board));
+    const double preview_mm_scale = preview_scale.known ? preview_scale.scale : 1.0;
+    const double req_size = (op.contains("size") && op["size"].is_number())
+                                ? op["size"].get<double>()
+                                : ((op.contains("distance_1") && op["distance_1"].is_number())
+                                       ? op["distance_1"].get<double>()
+                                       : 0.0);
+    J full_diags = diagnose_round_edges(resolved_refs, preview_mm_scale,
+                                        std::min<size_t>(resolved_refs.size(), 256));
+    J edge_diags = J::array();
+    for (size_t di = 0; di < full_diags.size() && di < 10; ++di)
+        edge_diags.push_back(full_diags[di]);
+    J preview = {{"dry_run", true},
+                 {"resolved_count", (int)resolved_refs.size()},
+                 {"resolved_references", resolved_refs},
+                 {"edge_diagnostics", edge_diags},
+                 {"edge_diagnostics_total", (int)full_diags.size()},
+                 {"edge_diagnostics_truncated", full_diags.size() > 10},
+                 {"duplicate_circle_pairs", round_preview::detect_duplicate_circle_pairs(
+                                                resolved_refs, preview_scale, preview_mm_scale)},
+                 {"radius_feasibility_warnings",
+                  round_preview::collect_feasibility_warnings(full_diags, req_size)}};
+    if (req_size > 0.0)
+        preview["size"] = req_size;
+    if (!edge_filter_receipts.empty())
+        preview["edge_filter_matches"] = edge_filter_receipts;
+    std::vector<DegenerateRoundPair> deg_pairs;
+    if (!chamfer && req_size > 0.0) {
+        deg_pairs = find_all_degenerate_full_round_pairs(resolved_refs, req_size, preview_mm_scale);
+        std::vector<DegenerateRoundPair> opposing;
+        for (const auto &p : deg_pairs) {
+            if (!p.same_planar_face)
+                opposing.push_back(p);
+        }
+        if (!opposing.empty())
+            preview["degenerate_full_round"] = degenerate_full_round_json(
+                opposing, req_size,
+                degenerate_full_round_guidance(req_size, opposing.front(), opposing.size()));
+    }
+    preview["precheck"] = build_round_precheck_metrics(full_diags, deg_pairs, req_size, chamfer);
+    return preview;
 }

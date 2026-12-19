@@ -191,6 +191,39 @@ static std::string cut_no_material_failure(bool revolve, const J &context) {
     } else
         message += " Effective depth interval is unavailable (" +
                    interval["reason"].get<std::string>() + ").";
+    if (!revolve && context.contains("feature_extent_mm") &&
+        context["feature_extent_mm"].is_object()) {
+        const J &fe = context["feature_extent_mm"];
+        if (fe.contains("min") && fe["min"].is_array() && fe["min"].size() == 3 &&
+            fe.contains("max") && fe["max"].is_array() && fe["max"].size() == 3) {
+            char fe_buf[256];
+            std::snprintf(fe_buf, sizeof(fe_buf),
+                          " Actual created feature extent (mm): min=(%.6g, %.6g, %.6g) max=(%.6g, "
+                          "%.6g, %.6g).",
+                          fe["min"][0].get<double>(), fe["min"][1].get<double>(),
+                          fe["min"][2].get<double>(), fe["max"][0].get<double>(),
+                          fe["max"][1].get<double>(), fe["max"][2].get<double>());
+            message += fe_buf;
+        }
+    } else if (!revolve && !regen_failed && context.value("created_feature_status", -1) == 0 &&
+               interval.value("available", false) && context.contains("material_interval_mm") &&
+               context["material_interval_mm"].is_object() &&
+               context["material_interval_mm"].value("available", false)) {
+        const J &mat = context["material_interval_mm"];
+        const double mat_lo = mat["min"].get<double>();
+        const double mat_hi = mat["max"].get<double>();
+        const double s_off = interval["start_offset_mm"].get<double>();
+        const double e_off = interval["end_offset_mm"].get<double>();
+        const double d_sign = (double)interval.value("direction_sign", 1);
+        const double cut_lo = std::min(s_off * d_sign, e_off * d_sign);
+        const double cut_hi = std::max(s_off * d_sign, e_off * d_sign);
+        if (cut_hi > mat_lo && cut_lo < mat_hi) {
+            message += " Creo regenerated an active cut feature with zero created surfaces even "
+                       "though depth_interval_mm overlaps the solid bounding box (sketch may lie "
+                       "outside the target contour or a curved/fillet boolean miss occurred; try "
+                       "placing the sketch closer to or inside the solid, or use start_offset).";
+        }
+    }
     message += " Confirm the reported interval still contains material: an earlier cut on the "
                "same band leaves nothing for a later cut to remove.";
     if (!revolve && context.contains("material_interval_mm") &&

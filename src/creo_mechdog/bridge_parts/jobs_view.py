@@ -406,6 +406,14 @@ def _read_job(
             summary_rf: dict = {}
             if "failed_reference_index" in rf:
                 summary_rf["failed_reference_index"] = rf["failed_reference_index"]
+            for extra_key in (
+                "failure_class",
+                "limiting_geometry_mm",
+                "max_feasible_size_mm",
+                "guidance",
+            ):
+                if rf.get(extra_key) is not None:
+                    summary_rf[extra_key] = rf[extra_key]
             edge_diags = rf.get("edge_diagnostics")
             if isinstance(edge_diags, list):
                 min_adj = []

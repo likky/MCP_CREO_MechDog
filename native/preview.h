@@ -222,7 +222,10 @@ static bool preview_rotation_matches(const ProMatrix actual, const ProMatrix exp
 // net), and the per-option codes land in the separate `datum_display` block -
 // preview.status and the raw capture codes are never rewritten by it.
 static wchar_t preview_datum_option_names[][PRO_NAME_SIZE] = {
-    L"DATUM_DISPLAY", L"AXIS_DISPLAY", L"DATUM_POINT_DISPLAY", L"DISPLAY_COORDINATE_SYS"};
+    L"DATUM_DISPLAY",      L"AXIS_DISPLAY",       L"DATUM_POINT_DISPLAY", L"DISPLAY_COORDINATE_SYS",
+    L"DISPLAY_PLANES",     L"DISPLAY_PLANE_TAGS", L"DISPLAY_AXES",        L"DISPLAY_AXIS_TAGS",
+    L"DISPLAY_POINTS",     L"DISPLAY_POINT_TAGS", L"DISPLAY_COORD_SYS",   L"DISPLAY_COORD_SYS_TAGS",
+    L"SPIN_CENTER_DISPLAY"};
 
 struct PreviewDatumDisplayGuard {
     PreviewStepOutcome &outcome;
@@ -257,6 +260,7 @@ struct PreviewDatumDisplayGuard {
         outcome.datum_applicable = true;
         outcome.datum_attempted = true;
         int hidden_count = 0;
+        int known_count = 0;
         for (size_t index = 0;
              index < sizeof(preview_datum_option_names) / sizeof(preview_datum_option_names[0]);
              index++) {
@@ -265,6 +269,7 @@ struct PreviewDatumDisplayGuard {
             ProPath value = {};
             option.get_code = ProConfigoptionGet(preview_datum_option_names[index], value);
             if (option.get_code == PRO_TK_NO_ERROR) {
+                known_count++;
                 option.previous_value = value;
                 option.previous_known = true;
                 ProPath hidden_value = {};
@@ -280,11 +285,9 @@ struct PreviewDatumDisplayGuard {
             // it could not be restored afterwards. Its codes stay recorded.
             outcome.datum_options.push_back(option);
         }
-        outcome.datum_hide_status = hidden_count == 0 ? "failed"
-                                    : hidden_count == (int)(sizeof(preview_datum_option_names) /
-                                                            sizeof(preview_datum_option_names[0]))
-                                        ? "hidden"
-                                        : "partial";
+        outcome.datum_hide_status = hidden_count == 0             ? "failed"
+                                    : hidden_count == known_count ? "hidden"
+                                                                  : "partial";
     }
 
     void restore() {

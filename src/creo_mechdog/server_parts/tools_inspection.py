@@ -405,6 +405,17 @@ async def creo_inspect_model(
             ),
         ),
     ] = False,
+    fields: Annotated[
+        list[str] | None,
+        Field(
+            default=None,
+            description=(
+                "FEAT-187: optional list of record keys to keep per item when detail='full' and "
+                "a specific section is requested (e.g. section='edges', "
+                "fields=['id','type','length_mm','midpoint_mm']), allowing more items per 32 KiB page."
+            ),
+        ),
+    ] = None,
 ) -> dict[str, Any]:
     """Read a saved verified snapshot, compact by default (identity/revision/status/volume/total_surface_area_mm2/bounding_box_mm/counts/merged_counts).
 
@@ -483,6 +494,7 @@ async def creo_inspect_model(
         label,
         surface_filter,
         include_extent,
+        fields,
     )
     if detail != "full" or not isinstance(response, dict):
         return response

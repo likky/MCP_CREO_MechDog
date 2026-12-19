@@ -1797,6 +1797,29 @@ J extrude_or_revolve(const J &op, bool revolve) {
                                      threshold, depth_report, sketch_f, applied_direction);
             context["created_feature_status"] = (int)post_status;
             context["feature_regeneration_failed"] = (post_status != PRO_FEAT_ACTIVE);
+            if (!fext.is_null())
+                context["feature_extent_mm"] = fext;
+            if (!revolve) {
+                ProElement cut_tree = nullptr;
+                if (ProFeatureElemtreeExtract(&f, nullptr, PRO_FEAT_EXTRACT_NO_OPTS, &cut_tree) ==
+                        PRO_TK_NO_ERROR &&
+                    cut_tree) {
+                    J tree_rb = J::object();
+                    ProElement dir_elem = get(cut_tree, {PRO_E_STD_DIRECTION});
+                    int dir_val = 0;
+                    if (dir_elem &&
+                        ProElementIntegerGet(dir_elem, nullptr, &dir_val) == PRO_TK_NO_ERROR)
+                        tree_rb["pro_e_std_direction"] = dir_val;
+                    ProElement ms_elem = get(cut_tree, {PRO_E_STD_MATRLSIDE});
+                    int ms_val = 0;
+                    if (ms_elem &&
+                        ProElementIntegerGet(ms_elem, nullptr, &ms_val) == PRO_TK_NO_ERROR)
+                        tree_rb["pro_e_std_matrlside"] = ms_val;
+                    if (!tree_rb.empty())
+                        context["extrude_tree_readback"] = std::move(tree_rb);
+                    ProFeatureElemtreeFree(&f, cut_tree);
+                }
+            }
             J staged = has_staged_operation_result ? staged_operation_result : J::object();
             staged["cut_geometry_context"] = context;
             stage_operation_result(staged);

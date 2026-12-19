@@ -1,6 +1,6 @@
 # 圆角 / 倒角（round、chamfer）
 
-基线 0.87.0（含 FEAT-177 / FEAT-180 倒角参考面；此前 0.80.0 含 BUG-293 / FEAT-169）。字段名以 `creo_round` schema 为准（plan `round` op 用 `size`，standalone 别名才是 `radius`）。
+基线 0.90.0+（含 `BUG-314` 预检全边覆盖/凹凸性符号/同面圆弧区分/`round_failure_summary` 摘要补齐/`sequential` 去重对账；此前 0.87.0 含 FEAT-177 / FEAT-180）。字段名以 `creo_round` schema 为准（plan `round` op 用 `size`，standalone 别名才是 `radius`）。
 
 ## 标准流程（一次成型）
 
@@ -105,6 +105,12 @@
 - **同一连续圆的重复弧引用**：FEAT-164 起 `round`/`chamfer` 默认自动去重同圆连续弧（保留最小边 ID 并在回执报 `deduplicated_same_circle_refs`），而对被打断圆边的断开弧段则全部保留；如需严格拒绝可显式传 `deduplicate_same_circle:false`。
 - **`radius_too_large` 与 `dry_run` 可行上限**：FEAT-164 起当半径超相邻边长或相邻面有效宽度时，失败诊断与 `dry_run.radius_feasibility_warnings` 直接返回 `limiting_geometry_mm` 与保守可用上限 `max_feasible_size_mm`，无需手工试错二分。
 - **`chamfer` 对齐 `reference_mode`**：FEAT-164 起 `chamfer` 与 `round` 同样支持 `reference_mode:"single_feature"|"sequential"`（及 `"batch"` 别名）。
+
+- **`dry_run` 全量预检与凹凸符号（`BUG-314`）**：`edge_diagnostics` 响应仍最多展示前 10 条（带 `edge_diagnostics_total` / `edge_diagnostics_truncated`），但 `precheck` 与 `radius_feasibility_warnings` 现在基于**全部选中边**（上限 256）计算，并通过 `edge_convexity`（`convex`/`concave`/`tangent`/`unknown`）区分凸去料（`-ΔV`）与凹加料（`+ΔV`）。凹圆角触发的 `radius_exceeds_adjacent_edge` 会标记 `advisory:true, severity:"info"`，仅作提示不代表必败（如十字纺锤 `R177.8` 可一次成功）；顶点邻边长度已区分切向拆分边（`min_non_tangent_adjacent_edge_mm`）。
+- **同面圆弧 vs 对向薄板 `half_thickness_warning`（`BUG-314`）**：当两段圆弧在同一平面上相距 `≈2×R`（例如厚板孔缘与同心外圆弧），`precheck` 置 `half_thickness_warning:false` 并改报 `same_face_tangent_warning:true`（`single_feature` 常可一次成功，不适用 `full_round`）；仅对向薄壁孪生边才触发 `half_thickness_warning:true` / `degenerate_full_round`。
+- **`sequential` 自动去重对账（`BUG-314`）**：同圆两半弧自动去重后，`per_edge` 会追加 `status:"deduplicated"` 记录（含 `kept_edge_id`），并给出 `requested_reference_count` / `executed_reference_count` / `deduplicated_reference_count`，不再出现 `resolved_count=14` 而 `per_edge` 仅 12 条的困惑。
+- **失败摘要直出上限（`BUG-314`）**：`creo_get_job(detail="compact")` 的 `round_failure_summary` 直接包含 `failure_class`、`limiting_geometry_mm`、`max_feasible_size_mm`、`guidance`（紧邻已有圆角面干扰时也会提示先做大圆角或降半径）。
+- **大量边列表压缩读取（`FEAT-187`）**：查 60+ 条边时传 `creo_inspect_model(detail="full", section="edges", limit=200, fields=["id","type","length_mm","midpoint_mm"])`，避免每页只塞 30–40 条边。
 
 ## 放样体/大弧边的批量筛选（0.78.0+ / BUG-289 & FEAT-167）
 

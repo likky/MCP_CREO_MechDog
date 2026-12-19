@@ -169,7 +169,7 @@ V cross(const V &a, const V &b);
 void curve_collection(ProElement element, const J &refs);
 void curve_collection_with_propagation(ProElement element, const J &refs, bool propagate_chain);
 void delete_feature_quiet(int feat_id);
-J diagnose_round_edges(const J &refs, double mm_scale);
+J diagnose_round_edges(const J &refs, double mm_scale, size_t max_edges = 10);
 double dot(const V &a, const V &b);
 void execute_operation(const J &op);
 J extrude_or_revolve(const J &op, bool revolve);

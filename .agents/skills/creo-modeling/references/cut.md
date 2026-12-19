@@ -18,6 +18,7 @@
 - 成功的切除回执里有 `material_removed_mm3`，可直接对锚点表。
 - 只切多实体中的一个：`scope={kind:"bodies", body_ids:[N]}`。
 - **闭合 `b_spline` 切除**：Creo 10 对精确闭合 B 样条执行 `extrude(mode="cut")` 易报 `ProFeatStatus=6` 零去料；若允许折线近似，直接在 `b_spline` 上设 `approximation_segments`（如 `20`–`32`）或在 `extrude` 上设 `b_spline_cut_approximation_segments`。
+- **零去料排查与 `start_offset` 优先（`FEAT-184` / `BUG-313`）**：若在远端偏置面（如 `YZ` `offset=-254`）执行深盲切遇到 `CUT_MATERIAL_REMOVED_MM3=0.0` 且 `ProFeatStatus=0`，先读失败回执 `cut_geometry_context` 里的 `feature_extent_mm` 与 `extrude_tree_readback`（`pro_e_std_direction`/`pro_e_std_matrlside`）；若重叠曲面/圆角区域发生盲切布尔漏切，优先改为从中心基准面（`offset=0`）配合 `start_offset` + 较短 `depth` 切除，既直观又稳定。
 
 ## 镜像
 
