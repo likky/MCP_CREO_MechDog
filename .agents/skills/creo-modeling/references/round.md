@@ -1,6 +1,6 @@
 # 圆角 / 倒角（round、chamfer）
 
-基线 0.90.0+（含 `BUG-314` 预检全边覆盖/凹凸性符号/同面圆弧区分/`round_failure_summary` 摘要补齐/`sequential` 去重对账；此前 0.87.0 含 FEAT-177 / FEAT-180）。字段名以 `creo_round` schema 为准（plan `round` op 用 `size`，standalone 别名才是 `radius`）。
+基线 0.91.0（含 `BUG-314`/`BUG-315` 预检全边覆盖、内凹倒角符号与超台阶警告、零匹配 `edge_filter` 跳过，`FEAT-189` `distance_angle` 自动邻面/逐边参考面；此前 0.87.0 含 FEAT-177 / FEAT-180）。字段名以 `creo_round` schema 为准（plan `round` op 用 `size`，standalone 别名才是 `radius`）。
 
 ## 标准流程（一次成型）
 
@@ -48,7 +48,8 @@
 ## 倒角 d1_d2 / distance_angle 的参考面（FEAT-177 / FEAT-180，0.85.0 / 0.87.0）
 
 - **D1/D2 落面方向**：`reference_surface` 是 SDK（`ProChamfer.h PRO_CHM_D1_X_D2`）强制要求的方向参考。0.71.0 起实测（Creo 10 块探针）：**D1 落在未被 `reference_surface` 命名的另一相邻面，D2 落在 `reference_surface` 上**；换 `distance_1`/`distance_2` 会交换两条腿长。非轴对齐面、曲边与其他 Creo 版本未复核——方向存疑时建完看 `cg` 反推或拆小样验证（`creo_capabilities(keyword="chamfer")` 的 `chamfer_d1_d2_direction` 高亮有完整依据）。
-- **一个 op 倒多组不同参考面（FEAT-177）**：`reference_mode="sequential"` 下每条 `references[]` 可自带 `reference_surface`（set 值优先，操作级值兜底）；非 sequential 下 set 级键会被拒。
+- **一个 op 倒多组不同参考面（FEAT-177 / FEAT-189）**：`reference_mode="sequential"` 下每条 `references[]` 可自带 `reference_surface`（`d1_d2`）或 `angle_reference`（`distance_angle`）（set 值优先，操作级值兜底）；非 sequential 下 set 级键会被拒。
+- **跨多面批量 `distance_angle` 倒角（0.91.0 / FEAT-189）**：六角/圆周阵列上数十条朝向各异的边，直接传 `angle_reference="auto_planar_neighbor"`（或 `{"kind":"auto_planar_neighbor","prefer":"largest_area"|"smallest_area"|"planar","prefer_normal":[nx,ny,nz]}`）+ `reference_mode="sequential"`，由原生按每条边的邻接平面自动选择参考面。
 - **同一平面被空腔切成多块分离面（FEAT-180）**：`reference_surface` 传 `{kind:"plane", normal:[…], offset:N}` 时，0.87.0 起按**每条待倒角边自身的两个相邻面**消歧——每条边唯一命中自己那块共面面片，一个 op 即可同时处理上下两条棱，不必再拆两个 `chamfer` op 用 `semantic_ref`+`bbox_mm` 分别锚定。相邻面 0 个或 2 个命中仍会拒绝并列出相邻面 id 与法向；要指名具体面片用 `{kind:"surface", id:N}`。`round`（圆角）无参考面概念，不受影响。
 
 ## 反例（P02 压力杆，R0.5，板厚 1.0）
@@ -110,7 +111,9 @@
 - **同面圆弧 vs 对向薄板 `half_thickness_warning`（`BUG-314`）**：当两段圆弧在同一平面上相距 `≈2×R`（例如厚板孔缘与同心外圆弧），`precheck` 置 `half_thickness_warning:false` 并改报 `same_face_tangent_warning:true`（`single_feature` 常可一次成功，不适用 `full_round`）；仅对向薄壁孪生边才触发 `half_thickness_warning:true` / `degenerate_full_round`。
 - **`sequential` 自动去重对账（`BUG-314`）**：同圆两半弧自动去重后，`per_edge` 会追加 `status:"deduplicated"` 记录（含 `kept_edge_id`），并给出 `requested_reference_count` / `executed_reference_count` / `deduplicated_reference_count`，不再出现 `resolved_count=14` 而 `per_edge` 仅 12 条的困惑。
 - **失败摘要直出上限（`BUG-314`）**：`creo_get_job(detail="compact")` 的 `round_failure_summary` 直接包含 `failure_class`、`limiting_geometry_mm`、`max_feasible_size_mm`、`guidance`（紧邻已有圆角面干扰时也会提示先做大圆角或降半径）。
-- **大量边列表压缩读取（`FEAT-187`）**：查 60+ 条边时传 `creo_inspect_model(detail="full", section="edges", limit=200, fields=["id","type","length_mm","midpoint_mm"])`，避免每页只塞 30–40 条边。
+- **内凹台阶倒角超宽警告（`BUG-315`）**：`chamfer` 在内凹 90° 台阶上尺寸超过相邻面宽度时，`dry_run` 已按凹凸性正确输出**正 `+ΔV`** 并报 `concave_chamfer_exceeds_step_width`（`severity:"warning", advisory:false`）。Creo 与 SolidWorks 在此类超宽内凹倒角上行为不同（可能静默伸出畸变锥面），遇到该警告时优先改用 `revolve(mode="add")` 精确构造斜锥台。
+- **零匹配 `edge_filter` 与 `skip_failed`（`BUG-315`）**：0.91.0 起 `on_reference_failure="skip_failed"` 会跳过匹配 0 条边的 `edge_filter`（返回 `degraded=true`, `degradation_reason="edge_filter_matched_zero_edges_skipped"`），不再回滚整批计划。
+- **大量边列表压缩读取（`FEAT-187`/`FEAT-189`）**：查 60+ 条边时传 `creo_inspect_model(detail="full", section="edges", limit=200, fields=["id","type_name","length_mm","midpoint_mm"])`，原生与 Python 均已统一提供可读 `type_name` 与 `midpoint_mm`。
 
 ## 放样体/大弧边的批量筛选（0.78.0+ / BUG-289 & FEAT-167）
 

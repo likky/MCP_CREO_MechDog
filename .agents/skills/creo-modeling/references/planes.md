@@ -49,6 +49,8 @@
 
 ## 解析平面的轴系规则（0.72.0 实测，最关键的一条）
 
+- **`revolve.direction` 手性提醒（0.91.0）**：`revolve(direction="positive")` 沿草图平面 **`+normal`** 方向扫掠，**不是**绕旋转轴右手定则；例如 `origin=[0,46,-19], u_axis=[1,0,0], v_axis=[0,0,1], normal=[0,-1,0]` 上 `direction="positive"` 会向 `-Y` 扫掠，需切 `+Y` 侧应传 `"negative"`。
+
 `{origin, normal, u_axis}` 只给两轴时，**`v` 不是"随便选一个垂直方向"，而是 `v = n × u`**。
 
 推论（直接决定规格书能不能原样提交）：

@@ -1,25 +1,25 @@
 # 统一开发台账（按功能域）
 
-最新正式版 **0.90.0**（2026-12-19 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 `BUG-312`、`FEAT-183`–`FEAT-186`：基于 23 份跨软件建模说明书缺口分析，修复 `assembly_pattern` SO(3) 旋转合成并补 `full_circle`/`total_angle_deg`/`skip_instances`，新增 `transform_13` 13 元组位姿直传与 `CHIRAL_MIRROR_TRANSFORM` 手性诊断、`arc_slot` 弧形槽、`extrude.start_offset`、`axis_pattern.full_circle`、同计划 `revolve` 镜像、`creo_inspect_model` 按面型汇总 `surface_type_summary`，以及 3 篇新配方（共 14 篇）与 `creo-modeling` 装配/解析/特征三篇参考手册。功能能力全景见[功能能力地图](CAPABILITY_MATRIX.md)，历史归档见[完成档案](BACKLOG_COMPLETED.md)与标签 `archive/pre-feature-ledger-v0.87.1`。
+最新正式版 **0.91.0**（2026-12-19 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。交付 `BUG-313`–`BUG-316`、`FEAT-187`–`FEAT-189`：强化零去料诊断，修复圆角/内凹倒角预检符号、环形台阶径向宽度 `radial_step_width_mm` 与超宽警告、零匹配 `edge_filter` 在 `skip_failed` 下跳过及 `sequential` 去重对账；新增 `distance_angle` 倒角 `auto_planar_neighbor` 与逐边 `angle_reference`、`edges` 统一 `type_name`/`midpoint_mm`、`creo_inspect_model` `fields` 投影及 Creo 10 预览隐藏坐标系；清理 `creo_capabilities` 类型 `repr` 泄露并修正 `creo-modeling` 手册（Y-up `view_matrix`、`revolve.direction` 手性等）。功能能力全景见[功能能力地图](CAPABILITY_MATRIX.md)，历史归档见[完成档案](BACKLOG_COMPLETED.md)与标签 `archive/pre-feature-ledger-v0.87.1`。
 
 ## 使用与计数
 
 - **轻量规则（DEV-140）**：本台账只追踪**真正待办或尚未合入发版**的事项，按 9 大功能域分组；日常小缺陷/小改进直接记一行（可不建独立 `docs/work-items/<ID>.md`），仅跨模块/大改动按需建卡。
 - **验收标准**：本地自动化门禁（`tools/dev_check.py` + `tools/blackbox/` 公开 MCP 黑盒 / Creo 10 实机）+ AI Agent 实际建新模型、视觉与几何合理即可关闭；已取消 WorkBuddy 人工黑盒与 Creo 9/12.4 跨版本对照门槛（收到新反馈再开新缺陷）。
 
-当前唯一 ID **17**（BUG **3**、FEAT **14**、DEV **0**）；按功能域统计如下（供 `tools/check_backlog_counts.py` 自检）：
+当前唯一 ID **13**（BUG **1**、FEAT **12**、DEV **0**）；按功能域统计如下（供 `tools/check_backlog_counts.py` 自检）：
 
 | 当前分类 | 唯一 ID 数 |
 | --- | --- |
 | 草图与约束 | 2 |
-| 基础实体与特征编辑 | 3 |
-| 圆角与倒角 | 2 |
+| 基础实体与特征编辑 | 2 |
+| 圆角与倒角 | 1 |
 | 阵列、镜像与多实体 | 2 |
 | 曲面、放样与种子库 | 2 |
 | 钣金 | 1 |
 | 装配与干涉 | 1 |
-| 工程图、检测与视觉预览 | 2 |
-| MCP 协议、IR 与工程治理 | 2 |
+| 工程图、检测与视觉预览 | 1 |
+| MCP 协议、IR 与工程治理 | 1 |
 
 ## 草图与约束
 
@@ -34,14 +34,12 @@
 | --- | --- | --- | --- | --- |
 | FEAT-181 | P3 | 待规划 | 未排期 | 评估原生 `PRO_E_HELICAL_SWEEP` 连续解析螺旋特征（对比当前稳定的 `helical_sweep`，按需决策）。 |
 | FEAT-123 | P2 | 待规划 | 未排期 | 评估独立修饰螺纹特征 `cosmetic_thread`（`PRO_FEAT_THREAD`）元素树与选面契约。 |
-| BUG-313 | P0 | 开发中 | 未排期 | `extrude(mode="cut")` 零去料诊断补齐 `feature_extent_mm`、`extrude_tree_readback` 与活动零面特征重叠告警（回应 0.90.0 四旋翼反馈 `ISSUE-01`）。 |
 
 ## 圆角与倒角
 
 | ID | 优先级 | 状态 | 目标版本 | 简短目标 / 下一步 |
 | --- | --- | --- | --- | --- |
 | FEAT-040 | P2 | 待规划 | 未排期 | 评估变半径圆角与复杂边界过渡收尾控制；当前恒定半径与全圆圆角保持稳定。 |
-| BUG-314 | P1 | 开发中 | 未排期 | 修复 `round(dry_run=true)` 预检 >10 边截断、凹圆角 `+delta` 符号、同面圆弧 `half_thickness_warning` 误报、相切链/凹圆角告警、`round_failure_summary` 摘要缺项及 `sequential` 去重边对账（回应 0.90.0 反馈 `ISSUE-03`/`04`/`06`）。 |
 
 ## 阵列、镜像与多实体
 
@@ -74,17 +72,16 @@
 | ID | 优先级 | 状态 | 目标版本 | 简短目标 / 下一步 |
 | --- | --- | --- | --- | --- |
 | FEAT-013 | P2 | 待规划 | 未排期 | 工程图剖视图、局部放大图与自动 BOM 明细表（基础视图与标注已过 `s56`）。 |
-| FEAT-187 | P2 | 开发中 | 未排期 | `creo_inspect_model(detail="full", section=...)` 新增 `fields` 字段投影，并在 `native/preview.h` 补齐 Creo 10 `DISPLAY_COORD_SYS` 等真实隐藏选项（回应 0.90.0 反馈 `ISSUE-07`/`08`）。 |
 
 ## MCP 协议、IR 与工程治理
 
 | ID | 优先级 | 状态 | 目标版本 | 简短目标 / 下一步 |
 | --- | --- | --- | --- | --- |
 | FEAT-021 | P1 | 待规划 | 未排期 | 受控长任务安全取消契约与通道中断恢复状态机（如后续确有长操作刚需再实施）。 |
-| FEAT-188 | P2 | 开发中 | 未排期 | 更新 `.agents/skills/creo-modeling/` 主手册与 `cut`/`round`/`sweep`/`visual_check`/`lessons` 参考（回应 0.90.0 反馈 `ISSUE-09`）。 |
 
 ## 近期动态
 
+- 2026-12-19（v0.91.0）：发布 `v0.91.0` MINOR，交付 `BUG-313`–`BUG-316`、`FEAT-187`–`FEAT-189`（移入[完成档案](BACKLOG_COMPLETED.md)）：汇总四旋翼与 H-845 斯图尔特平台 0.90.0 实机复建反馈并重编 `creo_worker.exe`——零去料诊断补齐、`round`/`chamfer` 全边预检与凹凸 `+ΔV` 符号、同心环形台阶真实径向宽度 `radial_step_width_mm` 与超宽内凹倒角警告、`skip_failed` 跳过零匹配 `edge_filter`、`distance_angle` 倒角支持 `auto_planar_neighbor` 与逐边 `angle_reference`、`edges` 统一 `type_name`/`midpoint_mm`、`creo_inspect_model` `fields` 投影与 Creo 10 预览隐藏坐标系、清理 `creo_capabilities` 类型 `repr` 泄露并修正 `server.py` / `JpegOptions` / `summary_job` 与 `creo-modeling` 手册；Creo 10 实机 5/5 通过（六角 25° 倒角 `ΔV = -229.715389 mm³` 与解析误差 `0.000000 mm³`）。
 - 2026-12-19（v0.90.0）：发布 `v0.90.0` MINOR，交付 `BUG-312`、`FEAT-183`–`FEAT-186`（移入[完成档案](BACKLOG_COMPLETED.md)）：修复 `assembly_pattern` SO(3) 旋转合成与 `rotation_matrix` 保留，新增 `transform_13` 直传与 `CHIRAL_MIRROR_TRANSFORM` 手性诊断、`arc_slot`、`extrude.start_offset`、`axis_pattern.full_circle`/`total_angle_deg`、同计划 `revolve` 镜像、`surface_type_summary` 按面型汇总（含 `ProSrftype` 枚举解码），以及 3 篇新配方（总数 11→14）与 `creo-modeling` 三篇参考手册；Creo 10.0.0.0 实机零件与装配端到端通过（零件体积差 `0.0010 mm³`、`surface_type_summary` 面积和误差 `0.000000 mm²`）。
 - 2026-12-18（v0.89.1）：发布 `v0.89.1` PATCH，交付 `BUG-311`（移入[完成档案](BACKLOG_COMPLETED.md)）：修复 `FEAT-113` 查询索引 500 条目基准单测在普通 Windows 下的确定性失败（改为零读盘/索引解析计数等确定性断言并增加 `CREO_MCP_ENFORCE_PERF_BENCH`/`CREO_MCP_SKIP_PERF_BENCH` 开关），延迟 `query_index._scan_target_files` `Path` 构造，将 `test_feat113_query_index` 纳入 `tools/package.py` 的 `CLEAN_TREE_SMOKE_MODULES` 解压冒烟，并同步开发/建模 skill。
 - 2026-12-17（v0.89.0）：三路并行合流发布 `v0.89.0` MINOR，交付 `FEAT-113`、`FEAT-137`、`FEAT-182`、`DEV-141`（移入[完成档案](BACKLOG_COMPLETED.md)）：扩充 5 篇零件族配方与视觉自检闭环、`creo_capabilities` 支持 `offset:limit`、`list_jobs`/`list_models` 增量索引与异常飞行记录器、统一声明式 `ResultProjector` 及 `generic_dispatch.cpp` 静态分派注册表（Creo 10 重编 `creo_worker.exe` 全量黑盒 `run_id=c5dd1e` 56/56 通过）。

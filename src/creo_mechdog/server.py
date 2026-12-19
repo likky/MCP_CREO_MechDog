@@ -363,7 +363,7 @@ mcp = ValidationMCPServer(
     "Single Toolkit channel: busy/guard rejections leave models unchanged; never retry "
     "unknown_outcome without inspection. For complex freeform surfaces (boundary blend, sweep, "
     "trim/merge/solidify), call creo_get_recipe / load creo://recipes/{topic} or call "
-    "creo_capabilities(category='surface'). Call creo_check_update (remind once per latest_version).",
+    "creo_capabilities(category='surface'). Check update info in creo_startup_status (remind once per latest_version).",
 )
 
 

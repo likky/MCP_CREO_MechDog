@@ -8,7 +8,8 @@ facade are resolved at call time.
 from __future__ import annotations
 
 import difflib
-from typing import Any, Literal, get_args
+import types
+from typing import Annotated, Any, Literal, Union, get_args, get_origin
 
 import creo_mechdog.server as _facade
 from creo_mechdog import bridge, recipe_loader
@@ -210,6 +211,39 @@ _TOOL_TO_PLAN_ROUTE: dict[str, dict[str, Any]] = {
     "creo_inspect_udf": {"kind": "plan_op", "tool": "creo_execute_plan", "op": "udf_inspect"},
     "creo_create_udf": {"kind": "plan_op", "tool": "creo_execute_plan", "op": "udf_create"},
 }
+
+
+def _format_field_type(annotation: Any) -> str:
+    """Render clean JSON-friendly type strings without Pydantic/Python repr leaks."""
+    origin = get_origin(annotation)
+    if origin is Annotated:
+        args = get_args(annotation)
+        return _format_field_type(args[0]) if args else "Any"
+    if origin is Union or isinstance(annotation, types.UnionType):
+        parts = []
+        for arg in get_args(annotation):
+            label = _format_field_type(arg)
+            if label not in parts:
+                parts.append(label)
+        return " | ".join(parts) if parts else "Any"
+    if origin is Literal:
+        return f"Literal[{', '.join(repr(a) for a in get_args(annotation))}]"
+    if origin in (list, dict, tuple, set, frozenset):
+        args = get_args(annotation)
+        name = origin.__name__
+        if not args:
+            return name
+        return f"{name}[{', '.join(_format_field_type(a) for a in args)}]"
+    if annotation is type(None):
+        return "None"
+    if annotation is Any:
+        return "Any"
+    if isinstance(annotation, type):
+        return annotation.__name__
+    text = str(annotation)
+    if "BeforeValidator(" in text or "FieldInfo(" in text or "WithJsonSchema(" in text:
+        return _one_line_summary(text, limit=80)
+    return text
 
 
 def _one_line_summary(text: str | None, *, limit: int = 150) -> str:
@@ -451,11 +485,11 @@ def _category_capabilities_response(
                 required_fields.append(fname)
             fields_summary[fname] = {
                 "required": is_req,
-                "type": str(finfo.annotation),
+                "type": _format_field_type(finfo.annotation),
             }
-            # FEAT-180: one-line schema description next to the field syntax so
-            # a keyword query explains the field without opening the schema.
-            desc_line = _one_line_summary(finfo.description, limit=140)
+            # FEAT-180 / BUG-316: one-line schema description wide enough for
+            # transform_13 / chamfer rules without truncating mid-sentence.
+            desc_line = _one_line_summary(finfo.description, limit=260)
             if desc_line:
                 fields_summary[fname]["description"] = desc_line
         entry: dict[str, Any] = {

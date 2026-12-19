@@ -1782,6 +1782,67 @@ def _matches_surface_filter(record: dict[str, Any], flt: dict[str, Any]) -> bool
     return True
 
 
+_EDGE_TYPE_NAMES: dict[int, str] = {
+    1: "point",
+    2: "line",
+    3: "arc",
+    6: "text",
+    8: "arrow",
+    10: "circle",
+    12: "spline",
+    19: "b_spline",
+    30: "ellipse",
+    40: "polygon",
+    41: "composite_curve",
+    56: "surface_curve",
+    62: "param_curve",
+}
+
+
+def _enrich_edge_record(record: dict[str, Any], scale_to_mm: float | None) -> dict[str, Any]:
+    """Ensure edges expose readable ``type_name`` and unified ``midpoint_mm`` (FEAT-189)."""
+    out = dict(record)
+    if "type_name" not in out and isinstance(out.get("type"), int):
+        out["type_name"] = _EDGE_TYPE_NAMES.get(out["type"], "other")
+    if "midpoint_mm" not in out and scale_to_mm is not None and scale_to_mm > 0:
+        start = out.get("start")
+        end = out.get("end")
+        arc = out.get("arc")
+        curve_mid = out.get("curve_midpoint")
+        if (
+            isinstance(start, (list, tuple))
+            and len(start) == 3
+            and isinstance(end, (list, tuple))
+            and len(end) == 3
+        ):
+            out["midpoint_mm"] = [
+                0.5 * (float(start[i]) + float(end[i])) * scale_to_mm for i in range(3)
+            ]
+        elif (
+            isinstance(arc, dict)
+            and isinstance(arc.get("origin"), (list, tuple))
+            and len(arc["origin"]) == 3
+            and isinstance(arc.get("v1"), (list, tuple))
+            and len(arc["v1"]) == 3
+            and isinstance(arc.get("v2"), (list, tuple))
+            and len(arc["v2"]) == 3
+            and isinstance(arc.get("radius"), (int, float))
+            and isinstance(arc.get("start_angle"), (int, float))
+            and isinstance(arc.get("end_angle"), (int, float))
+        ):
+            mid_a = 0.5 * (float(arc["start_angle"]) + float(arc["end_angle"]))
+            r = float(arc["radius"])
+            ca, sa = math.cos(mid_a), math.sin(mid_a)
+            org, v1, v2 = arc["origin"], arc["v1"], arc["v2"]
+            out["midpoint_mm"] = [
+                (float(org[i]) + r * (ca * float(v1[i]) + sa * float(v2[i]))) * scale_to_mm
+                for i in range(3)
+            ]
+        elif isinstance(curve_mid, (list, tuple)) and len(curve_mid) == 3:
+            out["midpoint_mm"] = [float(curve_mid[i]) * scale_to_mm for i in range(3)]
+    return out
+
+
 def _normalize_inspect_fields(fields: Any) -> list[str] | None:
     if fields is None:
         return None
@@ -2111,6 +2172,21 @@ def inspect_page(
                 "scanned_total": scanned,
                 "matched_total": len(records),
             }
+    if section == "edges":
+        unit_info = full_inspection_of_model(model).get("length_unit")
+        raw_scale = unit_info.get("scale_to_mm") if isinstance(unit_info, dict) else None
+        edge_scale = (
+            float(raw_scale)
+            if isinstance(raw_scale, (int, float))
+            and not isinstance(raw_scale, bool)
+            and math.isfinite(raw_scale)
+            and raw_scale > 0
+            else None
+        )
+        records = [
+            (name, _enrich_edge_record(record, edge_scale) if isinstance(record, dict) else record)
+            for name, record in records
+        ]
     if normalized_fields is not None:
         records = [
             (

@@ -139,7 +139,8 @@ inline int append_dedup_per_edge(const J &dedup_receipt, J &per_edge) {
 }
 
 inline void append_adjacent_fillet_guidance(const J &edge_diags, const std::string &failure_class,
-                                            std::string &guidance) {
+                                            std::string &guidance, bool is_chamfer = false,
+                                            bool propagate_chain = false) {
     if (failure_class != "kernel_rejected" || !guidance.empty() || !edge_diags.is_array())
         return;
     for (const auto &ed : edge_diags) {
@@ -151,16 +152,127 @@ inline void append_adjacent_fillet_guidance(const J &edge_diags, const std::stri
                 continue;
             const std::string tname = sf.value("type_name", std::string(""));
             if (tname == "fillet" || tname == "torus") {
-                guidance = "Edge borders an existing round/fillet surface (" + tname +
-                           "); try reducing the requested radius below the neighboring blend "
-                           "clearance or applying the larger radius first.";
+                guidance = std::string(is_chamfer ? "Chamfer" : "Edge") +
+                           " borders an existing round/fillet surface (" + tname +
+                           "); try reducing the requested " +
+                           (is_chamfer ? "chamfer size" : "radius") +
+                           " below the neighboring blend clearance or applying the larger "
+                           "blend first" +
+                           (is_chamfer ? ", or cutting the bevel directly via revolve(mode='cut') "
+                                         "/ extrude(mode='cut')."
+                                       : ".");
                 return;
             }
         }
     }
+    if (is_chamfer) {
+        bool has_tangent_neighbor = false;
+        for (const auto &ed : edge_diags) {
+            if (!ed.is_object())
+                continue;
+            for (const char *vk : {"start_vertex", "end_vertex"}) {
+                if (ed.contains(vk) && ed[vk].is_object() &&
+                    ed[vk].contains("tangent_adjacent_edge_ids") &&
+                    ed[vk]["tangent_adjacent_edge_ids"].is_array() &&
+                    !ed[vk]["tangent_adjacent_edge_ids"].empty()) {
+                    has_tangent_neighbor = true;
+                    break;
+                }
+            }
+            if (has_tangent_neighbor)
+                break;
+        }
+        if (has_tangent_neighbor && !propagate_chain) {
+            guidance = "Chamfer failed with propagate='single' on an edge with tangent neighbors; "
+                       "retry with propagate='chain', or if tangent/fillet interference persists, "
+                       "model the bevel with revolve(mode='cut') or extrude(mode='cut').";
+        } else {
+            guidance = "Chamfer was rejected by Creo on this edge (check neighboring "
+                       "blends/fillets or tight clearance); try reducing chamfer size, switching "
+                       "propagate='chain', or cutting the bevel directly via revolve(mode='cut') "
+                       "/ extrude(mode='cut').";
+        }
+    }
 }
 
-inline J collect_feasibility_warnings(const J &edge_diags, double req_size) {
+inline double compute_annular_step_width_mm(ProSurface srf, ProEdge ref_edge, double mm_scale) {
+    if (!srf || !ref_edge || mm_scale <= 0.0)
+        return -1.0;
+    ProSrftype stype = PRO_SRF_NONE;
+    if (ProSurfaceTypeGet(srf, &stype) != PRO_TK_NO_ERROR || stype != PRO_SRF_PLANE)
+        return -1.0;
+    ProGeomitemdata *rdata = nullptr;
+    if (ProEdgeDataGet(ref_edge, &rdata) != PRO_TK_NO_ERROR || !rdata)
+        return -1.0;
+    ProCurvedata *rcurve = rdata->data.p_curve_data;
+    ProEnttype rtype = PRO_ENT_NONE;
+    ProVector rv1 = {}, rv2 = {}, rorg = {};
+    double rs0 = 0.0, rs1 = 0.0, rrad = 0.0;
+    const bool r_is_arc =
+        rcurve && ProCurvedataTypeGet(rcurve, &rtype) == PRO_TK_NO_ERROR && rtype == PRO_ENT_ARC &&
+        ProArcdataGet(rcurve, rv1, rv2, rorg, &rs0, &rs1, &rrad) == PRO_TK_NO_ERROR;
+    ProGeomitemdataFree(&rdata);
+    if (!r_is_arc)
+        return -1.0;
+    struct AnnularCtx {
+        ProSurface srf = nullptr;
+        double cx = 0.0, cy = 0.0, cz = 0.0, r_ref = 0.0;
+        double tol = 0.01;
+        double min_delta = -1.0;
+    } ctx = {srf, rorg[0], rorg[1], rorg[2], rrad, 0.01 / mm_scale, -1.0};
+    ProSurfaceContourVisit(
+        srf,
+        [](ProContour cntr, ProError, ProAppData d) -> ProError {
+            auto *c0 = (AnnularCtx *)d;
+            ProContourEdgeVisit(
+                c0->srf, cntr,
+                [](ProEdge e, ProError, ProAppData d2) -> ProError {
+                    auto *c = (AnnularCtx *)d2;
+                    ProGeomitemdata *ed = nullptr;
+                    if (ProEdgeDataGet(e, &ed) != PRO_TK_NO_ERROR || !ed)
+                        return PRO_TK_NO_ERROR;
+                    ProCurvedata *cv = ed->data.p_curve_data;
+                    ProEnttype ct = PRO_ENT_NONE;
+                    ProVector v1 = {}, v2 = {}, org = {};
+                    double s0 = 0.0, s1 = 0.0, rad = 0.0;
+                    const bool ok =
+                        cv && ProCurvedataTypeGet(cv, &ct) == PRO_TK_NO_ERROR &&
+                        ct == PRO_ENT_ARC &&
+                        ProArcdataGet(cv, v1, v2, org, &s0, &s1, &rad) == PRO_TK_NO_ERROR;
+                    ProGeomitemdataFree(&ed);
+                    if (!ok)
+                        return PRO_TK_NO_ERROR;
+                    if (std::fabs(org[0] - c->cx) <= c->tol &&
+                        std::fabs(org[1] - c->cy) <= c->tol &&
+                        std::fabs(org[2] - c->cz) <= c->tol) {
+                        const double dr = std::fabs(rad - c->r_ref);
+                        if (dr > c->tol && (c->min_delta < 0.0 || dr < c->min_delta))
+                            c->min_delta = dr;
+                    }
+                    return PRO_TK_NO_ERROR;
+                },
+                nullptr, d);
+            return PRO_TK_NO_ERROR;
+        },
+        nullptr, &ctx);
+    return ctx.min_delta > 0.0 ? ctx.min_delta * mm_scale : -1.0;
+}
+
+inline J build_empty_filter_skip_result(const J &edge_filter_receipts, int skipped_filter_count) {
+    return {{"degraded", true},
+            {"on_reference_failure", "skip_failed"},
+            {"degradation_reason", "edge_filter_matched_zero_edges_skipped"},
+            {"applied_feature_count", 0},
+            {"created_reference_count", 0},
+            {"skipped_reference_count", skipped_filter_count},
+            {"created_surface_count", 0},
+            {"created_surface_area_mm2", 0.0},
+            {"per_edge", J::array()},
+            {"edge_filter_matches", edge_filter_receipts}};
+}
+
+inline J collect_feasibility_warnings(const J &edge_diags, double req_size,
+                                      bool is_chamfer = false) {
     J warnings = J::array();
     for (const auto &ed : edge_diags) {
         const int eid = ed.value("edge_id", -1);
@@ -196,12 +308,20 @@ inline J collect_feasibility_warnings(const J &edge_diags, double req_size) {
         }
         if (min_adj > 0.0 && req_size >= min_adj) {
             J warn = {{"edge_id", eid},
-                      {"kind", "radius_exceeds_adjacent_edge"},
+                      {"kind", (is_chamfer && is_concave) ? "concave_chamfer_exceeds_adjacent_edge"
+                                                          : "radius_exceeds_adjacent_edge"},
                       {"requested_size_mm", req_size},
                       {"min_adjacent_edge_mm", min_adj},
                       {"limiting_geometry_mm", min_adj},
                       {"max_feasible_size_mm", conservative_max_feasible_size_mm(min_adj)}};
-            if (is_concave) {
+            if (is_concave && is_chamfer) {
+                warn["advisory"] = false;
+                warn["severity"] = "warning";
+                warn["note"] =
+                    "Concave chamfer exceeding the adjacent step width can silently extend into "
+                    "an unintended distorted cone in Creo (unlike SolidWorks); model the "
+                    "transition with revolve(mode='add') or reduce size below step width.";
+            } else if (is_concave) {
                 warn["advisory"] = true;
                 warn["severity"] = "info";
                 warn["note"] = "Concave fillet adds material and may succeed even when R >= "
@@ -217,12 +337,21 @@ inline J collect_feasibility_warnings(const J &edge_diags, double req_size) {
                     if (w > 0.0 && req_size > w * 1.05) {
                         J warn = {{"edge_id", eid},
                                   {"surface_id", sf.value("id", -1)},
-                                  {"kind", "radius_exceeds_adjacent_surface_width"},
+                                  {"kind", (is_chamfer && is_concave)
+                                               ? "concave_chamfer_exceeds_step_width"
+                                               : "radius_exceeds_adjacent_surface_width"},
                                   {"requested_size_mm", req_size},
                                   {"approx_surface_width_mm", w},
                                   {"limiting_geometry_mm", w},
                                   {"max_feasible_size_mm", conservative_max_feasible_size_mm(w)}};
-                        if (is_concave) {
+                        if (is_concave && is_chamfer) {
+                            warn["advisory"] = false;
+                            warn["severity"] = "warning";
+                            warn["note"] = "Concave chamfer exceeding the adjacent step width can "
+                                           "silently extend into an unintended distorted cone in "
+                                           "Creo (unlike SolidWorks); model the transition with "
+                                           "revolve(mode='add') or reduce size below step width.";
+                        } else if (is_concave) {
                             warn["advisory"] = true;
                             warn["severity"] = "info";
                             warn["note"] = "Concave fillet adds material and may succeed even "

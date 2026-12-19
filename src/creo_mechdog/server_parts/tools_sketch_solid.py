@@ -626,7 +626,7 @@ async def creo_chamfer(
     size: float | None = None,
     chamfer_type: Literal["equal_distance", "distance_angle", "d1_d2"] = "equal_distance",
     angle_deg: float | None = None,
-    angle_reference: dict[str, Any] | None = None,
+    angle_reference: dict[str, Any] | str | None = None,
     distance_1: float | None = None,
     distance_2: float | None = None,
     reference_surface: Annotated[

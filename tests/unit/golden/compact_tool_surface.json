@@ -224,7 +224,7 @@
       "schema_sha256": "e3292f386263f813373ca5bbb326f8feebeed3e6a32c3134f03401b86fab9963"
     },
     {
-      "description_sha256": "cc7cd059b6b541914ca3e2fbec81944481e19b23baa1d4bd0201b00baa0f8f47",
+      "description_sha256": "12cf0438a5b99628fc55c87c016ea6a8595cbebe3dd51e7cb691424cda3f36c4",
       "name": "creo_inspect_model",
       "property_names": [
         "model_id",
@@ -242,7 +242,7 @@
       "schema_sha256": "5978434144e57b1be1b675115666045eb2224aa212e992203e3eb15d938b16f0"
     },
     {
-      "description_sha256": "c5ee57245dba4ccd312c0851fcf33dad60d8a93cd2b61306cac5f2d481dcd04d",
+      "description_sha256": "b1006d354f8a9343740f8c172c3d78bb66848402b510ccb2dc43062f96bb22b9",
       "name": "creo_export_model",
       "property_names": [
         "model_id",

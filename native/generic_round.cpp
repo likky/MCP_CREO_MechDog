@@ -359,7 +359,12 @@ J diagnose_round_edges(const J &refs, double mm_scale, size_t max_edges) {
                     if (ProSurfaceAreaEval(pair_s[k], &area) == PRO_TK_NO_ERROR && area >= 0.0) {
                         const double area_mm2 = area * mm_scale * mm_scale;
                         srec["area_mm2"] = area_mm2;
-                        if (len > 0.0 && mm_scale > 0.0) {
+                        const double radial_step_mm =
+                            round_preview::compute_annular_step_width_mm(pair_s[k], edge, mm_scale);
+                        if (radial_step_mm > 0.0) {
+                            srec["radial_step_width_mm"] = radial_step_mm;
+                            srec["approx_width_mm"] = radial_step_mm;
+                        } else if (len > 0.0 && mm_scale > 0.0) {
                             const double edge_len_mm = len * mm_scale;
                             if (edge_len_mm > 1e-6)
                                 srec["approx_width_mm"] = area_mm2 / edge_len_mm;
@@ -664,6 +669,13 @@ J generic_round(const J &op, bool chamfer) {
                     has_selector = true;
         }
     }
+    const std::string on_ref_fail = op.value("on_reference_failure", std::string("fail_all"));
+    if (on_ref_fail != "fail_all" && on_ref_fail != "skip_failed")
+        throw std::runtime_error("round/chamfer on_reference_failure must be 'fail_all' or "
+                                 "'skip_failed' (got '" +
+                                 on_ref_fail + "')");
+    const bool skip_failed = on_ref_fail == "skip_failed";
+    int skipped_empty_filters = 0;
     J resolved_refs = J::array();
     J edge_filter_receipts = J::array();
     {
@@ -703,6 +715,11 @@ J generic_round(const J &op, bool chamfer) {
                 } catch (const std::exception &ex) {
                     if (filter_diag.is_object())
                         edge_filter_receipts.push_back(filter_diag);
+                    if (skip_failed && filter_diag.is_object() &&
+                        filter_diag.value("matched_count", -1) == 0) {
+                        skipped_empty_filters++;
+                        continue;
+                    }
                     stage_operation_result({{"edge_filter_matches", edge_filter_receipts}});
                     throw;
                 }
@@ -806,16 +823,14 @@ J generic_round(const J &op, bool chamfer) {
     const bool two_distance_chamfer = chamfer && op.contains("distance_1");
     const bool curvature_continuous = !chamfer && op.value("curvature_continuous", false);
     const bool propagate_chain = chamfer && op.value("propagate", "single") == "chain";
-    const std::string reference_mode = op.value("reference_mode", std::string("single_feature"));
-    // FEAT-130: skip_failed keeps individually viable references instead of rolling the
-    // whole op back when one reference fails; fail_all (default) preserves old behavior.
-    const std::string on_ref_fail = op.value("on_reference_failure", std::string("fail_all"));
-    if (on_ref_fail != "fail_all" && on_ref_fail != "skip_failed") {
-        throw std::runtime_error("round/chamfer on_reference_failure must be 'fail_all' or "
-                                 "'skip_failed' (got '" +
-                                 on_ref_fail + "')");
+    if (resolved_refs.empty() && skip_failed && skipped_empty_filters > 0 &&
+        !op.value("dry_run", false)) {
+        J skipped = round_preview::build_empty_filter_skip_result(edge_filter_receipts,
+                                                                  skipped_empty_filters);
+        stage_operation_result({{"round_degradation", skipped}});
+        return skipped;
     }
-    const bool skip_failed = on_ref_fail == "skip_failed";
+    const std::string reference_mode = op.value("reference_mode", std::string("single_feature"));
     const bool multi_ref = resolved_refs.size() > 1;
     const MillimeterScale rnd_scale =
         length_scale_to_mm((ProMdl)board, inspect_length_units(board));
@@ -887,6 +902,8 @@ J generic_round(const J &op, bool chamfer) {
                 const J *face_spec;
                 if (two_distance_chamfer && refs.contains("reference_surface"))
                     face_spec = &refs.at("reference_surface");
+                else if (angle_chamfer && refs.contains("angle_reference"))
+                    face_spec = &refs.at("angle_reference");
                 else
                     face_spec = &op.at(angle_chamfer ? "angle_reference" : "reference_surface");
                 // FEAT-180: a plane form is disambiguated against the set edge's
@@ -1368,7 +1385,8 @@ J generic_round(const J &op, bool chamfer) {
                     diag["max_feasible_size_mm"] = surf_max_est;
                 }
             }
-            round_preview::append_adjacent_fillet_guidance(edge_diags, failure_class, guidance);
+            round_preview::append_adjacent_fillet_guidance(edge_diags, failure_class, guidance,
+                                                           chamfer, propagate_chain);
             diag["failure_class"] = failure_class;
             if (!guidance.empty())
                 diag["guidance"] = guidance;

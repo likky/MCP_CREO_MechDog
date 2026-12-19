@@ -461,7 +461,14 @@ class RevolveOp(StrictModel):
     angle_rad: Annotated[float | None, Field(default=None, exclude=True)] = None
     angle_clamped_from_deg: float | None = None
     mode: Literal["add", "cut", "surface"] = "add"
-    direction: Literal["positive", "negative", "symmetric"] = "positive"
+    direction: Literal["positive", "negative", "symmetric"] = Field(
+        default="positive",
+        description=(
+            "Sweep direction relative to the sketch plane's +normal (NOT the right-hand rule "
+            "around the revolve axis): 'positive' sweeps toward +normal, 'negative' toward "
+            "-normal, 'symmetric' sweeps angle/2 on both sides."
+        ),
+    )
     axis: RevolveAxis | None = None
     new_body: bool = False
     thin: float | None = Field(default=None, gt=0)
@@ -894,6 +901,53 @@ def _normalize_chamfer_reference_surface(value: Any, where: str, selector_path: 
     return value
 
 
+def _normalize_chamfer_angle_reference(value: Any, where: str, selector_path: str) -> Any:
+    """Normalize one distance_angle chamfer reference (operation level or per set).
+
+    Accepts ``'auto_planar_neighbor'`` (shorthand or dict with optional ``prefer`` /
+    ``prefer_normal``) so multi-face angle chamfers can resolve each edge's own planar
+    neighbor without hard-coding face IDs.
+    """
+    if isinstance(value, str):
+        if value.strip() == "auto_planar_neighbor":
+            return {"kind": "auto_planar_neighbor"}
+        raise ValueError(f"{where} string shorthand must be 'auto_planar_neighbor' (got {value!r})")
+    if isinstance(value, dict) and value.get("kind") == "auto_planar_neighbor":
+        allowed = {"kind", "prefer", "prefer_normal"}
+        extra = set(value) - allowed
+        if extra:
+            raise ValueError(f"{where} auto_planar_neighbor got unknown key(s): {sorted(extra)}")
+        normalized: dict[str, Any] = {"kind": "auto_planar_neighbor"}
+        prefer = value.get("prefer")
+        if prefer is not None:
+            if prefer not in ("planar", "largest_area", "smallest_area"):
+                raise ValueError(
+                    f"{where} auto_planar_neighbor prefer must be 'planar', 'largest_area', or "
+                    f"'smallest_area' (got {prefer!r})"
+                )
+            normalized["prefer"] = prefer
+        prefer_normal = value.get("prefer_normal")
+        if prefer_normal is not None:
+            if (
+                not isinstance(prefer_normal, (list, tuple))
+                or len(prefer_normal) != 3
+                or any(
+                    isinstance(c, bool) or not isinstance(c, (int, float)) or not math.isfinite(c)
+                    for c in prefer_normal
+                )
+            ):
+                raise ValueError(
+                    f"{where} auto_planar_neighbor prefer_normal must be 3 finite numbers [nx,ny,nz]"
+                )
+            nx, ny, nz = (float(c) for c in prefer_normal)
+            norm = math.sqrt(nx * nx + ny * ny + nz * nz)
+            if norm <= 1e-12:
+                raise ValueError(f"{where} auto_planar_neighbor prefer_normal cannot be zero")
+            normalized["prefer_normal"] = [nx / norm, ny / norm, nz / norm]
+        return normalized
+    return _normalize_chamfer_reference_surface(value, where, selector_path)
+
+
 class ChamferOp(StrictModel):
     """Equal-distance, distance-angle and explicitly referenced two-distance chamfers.
 
@@ -958,12 +1012,15 @@ class ChamferOp(StrictModel):
         ),
     ]
     angle_reference: Annotated[
-        dict[str, Any] | None,
+        dict[str, Any] | str | None,
         Field(
             default=None,
             description="Surface the angle is measured from and the leg distance is taken on "
-            "(distance_angle only); a face reference such as {kind:'surface',id:N} or a "
-            "geometry_selector targeting a surface",
+            "(distance_angle only); a face reference such as {kind:'surface',id:N}, a "
+            "geometry_selector targeting a surface, or 'auto_planar_neighbor' "
+            "({kind:'auto_planar_neighbor', prefer?:'largest_area'|'smallest_area'|'planar', "
+            "prefer_normal?:[nx,ny,nz]}). FEAT-189: with reference_mode='sequential' each "
+            "reference set may carry its own 'angle_reference' key (this field is the fallback).",
         ),
     ]
     distance_1: Annotated[
@@ -1012,10 +1069,11 @@ class ChamferOp(StrictModel):
                 "(default) creates one chamfer feature with all sets; 'sequential' creates one "
                 "chamfer feature per reference in order, avoiding cross-set interaction conflicts "
                 "while keeping atomic rollback if any reference fails. 'batch' is accepted as an "
-                "alias of 'single_feature'. FEAT-177: per-set reference_surface keys are applied "
-                "with 'sequential' only (one chamfer feature per reference, each writing its own "
+                "alias of 'single_feature'. FEAT-177 / FEAT-189: per-set reference_surface "
+                "(d1_d2) and per-set angle_reference (distance_angle) keys are applied with "
+                "'sequential' only (one chamfer feature per reference, each writing its own "
                 "PRO_E_RNDCH_REFERENCE_SURFACE); outside 'sequential' they are refused and the "
-                "operation-level reference_surface is shared by all sets."
+                "operation-level field is shared by all sets."
             ),
         ),
     ] = None
@@ -1024,10 +1082,10 @@ class ChamferOp(StrictModel):
         Field(
             default=None,
             description=(
-                "FEAT-130: 'fail_all' (default) rolls the whole op back when any reference "
-                "fails. 'skip_failed' keeps every reference that regenerates on its own and "
-                "reports the failures: the op result carries degraded=true, "
-                "skipped_reference_count and failed_references (per-edge salvage features)."
+                "FEAT-130 / BUG-315: 'fail_all' (default) rolls the whole op back when any "
+                "reference fails. 'skip_failed' skips zero-match edge_filter entries cleanly, "
+                "keeps every reference that regenerates on its own, and reports degraded=true, "
+                "skipped_reference_count and failed_references."
             ),
         ),
     ] = None
@@ -1101,28 +1159,54 @@ class ChamferOp(StrictModel):
                     raise ValueError("chamfer_type='distance_angle' requires angle_deg")
                 if not 0 < self.angle_deg < 180:
                     raise ValueError("angle_deg must be between 0 and 180 degrees")
-                if self.angle_reference is None:
+                # FEAT-189: mirror FEAT-177 per-set surface support for distance_angle.
+                per_set_angle = [
+                    (index, reference)
+                    for index, reference in enumerate(self.references)
+                    if isinstance(reference, dict) and reference.get("angle_reference") is not None
+                ]
+                if per_set_angle and self.reference_mode != "sequential":
                     raise ValueError(
-                        "chamfer_type='distance_angle' requires angle_reference: the face the "
-                        "angle is measured from and the leg distance is taken on"
+                        "chamfer per-set angle_reference is applied with "
+                        "reference_mode='sequential' only (one chamfer feature per reference, "
+                        "each writing its own PRO_E_RNDCH_REFERENCE_SURFACE); set "
+                        "reference_mode='sequential', or move angle_reference to the operation "
+                        "level so a single_feature chamfer shares it"
                     )
-                if (
-                    isinstance(self.angle_reference, dict)
-                    and self.angle_reference.get("kind")
-                    == geometry_selectors.GEOMETRY_SELECTOR_KIND
-                ):
-                    normalized = geometry_selectors.validate_geometry_selector(
-                        self.angle_reference, "surface"
+                for index, reference in per_set_angle:
+                    self.references[index] = {
+                        **reference,
+                        "angle_reference": _normalize_chamfer_angle_reference(
+                            reference["angle_reference"],
+                            f"{self.op}.references[{index}].angle_reference",
+                            f"{self.op}.references[{index}].angle_reference",
+                        ),
+                    }
+                if self.angle_reference is not None:
+                    self.angle_reference = _normalize_chamfer_angle_reference(
+                        self.angle_reference,
+                        "chamfer angle_reference",
+                        "surface",
                     )
-                    if normalized["target"] != "surface":
+                else:
+                    missing = [
+                        index
+                        for index, reference in enumerate(self.references)
+                        if not isinstance(reference, dict)
+                        or reference.get("angle_reference") is None
+                    ]
+                    if not per_set_angle:
                         raise ValueError(
-                            "chamfer angle_reference geometry_selector must target a surface"
+                            "chamfer_type='distance_angle' requires angle_reference: the face the "
+                            "angle is measured from and the leg distance is taken on (or "
+                            "'auto_planar_neighbor' / per-set angle_reference in sequential mode)"
                         )
-                    if "coaxial" in normalized:
+                    if missing:
                         raise ValueError(
-                            "chamfer angle_reference cannot use coaxial='any'; it must name one face"
+                            "chamfer_type='distance_angle' has no operation-level angle_reference "
+                            f"and reference set(s) {missing} omit angle_reference; supply "
+                            "angle_reference on every set or add an operation-level fallback"
                         )
-                    self.angle_reference = normalized
             return self
         if self.size is not None or self.distance is not None:
             raise ValueError("chamfer_type='d1_d2' uses distance_1/distance_2, not size/distance")

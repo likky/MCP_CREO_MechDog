@@ -1,8 +1,8 @@
-# MCP_CREO_MechDog 0.90.0
+# MCP_CREO_MechDog 0.91.0
 
-![version](https://img.shields.io/badge/version-0.90.0-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey) ![python](https://img.shields.io/badge/python-3.12%2B-blue) ![Creo](https://img.shields.io/badge/Creo-9%20%2F%2010%20%2F%2012-orange) ![MCP](https://img.shields.io/badge/MCP-stdio-purple)
+![version](https://img.shields.io/badge/version-0.91.0-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey) ![python](https://img.shields.io/badge/python-3.12%2B-blue) ![Creo](https://img.shields.io/badge/Creo-9%20%2F%2010%20%2F%2012-orange) ![MCP](https://img.shields.io/badge/MCP-stdio-purple)
 
-当前正式版 **0.90.0**（2026-12-19 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。本版基于 23 份跨软件三维建模说明书的系统对照，交付 `BUG-312`、`FEAT-183`–`FEAT-186`：修复 `assembly_pattern` SO(3) 旋转合成并支持 `full_circle`/`skip_instances`，新增 `transform_13` 13 元组位姿直传与 `CHIRAL_MIRROR_TRANSFORM` 手性镜像诊断、弧形槽 `arc_slot`、`extrude.start_offset`、`axis_pattern.full_circle`、同计划 `revolve` 镜像、`creo_inspect_model` 按面型汇总 `surface_type_summary`，以及 3 篇新配方（共 14 篇）与建模 skill 装配/解析/特征三篇参考手册（[功能能力地图](docs/CAPABILITY_MATRIX.md)）。[版本说明](docs/release-notes/RELEASE_NOTES_0.90.0.md) · [GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.90.0)
+当前正式版 **0.91.0**（2026-12-19 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。本版汇总四旋翼与 H-845 斯图尔特平台 0.90.0 实机复建反馈，交付 `BUG-313`–`BUG-316`、`FEAT-187`–`FEAT-189`：补齐零去料诊断，修复圆角/内凹倒角预检符号、环形台阶真实径向宽度与超宽内凹倒角警告、`skip_failed` 跳过零匹配 `edge_filter` 及 `sequential` 去重对账，新增 `distance_angle` 倒角 `auto_planar_neighbor` 与逐边 `angle_reference`、`edges` 统一 `type_name`/`midpoint_mm`、`creo_inspect_model` `fields` 投影与 Creo 10 预览隐藏坐标系，并清理 `creo_capabilities` 类型泄露及修正 `creo-modeling` 手册（[功能能力地图](docs/CAPABILITY_MATRIX.md)）。[版本说明](docs/release-notes/RELEASE_NOTES_0.91.0.md) · [GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.91.0)
 
 > 让 AI 客户端通过 MCP，直接在 Creo Parametric 里创建**原生可编辑的参数化特征**——不是导出死网格，也不是脚本录屏模拟。
 

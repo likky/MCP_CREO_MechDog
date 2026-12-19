@@ -38,7 +38,8 @@ _COMPACT_DESCRIPTIONS: dict[str, str] = {
         "area, bounding_box_mm, counts, merged_counts). For full arrays set detail='full' with "
         "section ('features'|'surfaces'|'edges'|'bodies'|'components'|'component_bounds'|"
         "'component_cylindrical_axes'|...) and cursor pagination; supports near=[x,y,z]+limit, "
-        "label (features), surface_filter (surfaces), and include_extent (features)."
+        "label (features), surface_filter (surfaces), include_extent (features), and "
+        "fields=[...] (project keys when detail='full' with a section)."
     ),
     "creo_get_job": (
         "Read modeling progress or result without holding the Toolkit channel lock. detail: "
@@ -55,7 +56,8 @@ _COMPACT_DESCRIPTIONS: dict[str, str] = {
     "creo_export_model": (
         "Export a verified saved model to STEP, STL, IGES, JPEG, PDF, or native_bundle. "
         "stl_options accepts {chord_height_mm, angle_control}; jpeg_options accepts view "
-        "(isometric/iso/front/back/top/bottom/left/right or view_matrix), width_px/height_px "
+        "(isometric/iso/front/back/top/bottom/left/right or 3x3 row-major right-handed view_matrix "
+        "with v_screen = v_model * M: col0=right, col1=up, col2=to-camera), width_px/height_px "
         "(200-2400), fit ('default'|'tight'|'bbox'), zoom (0.1-20.0), and target_mm."
     ),
     "creo_get_mass_properties": (

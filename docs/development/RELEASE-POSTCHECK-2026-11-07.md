@@ -93,6 +93,17 @@
 
 发布提交 `dc986c12212d593b691cbce0583a15db614fcc83` 上运行 `tools/test_unit.py`（run_id `5cf29023dee14a4fa04d1dacb8a422ef`）共登记 5663 项，其中 14 项跳过，失败与错误均为 0；DEV-130 解压冒烟在 `tools/package.py` 内实跑（4 个 golden 快照套件从源码 ZIP 解压后通过）。`tools/check_release_records.py --version 0.86.0` 与 `--post-release` 均通过。
 
+## v0.91.0（2026-12-19，打包时点）
+
+交付 7 个条目（`BUG-313`、`BUG-314`、`BUG-315`、`BUG-316`、`FEAT-187`、`FEAT-188`、`FEAT-189`；公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）：强化零去料诊断，修复圆角/内凹倒角预检符号、环形台阶真实径向宽度与超宽内凹倒角警告、`skip_failed` 跳过零匹配 `edge_filter` 及 `sequential` 去重对账，新增 `distance_angle` 倒角 `auto_planar_neighbor`/逐边 `angle_reference`、`edges` 统一 `type_name`/`midpoint_mm`、`creo_inspect_model` `fields` 投影与 Creo 10 预览隐藏坐标系，清理 `creo_capabilities` 类型泄露并修正 `server.py`/`JpegOptions`/`summary_job` 与 `creo-modeling` 手册。[版本说明](../release-notes/RELEASE_NOTES_0.91.0.md) · [发布记录](../validation/RELEASE-0.91.0.md)
+
+- `MCP_CREO_MechDog-0.91.0-source.zip`
+- `MCP_CREO_MechDog-0.91.0-source.zip.sha256`
+- `MCP_CREO_MechDog-0.91.0-seed-library.zip`
+- `MCP_CREO_MechDog-0.91.0-seed-library.zip.sha256`
+
+种子包 SHA256 为 `0a5905fc138beac187136e2b8694a2e96ff919bb3819ce22b7d3fa1f94b8365f`（种子库内容未变更，仅种子清单版本随 0.91.0 对齐），12 枚种子共 30 个文件，两次独立构包一致。源码包与种子包的摘要分别位于同名 sidecar。发布后执行，当前未验证。[GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.91.0)
+
 ## v0.90.0（2026-12-19，打包时点）
 
 交付 5 个条目（`BUG-312`、`FEAT-183`、`FEAT-184`、`FEAT-185`、`FEAT-186`；公开工具 130 / 默认 compact 20，内置种子 12 枚）：基于 23 份跨软件三维建模说明书的系统对照，修复 `assembly_pattern` SO(3) 旋转合成并补 `full_circle`/`total_angle_deg`/`skip_instances`，新增 `transform_13` 13 元组位姿直传与 `CHIRAL_MIRROR_TRANSFORM` 手性诊断、`arc_slot` 弧形槽、`extrude.start_offset`、`axis_pattern.full_circle`、同计划 `revolve` 镜像、`creo_inspect_model` 按面型汇总 `surface_type_summary`（含 `ProSrftype` 枚举解码），以及 3 篇新配方（11→14）与 `creo-modeling` 三篇参考手册。[版本说明](../release-notes/RELEASE_NOTES_0.90.0.md) · [发布记录](../validation/RELEASE-0.90.0.md)

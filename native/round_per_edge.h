@@ -513,11 +513,10 @@ static J build_round_precheck_metrics(const J &edge_diags,
     if (req_size > 0.0 && non_tangent_len_mm > 0.0) {
         // Circular fillet cross-section = (1 - pi/4) * R^2; 45-deg chamfer = 0.5 * d^2.
         const double factor = is_chamfer ? 0.5 : (1.0 - 0.7853981633974483);
-        const double est_delta = is_chamfer ? -(factor * req_size * req_size * non_tangent_len_mm)
-                                            : (factor * req_size * req_size *
-                                               (concave_len_mm - convex_len_mm - unknown_len_mm));
+        const double est_delta =
+            factor * req_size * req_size * (concave_len_mm - convex_len_mm - unknown_len_mm);
         const double mag = factor * req_size * req_size * non_tangent_len_mm;
-        const bool mixed = !is_chamfer && convex_count > 0 && concave_count > 0;
+        const bool mixed = convex_count > 0 && concave_count > 0;
         const double lo = std::min(est_delta * 0.65, est_delta * 1.35) - (mixed ? 0.25 * mag : 0.0);
         const double hi = std::max(est_delta * 0.65, est_delta * 1.35) + (mixed ? 0.25 * mag : 0.0);
         out["estimated_material_delta_mm3"] = est_delta;
@@ -648,7 +647,7 @@ static J build_round_dry_run_preview(const J &op, const J &resolved_refs,
                  {"duplicate_circle_pairs", round_preview::detect_duplicate_circle_pairs(
                                                 resolved_refs, preview_scale, preview_mm_scale)},
                  {"radius_feasibility_warnings",
-                  round_preview::collect_feasibility_warnings(full_diags, req_size)}};
+                  round_preview::collect_feasibility_warnings(full_diags, req_size, chamfer)}};
     if (req_size > 0.0)
         preview["size"] = req_size;
     if (!edge_filter_receipts.empty())

@@ -71,6 +71,105 @@ ProSelection resolve_plane_reference_within(const J &r, const std::vector<int> &
 // front face separated by a cavity). Non-plane forms and sets without a single
 // edge keep the global resolve() behaviour unchanged.
 ProSelection resolve_chamfer_reference_surface(const J &face_spec, const J &set) {
+    // FEAT-189: auto_planar_neighbor selects a planar face adjacent to the set edge
+    // (for multi-face distance_angle chamfers such as hexagonal/radial arrays).
+    const bool auto_planar =
+        (face_spec.is_string() && face_spec.get<std::string>() == "auto_planar_neighbor") ||
+        (face_spec.is_object() && face_spec.value("kind", "") == "auto_planar_neighbor");
+    if (auto_planar) {
+        if (!set.is_object() || !set.contains("edge"))
+            throw std::runtime_error(
+                "auto_planar_neighbor requires a single edge reference per chamfer set");
+        ProSelection edge_sel = resolve(set.at("edge"));
+        ProModelitem mi = {};
+        ProError code = ProSelectionModelitemGet(edge_sel, &mi);
+        ProSelectionFree(&edge_sel);
+        if (code != PRO_TK_NO_ERROR || mi.type != PRO_EDGE)
+            throw std::runtime_error(
+                "auto_planar_neighbor could not resolve set edge to a ProEdge");
+        ProEdge edge = nullptr;
+        if (ProEdgeInit((ProSolid)board, mi.id, &edge) != PRO_TK_NO_ERROR)
+            throw std::runtime_error("auto_planar_neighbor ProEdgeInit failed for edge " +
+                                     std::to_string(mi.id));
+        ProEdge next1 = nullptr, next2 = nullptr;
+        ProSurface face1 = nullptr, face2 = nullptr;
+        if (ProEdgeNeighborsGet(edge, &next1, &next2, &face1, &face2) != PRO_TK_NO_ERROR)
+            throw std::runtime_error("auto_planar_neighbor ProEdgeNeighborsGet failed for edge " +
+                                     std::to_string(mi.id));
+        const bool has_prefer_normal =
+            face_spec.is_object() && face_spec.contains("prefer_normal") &&
+            face_spec["prefer_normal"].is_array() && face_spec["prefer_normal"].size() == 3;
+        const V want_n =
+            has_prefer_normal ? normalized(vec(face_spec["prefer_normal"])) : V{0.0, 0.0, 0.0};
+        const std::string prefer = face_spec.is_object()
+                                       ? face_spec.value("prefer", std::string("largest_area"))
+                                       : std::string("largest_area");
+        struct PlanarCand {
+            int sid = -1;
+            double area = 0.0;
+            double normal_score = 0.0;
+        };
+        std::vector<PlanarCand> candidates;
+        for (ProSurface surface : {face1, face2}) {
+            if (!surface)
+                continue;
+            int sid = -1;
+            if (ProSurfaceIdGet(surface, &sid) != PRO_TK_NO_ERROR || sid < 0)
+                continue;
+            ProGeomitemdata *data = nullptr;
+            if (ProSurfaceDataGet(surface, &data) != PRO_TK_NO_ERROR || !data)
+                continue;
+            const bool is_plane =
+                data->data.p_surface_data && data->data.p_surface_data->type == PRO_SRF_PLANE;
+            double nscore = 0.0;
+            if (is_plane && has_prefer_normal) {
+                const auto &pl = data->data.p_surface_data->srf_shape.plane;
+                V n = normalized({pl.e3[0], pl.e3[1], pl.e3[2]});
+                if (data->data.p_surface_data->orient == PRO_SURF_ORIENT_IN)
+                    n = scale(n, -1.0);
+                nscore = dot(n, want_n);
+            }
+            ProGeomitemdataFree(&data);
+            if (!is_plane)
+                continue;
+            double area = 0.0;
+            if (ProSurfaceAreaEval(surface, &area) != PRO_TK_NO_ERROR || !std::isfinite(area) ||
+                area < 0.0)
+                area = 0.0;
+            candidates.push_back({sid, area, nscore});
+        }
+        if (candidates.empty())
+            throw std::runtime_error("auto_planar_neighbor found no planar face adjacent to edge " +
+                                     std::to_string(mi.id));
+        auto best = candidates.front();
+        for (size_t i = 1; i < candidates.size(); ++i) {
+            const auto &c = candidates[i];
+            bool better = false;
+            if (has_prefer_normal) {
+                if (c.normal_score > best.normal_score + 1e-6)
+                    better = true;
+                else if (std::fabs(c.normal_score - best.normal_score) <= 1e-6) {
+                    if (c.area > best.area + 1e-9)
+                        better = true;
+                    else if (std::fabs(c.area - best.area) <= 1e-9 && c.sid < best.sid)
+                        better = true;
+                }
+            } else if (prefer == "smallest_area") {
+                if (c.area < best.area - 1e-9)
+                    better = true;
+                else if (std::fabs(c.area - best.area) <= 1e-9 && c.sid < best.sid)
+                    better = true;
+            } else {
+                if (c.area > best.area + 1e-9)
+                    better = true;
+                else if (std::fabs(c.area - best.area) <= 1e-9 && c.sid < best.sid)
+                    better = true;
+            }
+            if (better)
+                best = c;
+        }
+        return selection(best.sid, PRO_SURFACE);
+    }
     const bool plane_form = face_spec.is_object() && face_spec.value("kind", "") == "plane" &&
                             !face_spec.contains("id") && !face_spec.contains("label");
     if (!plane_form || !set.is_object() || !set.contains("edge"))

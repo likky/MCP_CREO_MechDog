@@ -145,7 +145,7 @@ async def run(args: argparse.Namespace) -> dict:
             params, mode="legacy" if args.classic else "auto", read_timeout_seconds=15
         ) as client:
             report["instructions"] = client.instructions
-            assert "creo_check_update" in client.instructions
+            assert "creo_startup_status" in client.instructions
             assert "once per latest_version" in client.instructions
             tools = (await client.list_tools()).tools
             report["tool_count"] = len(tools)

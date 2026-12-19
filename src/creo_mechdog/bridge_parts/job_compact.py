@@ -246,6 +246,8 @@ def compact_job(runtime: BridgeRuntime, manifest: dict, sections: list[str] | No
 SUMMARY_RESULT_KEYS = (
     "success",
     "part_file",
+    "preview_file",
+    "preview_status",
     "sha256",
     "saved_file_reloaded_and_verified",
     "volume_mm3",

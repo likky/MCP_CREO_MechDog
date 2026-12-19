@@ -975,6 +975,13 @@ def validate_operations(operations: list[dict]) -> list[dict]:
                     geometry_selectors.validate_semantic_ref(x, path)
                 elif k == geometry_selectors.EDGE_FILTER_KIND:
                     geometry_selectors.validate_edge_filter(x, path)
+                elif k == "auto_planar_neighbor":
+                    # FEAT-189: chamfer distance_angle per-edge planar neighbor resolver.
+                    if not path.endswith(".angle_reference"):
+                        raise ValueError(
+                            f"{path}: reference kind 'auto_planar_neighbor' is only supported in "
+                            "chamfer angle_reference"
+                        )
                 elif k in ("cylinder", "surface_filter"):
                     # FEAT-145: geometric multi-face selectors for shell.remove_surfaces
                     # (automatically captures split half-cylinders in Creo).

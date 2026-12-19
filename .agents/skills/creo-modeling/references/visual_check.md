@@ -1,6 +1,6 @@
 # 建模后视觉与几何自检清单
 
-面向上游 AI 调用端：画完自己看图纠偏，按「先软件契约 → 再几何锚点 → 再看多视角图 → 最后查局部」闭环，不靠猜。基线 0.89.0（含 `FEAT-182` 视觉自检闭环、`FEAT-137` `offset:limit` 分页与 56 个 Creo 10 黑盒场景经验）。参数以工具 schema 与 `creo_get_recipe` 为准。
+面向上游 AI 调用端：画完自己看图纠偏，按「先软件契约 → 再几何锚点 → 再看多视角图 → 最后查局部」闭环，不靠猜。基线 0.91.0（含 `FEAT-182`/`FEAT-187`/`FEAT-189`/`BUG-316` 视觉自检闭环、字段投影与 `view_matrix` 列向量约定修正）。参数以工具 schema 与 `creo_get_recipe` 为准。
 
 ## 0. 一轮自检的固定顺序
 
@@ -35,12 +35,13 @@
   - `status="failed"` 时看 `failed_step` / `failed_code`，不要继续把它当“图没生成”忽略；
   - 只读预览会自动隐藏基准并恢复，核对 `datum_display.hide_status="hidden"` 与 `restore_status="restored"`；用 `view_matrix` 时核对 `view_matrix_matches=true`。
 - **只读预览隐藏基准与坐标系（`FEAT-187`）**：Creo 10 中旧选项 `DISPLAY_COORDINATE_SYS` 不控制默认坐标系三角架显示；原生预览已补齐 Creo 10 实际配置项（`DISPLAY_COORD_SYS`、`DISPLAY_COORD_SYS_TAGS`、`DISPLAY_PLANES`、`DISPLAY_AXES`、`DISPLAY_POINTS`、`SPIN_CENTER_DISPLAY` 等），核对 `datum_display.hide_status="hidden"` 与 `restore_status="restored"`，并实际看图确认无遮挡。
-- **Y-up 模型视角映射提醒**：Creo 默认世界系按 Z-up 解读 `front`/`top`/`left`/`right` 预设视角；当规格书为 **Y-up**（如四旋翼机身顶面在 `+Y`、翼展在 XZ 平面）时，预设 `top` 拍到的是侧视（看 XY 面），预设 `front` 拍到的是正/仰视。需要严格 Y-up 视图时，直接传自定义 `jpeg_options.view_matrix`（3×3 行主序右手正交矩阵，`v_screen = v_model * M`）：
+- **Y-up 模型视角映射提醒**：Creo 默认世界系按 Z-up 解读 `front`/`top`/`left`/`right` 预设视角；当规格书为 **Y-up**（如四旋翼机身/斯图尔特平台顶面在 `+Y`、水平面在 XZ）时，预设 `top` 拍到的是侧视（看 XY 面），预设 `front` 拍到的是仰/俯视。需要严格 Y-up 视图时，直接传自定义 `jpeg_options.view_matrix`（3×3 行主序右手正交矩阵，`v_screen = v_model * M`：**第 0 列 = 屏幕右、第 1 列 = 屏幕上、第 2 列 = 朝向镜头**）：
   | 期望 Y-up 视图 | 推荐 `view_matrix` | 说明 |
   |---|---|---|
-  | 俯视（看 XZ 平面，`+Y` 朝镜头） | `[[1,0,0],[0,0,-1],[0,1,0]]` | 屏幕右 `+X`、上 `-Z` |
+  | 俯视（看 XZ 平面，`+Y` 朝镜头） | `[[1,0,0],[0,0,1],[0,-1,0]]` | 屏幕右 `+X`、上 `-Z` |
   | 前视（看 XY 平面，`+Z` 朝镜头） | `[[1,0,0],[0,1,0],[0,0,1]]` | 屏幕右 `+X`、上 `+Y` |
-  | 右视（看 YZ 平面，`+X` 朝镜头） | `[[0,0,-1],[0,1,0],[1,0,0]]` | 屏幕右 `-Z`、上 `+Y` |
+  | 右视（看 YZ 平面，`+X` 朝镜头） | `[[0,0,1],[0,1,0],[-1,0,0]]` | 屏幕右 `-Z`、上 `+Y` |
+  > 传 `view_matrix` 时 `creo_export_model` 会省略默认 `"view":"isometric"` 回显，并以 `preview.requested_view="custom_matrix"` + `view_matrix_matches=true` 确认生效。
 - **严格串行**：单通道架构下一次只发一个 MCP 工具调用（包括多张只读 `creo_export_model`）；并行调用会被 `toolkit_busy` 拒绝。
 
 ## 2. 每个视角看什么
@@ -68,7 +69,7 @@
 | 逐特征范围 | `creo_inspect_model(detail="full", section="features", label="<label>", include_extent=true)` → `extent_mm`（按当前合并后的 owned surfaces；单步刚建完的局部包络看作业回执 `feature_extent_mm`） |
 | 孔位 / 圆柱面 | `creo_inspect_model(detail="full", section="surfaces", surface_filter={"type":"cylinder","radius_mm":R,"axis":[0,0,1],"axis_tolerance_deg":0.5})`；读 `axis_start_mm`/`axis_end_mm`/`axis_midpoint_mm`/`axis_span_mm`，不要用 `origin` 当孔心 |
 | 近距离找边/面 | `creo_inspect_model(detail="full", section="edges"|"surfaces", near=[x,y,z], max_distance_mm=...)` |
-| 查大边集（压缩载荷） | `creo_inspect_model(detail="full", section="edges", limit=200, fields=["id","type","length_mm","midpoint_mm"])`（`FEAT-187` 字段投影） |
+| 查大边集（压缩载荷） | `creo_inspect_model(detail="full", section="edges", limit=200, fields=["id","type_name","length_mm","midpoint_mm"])`（`FEAT-187`/`FEAT-189` 字段投影与统一边摘要） |
 | 质量/密度/惯量 | `creo_get_mass_properties(model_id, density_g_cm3=7.85)` → `volume_mm3`、`surface_area_mm2`、`mass_g`、`density_source`、`center_of_mass_mm`、`center_of_volume_mm`、`inertia.about_cg`/`principal_moments`；未指定密度且无材料时 `mass_g=null` 并给出 `mass_unavailable_reason`，不要假定质量 |
 | 实体内部/空腔/壁厚 | `creo_probe_points(model_id, points=[[x,y,z],...], direction=[0,0,1])` → `results[].inside_solid`、`on_boundary`、`material_intervals_mm` |
 | 装配干涉 | `creo_check_interference(model_id)` → `method`、`exact_check_available`、`has_interference`、`interference_count`、`total_interference_volume_mm3`、`interferences[].part_1/part_2`（`label`/`source_model_id`/`source_revision`/`label_state`） |

@@ -33,7 +33,9 @@
 
 ## 版本约定
 
-当前版本为 0.90.0（2026-12-19 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 `BUG-312`、`FEAT-183`–`FEAT-186`：基于 23 份跨软件三维建模说明书的系统对照，修复 `assembly_pattern` SO(3) 旋转合成并支持 `full_circle`/`total_angle_deg`/`skip_instances`，新增 `transform_13` 13 元组位姿直传与 `CHIRAL_MIRROR_TRANSFORM` 手性诊断、`arc_slot`、`extrude.start_offset`、`axis_pattern.full_circle`、同计划 `revolve` 镜像、`creo_inspect_model` 按面型汇总 `surface_type_summary`，以及 3 篇新配方（共 14 篇）与建模 skill 三篇参考手册。[版本说明](../release-notes/RELEASE_NOTES_0.90.0.md) · [发布记录](../validation/RELEASE-0.90.0.md)
+当前版本为 0.91.0（2026-12-19 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。交付 `BUG-313`–`BUG-316`、`FEAT-187`–`FEAT-189`：基于四旋翼与 H-845 斯图尔特平台 0.90.0 实机反馈，强化零去料诊断，修复圆角/内凹倒角预检符号、环形台阶径向宽度与超宽内凹倒角警告、`skip_failed` 跳过零匹配 `edge_filter` 及 `sequential` 去重对账，新增 `distance_angle` 倒角 `auto_planar_neighbor`/逐边 `angle_reference`、`edges` 统一 `type_name`/`midpoint_mm`、`creo_inspect_model` `fields` 投影与 Creo 10 预览隐藏坐标系，清理 `creo_capabilities` 类型泄露并修正 `server.py`/`JpegOptions`/`summary_job` 与 `creo-modeling` 手册。[版本说明](../release-notes/RELEASE_NOTES_0.91.0.md) · [发布记录](../validation/RELEASE-0.91.0.md)
+
+此前的 0.90.0（2026-12-19 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 `BUG-312`、`FEAT-183`–`FEAT-186`：基于 23 份跨软件三维建模说明书的系统对照，修复 `assembly_pattern` SO(3) 旋转合成并支持 `full_circle`/`total_angle_deg`/`skip_instances`，新增 `transform_13` 13 元组位姿直传与 `CHIRAL_MIRROR_TRANSFORM` 手性诊断、`arc_slot`、`extrude.start_offset`、`axis_pattern.full_circle`、同计划 `revolve` 镜像、`creo_inspect_model` 按面型汇总 `surface_type_summary`，以及 3 篇新配方（共 14 篇）与建模 skill 三篇参考手册。[版本说明](../release-notes/RELEASE_NOTES_0.90.0.md) · [发布记录](../validation/RELEASE-0.90.0.md)
 
 此前的 0.89.1（2026-12-18 PATCH，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 `BUG-311`：修复 0.89.0 `FEAT-113` 500 条目查询索引基准单测在普通 Windows 下的确定性耗时断言失败（改为读盘/索引解析计数确定性断言并增加 `CREO_MCP_ENFORCE_PERF_BENCH`/`CREO_MCP_SKIP_PERF_BENCH` 开关），优化 `query_index._scan_target_files` 延迟构造 `Path`，将 `test_feat113_query_index` 纳入 `CLEAN_TREE_SMOKE_MODULES` 解压冒烟，并同步开发/建模 skill。[版本说明](../release-notes/RELEASE_NOTES_0.89.1.md) · [发布记录](../validation/RELEASE-0.89.1.md)
 

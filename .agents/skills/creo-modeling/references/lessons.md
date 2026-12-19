@@ -166,4 +166,12 @@
 - **`round(dry_run=true)` 超过 10 边静默截断、凹圆角估算 `-ΔV` 符号反、同面圆弧误报 `half_thickness_warning`、`sequential` 少去重边** → `BUG-314` 已改为全边计算 `precheck`（前 10 条回显 + `edge_diagnostics_total`）、按 `edge_convexity` 正确区分凹 `+ΔV`/凸 `-ΔV`、区分同面圆弧 `same_face_tangent_warning` 与对向薄壁、`per_edge` 追加 `status:"deduplicated"`、`round_failure_summary` 直出 `failure_class`/`max_feasible_size_mm` → **已并入 round.md**
 - **十字纺锤大圆角与相邻小圆角避让**：P01 应先完成十字交线大凹圆角 `R177.8` 再叠方台/开槽；相邻已存在 `R2.54` 倒圆的棱边直接上 `R3.81` 易干涉失败，应先确认相邻面是否已有 `fillet`/`torus`（`BUG-314` 失败引导已自动提醒） → 0.90.0+ → 通用
 - **60+ 边分页载荷过大与 Creo 10 预览显示坐标系三角架** → `FEAT-187` 新增 `creo_inspect_model(detail="full", section=..., fields=[...])` 字段投影，并在 `native/preview.h` 补齐 `DISPLAY_COORD_SYS` 等真实 Creo 10 配置选项 → **已并入 round.md / visual_check.md**
-- **Y-up 零件/装配预设视角错位** → 传自定义 `jpeg_options.view_matrix` 获取严格 Y-up 俯/前/右视 → **已并入 visual_check.md**
+- **Y-up 零件/装配预设视角错位** → 传自定义 `jpeg_options.view_matrix` 获取严格 Y-up 俯/前/右视 → **已并入 visual_check.md**
+
+## 2026-12-19 · H-845 斯图尔特平台 v1.2 · 0.90.0 全机复建（BUG-315 / BUG-316 / FEAT-189）
+- **内凹台阶大倒角静默失真与预检符号反（P06 `n5` `d=21` on `18.5mm` 台阶，job `498d2042…`）** → `BUG-315` 已修复 `chamfer` 凹边 `+ΔV` 预检符号、新增 `concave_chamfer_exceeds_step_width` 警告；遇此提示改用 `revolve(mode="add")` 精确造锥台 → **已并入 round.md**
+- **耳座内缘倒角失败且无指引（P09 `n14`/`n15`）** → `BUG-315` 为 `chamfer` 失败补齐 `propagate='chain'` 与 `revolve/extrude(mode='cut')` 引导 → **已并入 round.md**
+- **跨多面 25° 倒角无法批处理（P07 `n23`/`n26` 60 条六角竖边）** → `FEAT-189` 新增 `distance_angle` 逐边 `angle_reference`（`sequential`）与 `angle_reference="auto_planar_neighbor"` → **已并入 round.md / features.md**
+- **`on_reference_failure="skip_failed"` 不跳过零匹配 `edge_filter`（P07 job `130ecca9…`）** → `BUG-315` 现直接跳过零匹配项并返回 `degraded=true` → **已并入 round.md**
+- **`revolve.direction` 在 `normal=[0,-1,0]` 解析平面与右手定则直觉相反（P09 job `62c67457…`）** → `positive` 沿草图平面 `+normal` 扫掠，非旋转轴右手定则 → **已并入 planes.md / features.md**
+- **`visual_check.md` 旧 Y-up `view_matrix` 示例俯/右视转置** → 0.91.0 已更正为按列排布的右/上/朝镜头矩阵（俯视 `[[1,0,0],[0,0,1],[0,-1,0]]`，右视 `[[0,0,1],[0,1,0],[-1,0,0]]`）→ **已并入 visual_check.md**

@@ -1,6 +1,6 @@
 # 常用特征与工艺配方索引（features）
 
-基线 0.90.0。覆盖 23 份说明书中高频出现的草图图元、实体特征、阵列、钣金与机械常用件写法。
+基线 0.91.0。覆盖 23 份说明书与 H-845 实机复建中高频出现的草图图元、实体特征、阵列、钣金与机械常用件写法。
 
 ## 草图高阶图元（Python 侧零歧义展开）
 
@@ -18,14 +18,14 @@
 
 - **偏移起始拉伸（0.90.0 `start_offset`）**：在 `extrude` 中传 `start_offset`（mm），沿草图平面正法向（`XY:+Z`、`YZ:+X`、`XZ:-Y`、解析平面 `+n`）平移起始平面后再拉伸，等价于 SolidWorks “Offset from sketch plane”，支持与 `direction="symmetric"` 组合。
 - **终止条件**：`blind`（可配 `depth2` / `depth2_type`）、`through_all`（仅 cut）、`to_next`、`to_surface`（配 `to_surface_ref`）。
-- **薄壁与拔模**：`extrude(thin=t, thin_side="both"|"side_one"|"side_two", draft_angle=deg)`（正值外张、负值内收）；`revolve` 同样支持 `thin`/`thin_side` 与 `angle`/`angle_rad`。
+- **薄壁与拔模**：`extrude(thin=t, thin_side="both"|"side_one"|"side_two", draft_angle=deg)`（正值外张、负值内收）；`revolve` 同样支持 `thin`/`thin_side` 与 `angle`/`angle_rad`。**`revolve.direction` 手性注意**：`"positive"` 沿**草图平面 `+normal`** 方向扫掠（而非绕旋转轴右手定则）；在自定义解析平面（如 `normal=[0,-1,0]`）上务必核对 `+normal` 方向，反了改 `"negative"`。
 - **加强筋（`rib`）**：开放直线/折线草图 + `rib(sketch=..., thickness=t, side="symmetric"|"positive"|"negative", flip=false)`。
 - **孔特征（`hole`）**：
   - 沉头孔：`counterbore={"diameter": D_cb, "depth": h_cb}`
   - 埋头孔：`countersink={"diameter": D_cs, "angle": 90}`
   - 螺纹标准孔：`standard={"series": ..., "size": ..., "thread_depth": ...}`（与 `counterbore`/`countersink` 互斥）
 - **抽壳（`shell`）**：`thickness`, `remove_surfaces`, `outward`, `body_id`（多实体）。
-- **倒角（`chamfer`）**：`equal_distance`（`size`）、`distance_angle`（`distance` + `angle_deg` + `angle_reference`）、`d1_d2`（`distance_1` + `distance_2` + `reference_surface`，支持 per-set 与共面分离面消歧）。
+- **倒角（`chamfer`）**：`equal_distance`（`size`）、`distance_angle`（`distance` + `angle_deg` + `angle_reference`，0.91.0 起支持 `angle_reference="auto_planar_neighbor"` 及 `sequential` 逐边覆盖）、`d1_d2`（`distance_1` + `distance_2` + `reference_surface`，支持 per-set 与共面分离面消歧）。内凹倒角尺寸大于相邻台阶宽时优先改用 `revolve(mode="add")`（避免 Creo 畸变锥面）。
 - **同计划镜像（`mirror`）**：支持 `extrude`、**`revolve`（0.90.0 起，中心线或 `sketch_points` 轴）**以及纯 `geometry_selector` 的 `round`/`chamfer`；跨任务实体 `extrude` 镜像亦可用原生 `solid_extrude_mirror_replay`。
 
 ## 阵列选型

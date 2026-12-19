@@ -392,6 +392,34 @@ static ProError inspect_feature(ProFeature *f, ProError status, ProAppData) {
             inspect_features_seen, f->id, milliseconds_between(inspect_started_at));
     return PRO_TK_NO_ERROR;
 }
+static const char *edge_type_name(ProEnttype t) {
+    switch (t) {
+    case PRO_ENT_POINT:
+        return "point";
+    case PRO_ENT_LINE:
+        return "line";
+    case PRO_ENT_ARC:
+        return "arc";
+    case PRO_ENT_CIRCLE:
+        return "circle";
+    case PRO_ENT_SPLINE:
+        return "spline";
+    case PRO_ENT_B_SPLINE:
+        return "b_spline";
+    case PRO_ENT_ELLIPSE:
+        return "ellipse";
+    case PRO_ENT_POLYGON:
+        return "polygon";
+    case PRO_ENT_CMP_CRV:
+        return "composite_curve";
+    case PRO_ENT_SRF_CRV:
+        return "surface_curve";
+    case PRO_ENT_PARAM_CRV:
+        return "param_curve";
+    default:
+        return "other";
+    }
+}
 static ProError inspect_edge(ProEdge edge, ProError status, ProAppData) {
     if (status)
         return PRO_TK_NO_ERROR;
@@ -411,6 +439,7 @@ static ProError inspect_edge(ProEdge edge, ProError status, ProAppData) {
     ProEnttype curve_type;
     ProEdgeTypeGet(edge, &curve_type);
     item["type"] = (int)curve_type;
+    item["type_name"] = edge_type_name(curve_type);
     if (!ProEdgeDataGet(edge, &data) && data) {
         auto c = data->data.p_curve_data;
         if (c) {
@@ -523,6 +552,41 @@ static ProError inspect_edge(ProEdge edge, ProError status, ProAppData) {
                     J::array({ep1[0] * inspect_mm_scale, ep1[1] * inspect_mm_scale,
                               ep1[2] * inspect_mm_scale}),
                 });
+            }
+        }
+        // FEAT-189: unified midpoint_mm across straight, arc, spline, and general edges.
+        if (item.contains("start") && item.contains("end")) {
+            const J &a = item["start"], &b = item["end"];
+            item["midpoint_mm"] =
+                J::array({0.5 * (a[0].get<double>() + b[0].get<double>()) * inspect_mm_scale,
+                          0.5 * (a[1].get<double>() + b[1].get<double>()) * inspect_mm_scale,
+                          0.5 * (a[2].get<double>() + b[2].get<double>()) * inspect_mm_scale});
+        } else if (item.contains("arc")) {
+            const J &arc = item["arc"];
+            const double mid_a =
+                0.5 * (arc.at("start_angle").get<double>() + arc.at("end_angle").get<double>());
+            const double r = arc.at("radius").get<double>();
+            const double ca = std::cos(mid_a), sa = std::sin(mid_a);
+            const J &org = arc.at("origin"), &v1 = arc.at("v1"), &v2 = arc.at("v2");
+            item["midpoint_mm"] =
+                J::array({(org[0].get<double>() +
+                           r * (ca * v1[0].get<double>() + sa * v2[0].get<double>())) *
+                              inspect_mm_scale,
+                          (org[1].get<double>() +
+                           r * (ca * v1[1].get<double>() + sa * v2[1].get<double>())) *
+                              inspect_mm_scale,
+                          (org[2].get<double>() +
+                           r * (ca * v1[2].get<double>() + sa * v2[2].get<double>())) *
+                              inspect_mm_scale});
+        } else if (item.contains("curve_midpoint")) {
+            item["midpoint_mm"] = scale_pt(item["curve_midpoint"]);
+        } else {
+            ProVector pm = {};
+            if (ProEdgeXyzdataEval(edge, 0.5, pm, nullptr, nullptr, nullptr) == PRO_TK_NO_ERROR &&
+                std::all_of(std::begin(pm), std::end(pm),
+                            [](double v) { return std::isfinite(v); })) {
+                item["midpoint_mm"] = J::array(
+                    {pm[0] * inspect_mm_scale, pm[1] * inspect_mm_scale, pm[2] * inspect_mm_scale});
             }
         }
     }

@@ -130,6 +130,10 @@ class JpegOptions(StrictModel):
         data = super().model_dump(**kwargs)
         if data.get("view_matrix") is None:
             data.pop("view_matrix", None)
+        else:
+            # BUG-316: native dispatch ignores ``view`` when ``view_matrix`` is set,
+            # so drop the default 'isometric' echo to avoid misleading receipts.
+            data.pop("view", None)
         if data.get("fit") == "default":
             data.pop("fit", None)
         if data.get("zoom") == 1.0:
