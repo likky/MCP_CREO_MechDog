@@ -312,8 +312,9 @@ def _enforce_capabilities_query_budget(result: dict[str, Any]) -> dict[str, Any]
     if serialized_size(result) <= RESPONSE_BUDGET:
         return result
 
-    # Stage 1.75 (FEAT-180): drop supplementary family ``scope`` prose and cap
-    # boundary highlights before the ``fields`` parameter syntax is sacrificed.
+    # Stage 1.75 (FEAT-180 / v0.90.0): drop supplementary family ``scope`` prose
+    # and compact overly verbose Pydantic ``type`` reprs (e.g. Annotated/WithJsonSchema)
+    # before the ``fields`` parameter syntax is sacrificed.
     if isinstance(families, dict):
         for fam in families.values():
             if isinstance(fam, dict):
@@ -324,6 +325,25 @@ def _enforce_capabilities_query_budget(result: dict[str, Any]) -> dict[str, Any]
         )
         if serialized_size(result) <= RESPONSE_BUDGET:
             return result
+    if isinstance(ops, dict):
+        for entry in ops.values():
+            fields = entry.get("fields") if isinstance(entry, dict) else None
+            if isinstance(fields, dict):
+                for field in fields.values():
+                    if isinstance(field, dict) and isinstance(field.get("type"), str):
+                        raw_type = field["type"]
+                        if len(raw_type) > 120 and (
+                            "Annotated[" in raw_type
+                            or "BeforeValidator(" in raw_type
+                            or "WithJsonSchema(" in raw_type
+                            or "FieldInfo(" in raw_type
+                        ):
+                            field["type"] = _one_line_summary(raw_type, limit=120)
+    result["truncation_note"] = (
+        "Query trimmed verbose family/tool/recipe summaries, field descriptions, and long type reprs to fit the 32 KiB budget."
+    )
+    if serialized_size(result) <= RESPONSE_BUDGET:
+        return result
 
     result["truncation_note"] = (
         "Query exceeded 32 KiB budget; pass a narrower category or keyword for full field details."

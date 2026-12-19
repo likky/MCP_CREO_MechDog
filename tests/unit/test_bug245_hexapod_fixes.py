@@ -188,7 +188,14 @@ class Bug245MirrorAdaptationTests(unittest.TestCase):
                 "entities": [{"type": "rectangle", "name": "r", "min": [2, 0], "max": [6, 4]}],
             },
             {"op": "extrude", "label": "f_ext", "sketch": "sk_a", "mode": "add", "depth": 5.0},
-            {"op": "revolve", "label": "f_rev", "sketch": "sk_a", "mode": "add", "angle": 360.0},
+            {
+                "op": "revolve",
+                "label": "f_rev",
+                "sketch": "sk_a",
+                "mode": "add",
+                "angle": 360.0,
+                "axis": {"kind": "axis", "id": 5},
+            },
             {
                 "op": "mirror",
                 "label": "f_mir",
