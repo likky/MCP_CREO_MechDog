@@ -4,7 +4,7 @@
   "previous_version": "0.89.1",
   "previous_release_tag": "v0.89.1",
   "previous_release_commit": "b947a8f5c92effc389e85fa05f5fcada4a3805ac",
-  "remote_verification": "pending",
+  "remote_verification": "verified",
   "delivery_ids": [
     "BUG-312",
     "FEAT-183",
