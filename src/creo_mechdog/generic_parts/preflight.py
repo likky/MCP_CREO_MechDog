@@ -335,6 +335,7 @@ _PANEL_COMPOSITE_TYPES = {
     "rectangle",
     "rounded_rectangle",
     "slot",
+    "arc_slot",
     "polygon",
     "offset",
     "circle",
@@ -491,6 +492,12 @@ def _check_draft_collapse(operations: list[dict]) -> None:
                 for pt in (e["start"], e["end"]):
                     us.extend((float(pt[0]) - r, float(pt[0]) + r))
                     vs.extend((float(pt[1]) - r, float(pt[1]) + r))
+            elif etype == "arc_slot":
+                r_out = float(e["arc_radius"]) + float(e["slot_radius"])
+                cx, cy = float(e["center"][0]), float(e["center"][1])
+                us.extend((cx - r_out, cx + r_out))
+                vs.extend((cy - r_out, cy + r_out))
+                fillet_radii.append((str(e.get("name", "arc_slot")), float(e["slot_radius"])))
             elif etype == "polygon":
                 r = float(e["radius"])
                 sides = int(e.get("sides", 6))

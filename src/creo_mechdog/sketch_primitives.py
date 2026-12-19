@@ -534,11 +534,95 @@ def expand_slot(entity: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
+def expand_arc_slot(entity: dict[str, Any]) -> list[dict[str, Any]]:
+    """Expand an arc_slot into 4 exact tangent arc entities with shared endpoints (FEAT-184)."""
+    name = entity["name"]
+    cx, cy = float(entity["center"][0]), float(entity["center"][1])
+    arc_r = float(entity["arc_radius"])
+    slot_r = float(entity["slot_radius"])
+    a0 = float(entity["start_angle"])
+    a1 = float(entity["end_angle"])
+    d = int(entity.get("dir", 1))
+    construction = bool(entity.get("construction", False))
+    if slot_r >= arc_r - 1e-4:
+        raise ValueError(
+            f"arc_slot '{name}' slot_radius ({slot_r}) must be smaller than arc_radius ({arc_r})"
+        )
+    r_out = arc_r + slot_r
+    r_in = arc_r - slot_r
+
+    def _pt(ox: float, oy: float, rad: float, deg: float) -> list[float]:
+        th = math.radians(deg)
+        return [ox + rad * math.cos(th), oy + rad * math.sin(th)]
+
+    p_s = _pt(cx, cy, arc_r, a0)
+    p_e = _pt(cx, cy, arc_r, a1)
+    p_s_out = _pt(cx, cy, r_out, a0)
+    p_e_out = _pt(cx, cy, r_out, a1)
+    p_e_in = _pt(cx, cy, r_in, a1)
+    p_s_in = _pt(cx, cy, r_in, a0)
+
+    # Outer arc sweeps from start -> end with dir=d.
+    # End cap sweeps outward from P_e_out -> P_e_in with dir=d (midpoint at a1 + d*90 deg).
+    # Inner arc sweeps back from end -> start with dir=-d.
+    # Start cap sweeps outward from P_s_in -> P_s_out with dir=d (midpoint at a0 - d*90 deg).
+    return [
+        {
+            "type": "arc",
+            "name": f"{name}_0",
+            "center": [cx, cy],
+            "radius": r_out,
+            "start": p_s_out,
+            "end": p_e_out,
+            "start_angle": a0,
+            "end_angle": a1,
+            "dir": d,
+            "construction": construction,
+        },
+        {
+            "type": "arc",
+            "name": f"{name}_1",
+            "center": p_e,
+            "radius": slot_r,
+            "start": p_e_out,
+            "end": p_e_in,
+            "start_angle": a1,
+            "end_angle": (a1 + 180.0) % 360.0,
+            "dir": d,
+            "construction": construction,
+        },
+        {
+            "type": "arc",
+            "name": f"{name}_2",
+            "center": [cx, cy],
+            "radius": r_in,
+            "start": p_e_in,
+            "end": p_s_in,
+            "start_angle": a1,
+            "end_angle": a0,
+            "dir": -d,
+            "construction": construction,
+        },
+        {
+            "type": "arc",
+            "name": f"{name}_3",
+            "center": p_s,
+            "radius": slot_r,
+            "start": p_s_in,
+            "end": p_s_out,
+            "start_angle": (a0 + 180.0) % 360.0,
+            "end_angle": a0,
+            "dir": d,
+            "construction": construction,
+        },
+    ]
+
+
 def _needs_primitive_expansion(entity: Any) -> bool:
     if not isinstance(entity, dict):
         return False
     kind = entity.get("type")
-    if kind in ("rounded_rectangle", "slot", "polygon"):
+    if kind in ("rounded_rectangle", "slot", "arc_slot", "polygon"):
         return True
     if kind == "ellipse" and "rotation_deg" in entity:
         return True
@@ -554,6 +638,8 @@ def expand_entity_list(entities: list[dict[str, Any]]) -> list[dict[str, Any]]:
             out.extend(expand_rounded_rectangle(entity))
         elif kind == "slot":
             out.extend(expand_slot(entity))
+        elif kind == "arc_slot":
+            out.extend(expand_arc_slot(entity))
         elif kind == "polygon":
             out.extend(expand_polygon(entity))
         elif kind == "ellipse":
@@ -1099,15 +1185,81 @@ def expand_replace_component(op: dict[str, Any]) -> list[dict[str, Any]]:
     return [{"op": "remove_component", "component": comp}, asm_op]
 
 
+def _euler_xyz_to_row_matrix(euler_deg: list[float]) -> list[list[float]]:
+    """Expand Euler XYZ degrees into the row-vector matrix matching native/assembly_pose.h."""
+    x = math.radians(float(euler_deg[0]))
+    y = math.radians(float(euler_deg[1]))
+    z = math.radians(float(euler_deg[2]))
+    cx, sx = math.cos(x), math.sin(x)
+    cy, sy = math.cos(y), math.sin(y)
+    cz, sz = math.cos(z), math.sin(z)
+    # Transpose of (Rz @ Ry @ Rx) — exact mirror of native/assembly_pose.h:208-214
+    col = [
+        [cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx],
+        [sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx],
+        [-sy, cy * sx, cy * cx],
+    ]
+    return [[col[j][i] for j in range(3)] for i in range(3)]
+
+
+def _rodrigues_row_matrix(unit_axis: list[float], angle_deg: float) -> list[list[float]]:
+    """Row-vector rotation matrix for angle_deg around unit_axis (p_out = p_in @ R)."""
+    kx, ky, kz = unit_axis
+    ang = math.radians(float(angle_deg))
+    c, s = math.cos(ang), math.sin(ang)
+    t = 1.0 - c
+    rows: list[list[float]] = []
+    for e in ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]):
+        k_dot_e = kx * e[0] + ky * e[1] + kz * e[2]
+        k_cross_e = [
+            ky * e[2] - kz * e[1],
+            kz * e[0] - kx * e[2],
+            kx * e[1] - ky * e[0],
+        ]
+        rows.append([e[j] * c + k_cross_e[j] * s + unit_axis[j] * k_dot_e * t for j in range(3)])
+    return rows
+
+
+def _matmul3(a: list[list[float]], b: list[list[float]]) -> list[list[float]]:
+    return [[sum(a[i][m] * b[m][j] for m in range(3)) for j in range(3)] for i in range(3)]
+
+
 def expand_assembly_pattern(op: dict[str, Any]) -> list[dict[str, Any]]:
-    """Expand assembly_pattern into count assemble_component ops (BUG-164)."""
+    """Expand assembly_pattern into assemble_component ops with exact SO(3) rotation (BUG-164 / BUG-312)."""
     label = str(op["label"])
     count = int(op["count"])
     mode = op.get("mode", "linear")
     base_t = [float(c) for c in op.get("translation", [0.0, 0.0, 0.0])]
-    base_rot = [float(c) for c in (op.get("rotation") or [0.0, 0.0, 0.0])]
+    has_matrix = op.get("rotation_matrix") is not None
+    base_rot_euler = [float(c) for c in (op.get("rotation") or [0.0, 0.0, 0.0])]
+    if has_matrix:
+        raw_mat = [[float(v) for v in row] for row in op["rotation_matrix"]]
+        if op.get("rotation_convention") == "column":
+            r_base = [[raw_mat[j][i] for j in range(3)] for i in range(3)]
+        else:
+            r_base = raw_mat
+    else:
+        r_base = _euler_xyz_to_row_matrix(base_rot_euler)
+
+    skip_set = {int(s) for s in (op.get("skip_instances") or ())}
     out: list[dict[str, Any]] = []
+    k: list[float] | None = None
+    ao: list[float] = [float(c) for c in op.get("axis_origin", [0.0, 0.0, 0.0])]
+    inc_deg = 0.0
+    if mode != "linear":
+        ax = [float(c) for c in op["axis"]]
+        ax_len = math.sqrt(sum(c * c for c in ax))
+        k = [c / ax_len for c in ax]
+        if op.get("full_circle"):
+            inc_deg = 360.0 / float(count)
+        elif op.get("total_angle_deg") is not None:
+            inc_deg = float(op["total_angle_deg"]) / float(count - 1)
+        else:
+            inc_deg = float(op["increment_deg"])
+
     for i in range(count):
+        if (i + 1) in skip_set:
+            continue
         inst_label = f"{label[:22]}_{i + 1}"
         if mode == "linear":
             d = [float(c) for c in op["direction"]]
@@ -1115,13 +1267,28 @@ def expand_assembly_pattern(op: dict[str, Any]) -> list[dict[str, Any]]:
             d = [c / d_len for c in d]
             sp = float(op["spacing"]) * i
             t = [base_t[j] + d[j] * sp for j in range(3)]
-            rot = list(base_rot)
+            asm: dict[str, Any] = {
+                "op": "assemble_component",
+                "label": inst_label,
+                "source_model_id": op["source_model_id"],
+                "placement": "fixed",
+                "translation": t,
+            }
+            if has_matrix:
+                asm["rotation_matrix"] = [list(row) for row in op["rotation_matrix"]]
+                for extra_key in (
+                    "rotation_convention",
+                    "rotation_tolerance",
+                    "rotation_input",
+                    "orthonormalized",
+                ):
+                    if op.get(extra_key) is not None:
+                        asm[extra_key] = op[extra_key]
+            else:
+                asm["rotation"] = list(base_rot_euler)
         else:
-            ao = [float(c) for c in op.get("axis_origin", [0.0, 0.0, 0.0])]
-            ax = [float(c) for c in op["axis"]]
-            ax_len = math.sqrt(sum(c * c for c in ax))
-            k = [c / ax_len for c in ax]
-            ang_deg = float(op["increment_deg"]) * i
+            assert k is not None
+            ang_deg = inc_deg * i
             ang = math.radians(ang_deg)
             c, s = math.cos(ang), math.sin(ang)
             r = [base_t[j] - ao[j] for j in range(3)]
@@ -1132,19 +1299,16 @@ def expand_assembly_pattern(op: dict[str, Any]) -> list[dict[str, Any]]:
                 k[0] * r[1] - k[1] * r[0],
             ]
             t = [ao[j] + r[j] * c + k_cross_r[j] * s + k[j] * k_dot_r * (1.0 - c) for j in range(3)]
-            rot = [
-                base_rot[0] + k[0] * ang_deg,
-                base_rot[1] + k[1] * ang_deg,
-                base_rot[2] + k[2] * ang_deg,
-            ]
-        asm: dict[str, Any] = {
-            "op": "assemble_component",
-            "label": inst_label,
-            "source_model_id": op["source_model_id"],
-            "placement": "fixed",
-            "translation": t,
-            "rotation": rot,
-        }
+            # Row-vector composition: p_local -> R_base -> R_step around k
+            r_inst = _matmul3(r_base, _rodrigues_row_matrix(k, ang_deg))
+            asm = {
+                "op": "assemble_component",
+                "label": inst_label,
+                "source_model_id": op["source_model_id"],
+                "placement": "fixed",
+                "translation": t,
+                "rotation_matrix": r_inst,
+            }
         out.append(asm)
     return out
 

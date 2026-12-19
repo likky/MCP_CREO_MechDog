@@ -124,6 +124,10 @@ def entity_input_lengths(entities: Any) -> list[float]:
             add(getattr(entity, "start", None))
             add(getattr(entity, "end", None))
             add(getattr(entity, "radius", None))
+        elif kind == "arc_slot":
+            add(getattr(entity, "center", None))
+            add(getattr(entity, "arc_radius", None))
+            add(getattr(entity, "slot_radius", None))
         elif kind == "polygon":
             add(getattr(entity, "center", None))
             add(getattr(entity, "radius", None))

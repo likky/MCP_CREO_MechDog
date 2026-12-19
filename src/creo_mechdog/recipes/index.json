@@ -77,6 +77,27 @@
       "title": "Assembly Placement & Interference Self-Check",
       "summary": "Multi-part assembly family: assemble_component fixed/packaged poses with Euler or orthonormalize rotation_matrix, creo_check_interference business identity and exact vs AABB proxy, component_bounds/creo_list_components paging, snapshot refresh and remove/replace.",
       "applies_to_tools": ["creo_execute_plan", "creo_new_assembly", "creo_assemble_component", "creo_check_interference", "creo_inspect_model", "creo_list_components", "creo_regenerate"]
+    },
+    {
+      "topic": "cross_software_assembly_poses",
+      "file": "cross_software_assembly_poses.md",
+      "title": "Cross-Software 13-Tuple Poses, Chiral Mirrors & SO(3) Patterns",
+      "summary": "Ingest MathTransform 13-tuples via transform_13 (m/mm), orthonormalize rounded tables, handle det=-1 CHIRAL_MIRROR_TRANSFORM parts, and build SO(3)-exact circular assembly_pattern arrays with full_circle/skip_instances.",
+      "applies_to_tools": ["creo_execute_plan", "creo_assemble_component", "creo_check_interference", "creo_list_components"]
+    },
+    {
+      "topic": "helical_spring_and_fastener",
+      "file": "helical_spring_and_fastener.md",
+      "title": "Helical Springs, Fasteners & 3D External Threads",
+      "summary": "Hex polygon heads, counterbore/countersink/tapped hole specs, and constant_axis auto_chunk helical_sweep springs and threads with radial skin overshoot and residual cylinder area checks.",
+      "applies_to_tools": ["creo_execute_plan", "creo_hole", "creo_sweep", "creo_inspect_model"]
+    },
+    {
+      "topic": "rib_slot_and_curve_array",
+      "file": "rib_slot_and_curve_array.md",
+      "title": "Ribs, Arc Slots, Offset Extrudes & Curve Arrays",
+      "summary": "Curved arc_slot cutouts, extrude start_offset along plane normal, rib stiffeners, curve_array_extrude with skip_instances, same-plan revolve mirroring, and surface_type_summary verification.",
+      "applies_to_tools": ["creo_execute_plan", "creo_extrude", "creo_revolve", "creo_mirror", "creo_inspect_model"]
     }
   ]
 }

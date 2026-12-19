@@ -163,6 +163,15 @@ def orthonormalize_rotation_matrix(
 
     orig_res = orthogonality_residual(rows)
     orig_det = float(determinant(rows))
+    if math.isfinite(orig_det) and orig_det < 0.0 and abs(orig_det + 1.0) <= 1e-2:
+        raise ValueError(
+            f"CHIRAL_MIRROR_TRANSFORM: rotation_matrix determinant is {orig_det:.9g} "
+            "(det ≈ -1 indicates a left-handed reflection / mirrored component). "
+            "rotation_input='orthonormalize' never flips handedness, and Creo assemblies "
+            "forbid improper rotations (ProAsmcompAssemble requires det = +1). Create a "
+            "separate mirrored .prt (e.g. mirror with references=[{kind:'part'}], "
+            "keep_original=false or a mirrored sketch) and assemble it with a det = +1 matrix."
+        )
     if (
         not math.isfinite(orig_res)
         or not math.isfinite(orig_det)

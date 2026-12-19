@@ -1,0 +1,47 @@
+# 常用特征与工艺配方索引（features）
+
+基线 0.90.0。覆盖 23 份说明书中高频出现的草图图元、实体特征、阵列、钣金与机械常用件写法。
+
+## 草图高阶图元（Python 侧零歧义展开）
+
+| 图元 `type` | 适用场景 | 关键字段 |
+| --- | --- | --- |
+| `rounded_rectangle` | 圆角矩形板/盒 | `min`, `max`, `corner_radius` |
+| `slot` | 直槽口/腰型孔 | `start`, `end`, `radius` |
+| `arc_slot`（0.90.0） | 弧形调节槽（如电机座/夹具） | `center`, `arc_radius`, `start_angle`, `end_angle`, `dir`（`1`/`-1`）, `slot_radius`（`< arc_radius`） |
+| `polygon` | 六角头/螺母/多边形凸台 | `center`, `radius`, `sides`, `inscribed`（`true`=外接圆顶点距，`false`=内切圆对边半宽 AF/2）, `rotation_deg` |
+| `ellipse` | 椭圆孔/壳体截面 | `center`, `x_radius`, `y_radius`, `rotation_deg` |
+| `b_spline` | 过点插值曲线 | `through_points`（可选 `start_tangent`/`end_tangent`）；保持 `dimensioning="auto"` 或 `"coordinates"` |
+| `offset` | 轮廓等距/薄壁环 | `distance`, `side`, `source_entities`, `cap_ends`, `keep_original` |
+
+## 实体特征与修改
+
+- **偏移起始拉伸（0.90.0 `start_offset`）**：在 `extrude` 中传 `start_offset`（mm），沿草图平面正法向（`XY:+Z`、`YZ:+X`、`XZ:-Y`、解析平面 `+n`）平移起始平面后再拉伸，等价于 SolidWorks “Offset from sketch plane”，支持与 `direction="symmetric"` 组合。
+- **终止条件**：`blind`（可配 `depth2` / `depth2_type`）、`through_all`（仅 cut）、`to_next`、`to_surface`（配 `to_surface_ref`）。
+- **薄壁与拔模**：`extrude(thin=t, thin_side="both"|"side_one"|"side_two", draft_angle=deg)`（正值外张、负值内收）；`revolve` 同样支持 `thin`/`thin_side` 与 `angle`/`angle_rad`。
+- **加强筋（`rib`）**：开放直线/折线草图 + `rib(sketch=..., thickness=t, side="symmetric"|"positive"|"negative", flip=false)`。
+- **孔特征（`hole`）**：
+  - 沉头孔：`counterbore={"diameter": D_cb, "depth": h_cb}`
+  - 埋头孔：`countersink={"diameter": D_cs, "angle": 90}`
+  - 螺纹标准孔：`standard={"series": ..., "size": ..., "thread_depth": ...}`（与 `counterbore`/`countersink` 互斥）
+- **抽壳（`shell`）**：`thickness`, `remove_surfaces`, `outward`, `body_id`（多实体）。
+- **倒角（`chamfer`）**：`equal_distance`（`size`）、`distance_angle`（`distance` + `angle_deg` + `angle_reference`）、`d1_d2`（`distance_1` + `distance_2` + `reference_surface`，支持 per-set 与共面分离面消歧）。
+- **同计划镜像（`mirror`）**：支持 `extrude`、**`revolve`（0.90.0 起，中心线或 `sketch_points` 轴）**以及纯 `geometry_selector` 的 `round`/`chamfer`；跨任务实体 `extrude` 镜像亦可用原生 `solid_extrude_mirror_replay`。
+
+## 阵列选型
+
+| 需求 | 推荐操作 | 关键参数 |
+| --- | --- | --- |
+| 圆周特征阵列 | `axis_pattern` | **0.90.0 支持 `full_circle=true` 或 `total_angle_deg`**（自动算 `increment_deg`）；引用独立 `datum_axis` 自动前置重排；不支持圆角/倒角作 leader |
+| 1D/2D 线性特征阵列 | `linear_pattern` | `direction`/`spacing`/`count` + 可选 `direction2`/`spacing2`/`count2` + `skip_instances` |
+| 沿 2D 路径切向阵列（履带/防滑齿/筋排） | `curve_array_extrude` | `path_points`, `closed`, `count`/`spacing`, `align_tangent=true`, `skip_instances`（1-based） |
+| 多实体拷贝阵列 | `body_pattern` | `body_id`, `mode="circular"|"linear"`（展开为 `geometry_transform(keep_original=true)`） |
+| 装配组件阵列 | `assembly_pattern` | **0.90.0 SO(3) 精确旋转合成**、`rotation_matrix` 保留、`full_circle`/`total_angle_deg`/`skip_instances` |
+
+## 钣金与典型机械件边界
+
+- **钣金标准链**：`creo_new_sheetmetal(template="native_planar")` → `sheetmetal_planar_wall` → `sheetmetal_flange`（含 `bend_outside`、`y_factor`、`auto_relief`、`miter_cuts`）→ `sheetmetal_bend` / `sheetmetal_corner_relief` / `sheetmetal_rip` → 孔槽切除 → `sheetmetal_flat_pattern` / `sheetmetal_bend_back`。
+- **冲压成形（百叶窗/凸包/铰链成形）**：Creo Toolkit 无原生直接创建 API；遇到配电箱/机箱百叶窗等需在交付中声明，并用切口+薄壁凸台/折边近似或等待参考 UDF。
+- **齿轮/花键**：若规格书给出完整齿形坐标直接用闭合 `polyline`/`b_spline` 拉伸；若仅给出模数/齿数/压力角，在本地生成渐开线采样点（控制单草图或单齿 `extrude` + `axis_pattern(full_circle=true, count=Z)`）。
+- **弹簧与真实 3D 螺纹**：见配方 `creo_get_recipe("helical_spring_and_fastener")` 与 [sweep.md](sweep.md)。
+- **O 型圈/密封槽**：用矩形/槽形截面的 `revolve(mode="cut")`（注意轴线边保持单条直线）。

@@ -298,6 +298,20 @@ class ExtrudeOp(StrictModel):
     #: FEAT-108: declarative plan-level symmetry mirror about a principal plane
     #: ('XY', 'XZ', or 'YZ'), expanded into a mirrored sketch + extrude pair.
     mirror_plane: Literal["XY", "XZ", "YZ"] | None = None
+    #: FEAT-184: optional offset (mm) along the sketch plane's positive normal
+    #: before extruding (equivalent to SolidWorks Extrude 'Offset from sketch plane').
+    #: Expanded into a derived offset sketch before dispatch; excluded from native payload.
+    start_offset: float | None = Field(
+        default=None,
+        ge=-100000,
+        le=100000,
+        exclude=True,
+        description=(
+            "FEAT-184: shift the sketch start plane by start_offset (mm) along the sketch "
+            "plane's positive normal before extruding (XY: +Z, YZ: +X, XZ: -Y). Expanded "
+            "into a derived sketch before native dispatch."
+        ),
+    )
 
     @model_validator(mode="after")
     def through_cut(self):

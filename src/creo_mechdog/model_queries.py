@@ -495,6 +495,67 @@ def _merged_topology_counts(state: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
+_PRO_SRF_TYPE_NAMES: dict[int, str] = {
+    -3: "none",
+    34: "plane",
+    36: "cylinder",
+    37: "cone",
+    38: "torus",
+    39: "coons",
+    40: "spline",
+    41: "fillet",
+    42: "ruled",
+    43: "revolved",
+    44: "tabulated_cylinder",
+    45: "b_spline",
+    46: "foreign",
+    48: "cylindrical_spline",
+    50: "spline_2der",
+}
+
+
+def _surface_type_summary(surfaces: Any) -> dict[str, dict[str, Any]] | None:
+    """FEAT-185: per-surface-type counts and summed areas for cross-software verification."""
+    if not isinstance(surfaces, list) or not surfaces:
+        return None
+    buckets: dict[str, dict[str, Any]] = {}
+    for surf in surfaces:
+        if not isinstance(surf, dict):
+            continue
+        raw_type = surf.get("type")
+        if isinstance(raw_type, str) and raw_type.strip():
+            key = raw_type.strip().lower()
+        elif type(raw_type) is int:
+            key = _PRO_SRF_TYPE_NAMES.get(raw_type, f"type_{raw_type}")
+        else:
+            key = "unknown"
+        entry = buckets.setdefault(key, {"count": 0, "area_sum": 0.0, "measured_count": 0})
+        entry["count"] += 1
+        area = surf.get("area_mm2")
+        if (
+            isinstance(area, (int, float))
+            and not isinstance(area, bool)
+            and math.isfinite(float(area))
+        ):
+            entry["area_sum"] += float(area)
+            entry["measured_count"] += 1
+    if not buckets:
+        return None
+    summary: dict[str, dict[str, Any]] = {}
+    for key in sorted(buckets):
+        entry = buckets[key]
+        count = entry["count"]
+        measured = entry["measured_count"]
+        item: dict[str, Any] = {
+            "count": count,
+            "area_mm2": round(entry["area_sum"], 6) if measured > 0 else None,
+        }
+        if measured < count:
+            item["measured_count"] = measured
+        summary[key] = item
+    return summary
+
+
 def _surface_area_state(
     state: dict[str, Any], counts: dict[str, Any], is_assembly: bool
 ) -> tuple[bool | None, str]:
@@ -1814,6 +1875,15 @@ def inspect_page(
                 "against the expected extremes."
             )
     response.update(detail=detail, sections_available=list(SECTIONS), complete=detail == "compact")
+    surface_summary: dict[str, dict[str, Any]] | None = None
+    _insp_block = response.get("inspection")
+    _model_type = model.get("model_type") or (
+        _insp_block.get("model_type") if isinstance(_insp_block, dict) else None
+    )
+    if _model_type != "assembly" and (section is None or section == "surfaces"):
+        surface_summary = _surface_type_summary(section_records(model, "surfaces"))
+        if surface_summary is not None:
+            response["surface_type_summary"] = surface_summary
     if detail == "compact":
         return enforce_model_summary_budget(response, budget=RESPONSE_BUDGET)
     token = decode_cursor(cursor)
@@ -1885,6 +1955,8 @@ def inspect_page(
         # inline-only snapshot had no `inspection_summary` block at all, so the
         # two `full` shapes (whole fast path vs paged sections) disagreed.
         whole["inspection_summary"] = response["inspection"]
+        if surface_summary is not None:
+            whole["surface_type_summary"] = surface_summary
         if isinstance(payload, dict) and isinstance(payload.get("bodies"), list):
             payload = {**payload, "bodies": _body_records(payload["bodies"])}
             whole["inspection"] = payload

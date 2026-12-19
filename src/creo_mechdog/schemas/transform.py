@@ -47,6 +47,15 @@ def _rotation_matrix(value: Any, tolerance: float = ADMISSION_TOLERANCE) -> Any:
         )
     determinant = status["determinant"]
     if abs(determinant - 1) > tolerance:
+        if math.isfinite(determinant) and determinant < 0.0 and abs(determinant + 1.0) <= 1e-2:
+            raise ValueError(
+                f"CHIRAL_MIRROR_TRANSFORM: rotation_matrix determinant is {determinant:.9g} "
+                "(det ≈ -1 indicates a left-handed reflection / mirrored component). "
+                "Creo assemblies forbid improper rotations (ProAsmcompAssemble requires det = +1). "
+                "Create a separate mirrored .prt (e.g. mirror with references=[{kind:'part'}], "
+                "keep_original=false or a mirrored sketch) and assemble that part with a proper "
+                "right-handed det = +1 rotation_matrix."
+            )
         raise ValueError(
             f"rotation_matrix determinant must be +1 within {within} "
             f"(det = {determinant:.9g}); the input is echoed and never repaired, "
@@ -136,6 +145,24 @@ class AssemblyPose(StrictModel):
         default=None,
         description="Receipt populated when rotation_input='orthonormalize' repaired a rounded matrix.",
     )
+    transform_13: list[float] | None = Field(
+        default=None,
+        exclude=True,
+        description=(
+            "FEAT-183: cross-software 13-tuple pose [r00..r22, tx, ty, tz, scale] (e.g. "
+            "SolidWorks MathTransform.ArrayData). Unpacked into rotation_matrix (3x3 row-vector "
+            "by default; pass rotation_convention='column' if column-vector) and translation (mm). "
+            "Mutually exclusive with rotation, rotation_matrix, and non-zero translation."
+        ),
+    )
+    transform_13_length_unit: Literal["m", "mm"] = Field(
+        default="m",
+        exclude=True,
+        description=(
+            "Unit of the translation entries transform_13[9:12]: 'm' (default, scaled ×1000 "
+            "to mm) or 'mm' (used as-is)."
+        ),
+    )
 
     @model_validator(mode="before")
     @classmethod
@@ -147,6 +174,59 @@ class AssemblyPose(StrictModel):
         rotation_input = data.get("rotation_input")
         if rotation_input not in (None, "as_given", "orthonormalize"):
             raise ValueError("rotation_input must be 'as_given' or 'orthonormalize'")
+        t13 = data.get("transform_13")
+        if t13 is not None:
+            t13_unit = data.get("transform_13_length_unit", "m")
+            if t13_unit not in ("m", "mm"):
+                raise ValueError("transform_13_length_unit must be 'm' or 'mm'")
+            if (
+                not isinstance(t13, list)
+                or len(t13) != 13
+                or any(
+                    isinstance(v, bool)
+                    or not isinstance(v, (int, float))
+                    or not math.isfinite(float(v))
+                    for v in t13
+                )
+            ):
+                raise ValueError(
+                    "transform_13 must be a list of exactly 13 finite numbers "
+                    "[r00,r01,r02, r10,r11,r12, r20,r21,r22, tx,ty,tz, scale]"
+                )
+            if data.get("rotation_matrix") is not None or data.get("rotation") is not None:
+                raise ValueError(
+                    "transform_13 is mutually exclusive with rotation and rotation_matrix"
+                )
+            raw_t = data.get("translation")
+            if isinstance(raw_t, list) and len(raw_t) == 3:
+                if any(
+                    isinstance(v, (int, float))
+                    and not isinstance(v, bool)
+                    and abs(float(v)) > 1e-12
+                    for v in raw_t
+                ):
+                    raise ValueError(
+                        "transform_13 includes translation and cannot be combined with a non-zero "
+                        "translation field"
+                    )
+            scale_val = float(t13[12])
+            if abs(scale_val - 1.0) > 1e-4:
+                raise ValueError(
+                    f"transform_13 scale component (index 12) must be 1.0 (got {scale_val:.9g}); "
+                    "non-unit scale is not supported in assembly placement"
+                )
+            t_scale = 1000.0 if t13_unit == "m" else 1.0
+            data = dict(data)
+            data["rotation_matrix"] = [
+                [float(t13[0]), float(t13[1]), float(t13[2])],
+                [float(t13[3]), float(t13[4]), float(t13[5])],
+                [float(t13[6]), float(t13[7]), float(t13[8])],
+            ]
+            data["translation"] = [
+                float(t13[9]) * t_scale,
+                float(t13[10]) * t_scale,
+                float(t13[11]) * t_scale,
+            ]
         if data.get("rotation_matrix") is None:
             if data.get("rotation_tolerance") is not None:
                 raise ValueError(

@@ -1,6 +1,6 @@
 # 统一开发台账（按功能域）
 
-最新正式版 **0.89.1**（2026-12-18 PATCH，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 `BUG-311`：修复 `FEAT-113` 500 条目基准单测默认硬编码相对耗时 `<0.5x` 导致的普通 Windows 确定性失败，改为确定性读盘/索引解析计数断言并支持环境变量开关，纳入源码包解压冒烟并同步开发/建模 skill。功能能力全景见[功能能力地图](CAPABILITY_MATRIX.md)，历史归档见[完成档案](BACKLOG_COMPLETED.md)与标签 `archive/pre-feature-ledger-v0.87.1`。
+最新正式版 **0.90.0**（2026-12-19 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚）。交付 `BUG-312`、`FEAT-183`–`FEAT-186`：基于 23 份跨软件建模说明书缺口分析，修复 `assembly_pattern` SO(3) 旋转合成并补 `full_circle`/`total_angle_deg`/`skip_instances`，新增 `transform_13` 13 元组位姿直传与 `CHIRAL_MIRROR_TRANSFORM` 手性诊断、`arc_slot` 弧形槽、`extrude.start_offset`、`axis_pattern.full_circle`、同计划 `revolve` 镜像、`creo_inspect_model` 按面型汇总 `surface_type_summary`，以及 3 篇新配方（共 14 篇）与 `creo-modeling` 装配/解析/特征三篇参考手册。功能能力全景见[功能能力地图](CAPABILITY_MATRIX.md)，历史归档见[完成档案](BACKLOG_COMPLETED.md)与标签 `archive/pre-feature-ledger-v0.87.1`。
 
 ## 使用与计数
 
@@ -81,6 +81,7 @@
 
 ## 近期动态
 
+- 2026-12-19（v0.90.0）：发布 `v0.90.0` MINOR，交付 `BUG-312`、`FEAT-183`–`FEAT-186`（移入[完成档案](BACKLOG_COMPLETED.md)）：修复 `assembly_pattern` SO(3) 旋转合成与 `rotation_matrix` 保留，新增 `transform_13` 直传与 `CHIRAL_MIRROR_TRANSFORM` 手性诊断、`arc_slot`、`extrude.start_offset`、`axis_pattern.full_circle`/`total_angle_deg`、同计划 `revolve` 镜像、`surface_type_summary` 按面型汇总（含 `ProSrftype` 枚举解码），以及 3 篇新配方（总数 11→14）与 `creo-modeling` 三篇参考手册；Creo 10.0.0.0 实机零件与装配端到端通过（零件体积差 `0.0010 mm³`、`surface_type_summary` 面积和误差 `0.000000 mm²`）。
 - 2026-12-18（v0.89.1）：发布 `v0.89.1` PATCH，交付 `BUG-311`（移入[完成档案](BACKLOG_COMPLETED.md)）：修复 `FEAT-113` 查询索引 500 条目基准单测在普通 Windows 下的确定性失败（改为零读盘/索引解析计数等确定性断言并增加 `CREO_MCP_ENFORCE_PERF_BENCH`/`CREO_MCP_SKIP_PERF_BENCH` 开关），延迟 `query_index._scan_target_files` `Path` 构造，将 `test_feat113_query_index` 纳入 `tools/package.py` 的 `CLEAN_TREE_SMOKE_MODULES` 解压冒烟，并同步开发/建模 skill。
 - 2026-12-17（v0.89.0）：三路并行合流发布 `v0.89.0` MINOR，交付 `FEAT-113`、`FEAT-137`、`FEAT-182`、`DEV-141`（移入[完成档案](BACKLOG_COMPLETED.md)）：扩充 5 篇零件族配方与视觉自检闭环、`creo_capabilities` 支持 `offset:limit`、`list_jobs`/`list_models` 增量索引与异常飞行记录器、统一声明式 `ResultProjector` 及 `generic_dispatch.cpp` 静态分派注册表（Creo 10 重编 `creo_worker.exe` 全量黑盒 `run_id=c5dd1e` 56/56 通过）。
 - 2026-12-17（v0.88.0）：合并并发布 `v0.88.0` MINOR，完成 `DEV-136`–`DEV-140`、`BUG-309`、`BUG-310` 交付（移入 [完成档案](BACKLOG_COMPLETED.md)）：建立 56 场景公开 MCP 黑盒自动化回归体系（`run_id=5b0c68` 56/56 通过）、9 大功能域 [功能能力地图](CAPABILITY_MATRIX.md) 与轻量化台账流程（废止 WorkBuddy/多 Creo 前置门槛并简化 `release_integrity` 门禁），修复 `creo_execute_ir` 二次校验拒绝与已核验发布归档门禁误拒。

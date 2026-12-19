@@ -26,6 +26,127 @@ def _unique_label(base: str, suffix: str, used: set[str]) -> str:
     raise ValueError(f"Could not allocate unique derived label for {base!r}")
 
 
+def _unit_normal_of_analytic_plane(sk_plane: dict[str, Any]) -> list[float] | None:
+    """Return unit normal [nx, ny, nz] for a reference-free analytic sketch plane dict."""
+    import math
+
+    if sk_plane.get("reference") is not None:
+        return None
+    if not (isinstance(sk_plane.get("origin"), list) and len(sk_plane["origin"]) == 3):
+        return None
+    n = sk_plane.get("normal")
+    if isinstance(n, list) and len(n) == 3:
+        vec = [float(n[0]), float(n[1]), float(n[2])]
+    else:
+        u = sk_plane.get("u_axis")
+        v = sk_plane.get("v_axis")
+        if not (isinstance(u, list) and len(u) == 3 and isinstance(v, list) and len(v) == 3):
+            return None
+        ux, uy, uz = float(u[0]), float(u[1]), float(u[2])
+        vx, vy, vz = float(v[0]), float(v[1]), float(v[2])
+        vec = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]
+    mag = math.sqrt(vec[0] * vec[0] + vec[1] * vec[1] + vec[2] * vec[2])
+    if not math.isfinite(mag) or mag <= 1e-12:
+        return None
+    return [vec[0] / mag, vec[1] / mag, vec[2] / mag]
+
+
+def adapt_start_offset_extrudes(
+    operations: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """FEAT-184: expand ``ExtrudeOp.start_offset`` into a derived offset sketch."""
+    if not any(
+        isinstance(op, dict) and op.get("op") == "extrude" and op.get("start_offset") is not None
+        for op in operations
+    ):
+        return operations, []
+
+    used_labels = {
+        op["label"]
+        for op in operations
+        if isinstance(op, dict) and isinstance(op.get("label"), str)
+    }
+    sketches_by_label: dict[str, dict[str, Any]] = {}
+    out: list[dict[str, Any]] = []
+    adaptations: list[dict[str, Any]] = []
+
+    for op in operations:
+        if not isinstance(op, dict):
+            out.append(op)
+            continue
+        if op.get("op") == "sketch" and isinstance(op.get("label"), str):
+            sketches_by_label[op["label"]] = op
+            out.append(op)
+            continue
+        if op.get("op") == "extrude" and op.get("start_offset") is not None:
+            raw_shift = op["start_offset"]
+            if isinstance(raw_shift, bool) or not isinstance(raw_shift, (int, float)):
+                raise ValueError("extrude start_offset must be a finite number in mm")
+            shift = float(raw_shift)
+            clean_ext = {k: v for k, v in op.items() if k != "start_offset"}
+            if abs(shift) <= 1e-12:
+                out.append(clean_ext)
+                continue
+            src_label = op.get("sketch")
+            if not isinstance(src_label, str) or src_label not in sketches_by_label:
+                raise ValueError(
+                    "extrude start_offset requires sketch to reference an earlier sketch label "
+                    "in the same plan"
+                )
+            src_sketch = sketches_by_label[src_label]
+            sk_plane = src_sketch.get("plane", "XY")
+            derived_sketch = copy.deepcopy(src_sketch)
+            derived_label = _unique_label(src_label, "_ofs", used_labels)
+            derived_sketch["label"] = derived_label
+            if isinstance(sk_plane, str) and sk_plane in ("XY", "XZ", "YZ"):
+                # Canonical plane normals: XY=+Z, YZ=+X, XZ=-Y (REFERENCE_SYNTAX.md).
+                # sketch.offset is along +Z (XY), +X (YZ), +Y (XZ).
+                old_off = float(src_sketch.get("offset", 0.0) or 0.0)
+                if sk_plane == "XZ":
+                    new_off = old_off - shift
+                else:
+                    new_off = old_off + shift
+                derived_sketch["offset"] = new_off
+            elif isinstance(sk_plane, dict):
+                unit_n = _unit_normal_of_analytic_plane(sk_plane)
+                if unit_n is None:
+                    raise ValueError(
+                        "extrude start_offset is only supported for principal planes "
+                        "('XY', 'XZ', 'YZ') or reference-free analytic dict planes "
+                        "with origin and normal (or u_axis+v_axis). For face-bound sketches, "
+                        "create an explicit offset datum_plane and sketch on it."
+                    )
+                orig = sk_plane["origin"]
+                derived_plane = copy.deepcopy(sk_plane)
+                derived_plane["origin"] = [
+                    float(orig[0]) + shift * unit_n[0],
+                    float(orig[1]) + shift * unit_n[1],
+                    float(orig[2]) + shift * unit_n[2],
+                ]
+                derived_sketch["plane"] = derived_plane
+            else:
+                raise ValueError(
+                    "extrude start_offset requires a principal plane ('XY', 'XZ', 'YZ') "
+                    "or a reference-free analytic plane"
+                )
+            sketches_by_label[derived_label] = derived_sketch
+            out.append(derived_sketch)
+            clean_ext["sketch"] = derived_label
+            out.append(clean_ext)
+            adaptations.append(
+                {
+                    "extrude_label": clean_ext.get("label"),
+                    "source_sketch": src_label,
+                    "derived_sketch": derived_label,
+                    "start_offset_mm": shift,
+                }
+            )
+            continue
+        out.append(op)
+
+    return out, adaptations
+
+
 def adapt_bspline_cut_extrudes(
     operations: list[dict[str, Any]],
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -149,6 +270,11 @@ def _mirror_entity(ent: dict[str, Any], flip_u: bool, flip_v: bool) -> dict[str,
     elif kind == "slot":
         e["start"] = _reflect_point(e["start"], flip_u, flip_v)
         e["end"] = _reflect_point(e["end"], flip_u, flip_v)
+    elif kind == "arc_slot":
+        e["center"] = _reflect_point(e["center"], flip_u, flip_v)
+        e["start_angle"] = _reflect_angle(e["start_angle"], flip_u, flip_v)
+        e["end_angle"] = _reflect_angle(e["end_angle"], flip_u, flip_v)
+        e["dir"] = -int(e.get("dir", 1))
     elif kind in ("polyline", "spline"):
         e["points"] = [_reflect_point(p, flip_u, flip_v) for p in e["points"]]
     elif kind == "b_spline":
@@ -603,6 +729,7 @@ def adapt_feature_mirrors(
     }
     sketches_by_label: dict[str, dict[str, Any]] = {}
     extrudes_by_label: dict[str, dict[str, Any]] = {}
+    revolves_by_label: dict[str, dict[str, Any]] = {}
     edge_ops_by_label: dict[str, dict[str, Any]] = {}
     same_plan_ops_by_label: dict[str, str] = {}
     mirror_groups: dict[str, list[str]] = {}
@@ -624,6 +751,10 @@ def adapt_feature_mirrors(
             continue
         if kind == "extrude" and isinstance(label, str):
             extrudes_by_label[label] = op
+            out.append(op)
+            continue
+        if kind == "revolve" and isinstance(label, str):
+            revolves_by_label[label] = op
             out.append(op)
             continue
         if kind in ("round", "chamfer") and isinstance(label, str):
@@ -677,6 +808,7 @@ def adapt_feature_mirrors(
                     and isinstance(r.get("label"), str)
                     and (
                         r["label"] in extrudes_by_label
+                        or r["label"] in revolves_by_label
                         or r["label"] in edge_ops_by_label
                         or same_plan_ops_by_label.get(r["label"]) in _SOLID_MIRROR_UNEXPANDABLE_OPS
                     )
@@ -778,6 +910,117 @@ def adapt_feature_mirrors(
                                     "mirrored_extrude": target_label,
                                     "flipped_offset": flip_offset,
                                     "flipped_direction": flip_dir,
+                                    "flipped_thin_side": flipped_thin_side,
+                                }
+                            )
+                        elif ref_label in revolves_by_label:
+                            src_rev = revolves_by_label[ref_label]
+                            src_sk_label = src_rev.get("sketch")
+                            if (
+                                not isinstance(src_sk_label, str)
+                                or src_sk_label not in sketches_by_label
+                            ):
+                                raise ValueError(
+                                    f"mirror '{base_label}' cannot expand revolve '{ref_label}': "
+                                    f"source sketch '{src_sk_label}' is not defined in the same plan"
+                                )
+                            src_axis = src_rev.get("axis")
+                            axis_ok = src_axis is None or (
+                                isinstance(src_axis, dict)
+                                and (
+                                    src_axis.get("kind") == "sketch_points"
+                                    or (
+                                        "start_mm" in src_axis
+                                        and "end_mm" in src_axis
+                                        and src_axis.get("kind") is None
+                                    )
+                                )
+                            )
+                            if not axis_ok:
+                                raise ValueError(
+                                    f"mirror '{base_label}' cannot expand revolve '{ref_label}': "
+                                    "revolve mirror only supports a sketch centerline (axis omitted) "
+                                    "or axis={kind:'sketch_points', start_mm, end_mm}"
+                                )
+                            src_sketch = sketches_by_label[src_sk_label]
+                            sk_plane = src_sketch.get("plane", "XY")
+                            if src_sketch.get("dimensions") or src_sketch.get("constraints"):
+                                raise ValueError(
+                                    f"mirror '{base_label}' cannot expand revolve '{ref_label}': "
+                                    f"source sketch '{src_sk_label}' must be an unconstrained "
+                                    "coordinate sketch"
+                                )
+                            mir_dict_plane = None
+                            if isinstance(sk_plane, str) and sk_plane in ("XY", "XZ", "YZ"):
+                                flip_offset, flip_dir, flip_u, flip_v = _mirror_mapping(
+                                    sk_plane, mirror_plane
+                                )
+                            elif isinstance(sk_plane, dict):
+                                reflected = _mirror_dict_sketch_plane(sk_plane, mirror_plane)
+                                if reflected is None:
+                                    raise ValueError(
+                                        f"mirror '{base_label}' cannot expand revolve '{ref_label}': "
+                                        f"source sketch '{src_sk_label}' dict plane must supply an "
+                                        "explicit reflectable frame"
+                                    )
+                                mir_dict_plane, flip_dir, flip_u, flip_v = reflected
+                                flip_offset = False
+                            else:
+                                raise ValueError(
+                                    f"mirror '{base_label}' cannot expand revolve '{ref_label}': "
+                                    f"source sketch '{src_sk_label}' must be on XY, XZ, YZ or an "
+                                    "explicit reflectable dict plane"
+                                )
+                            mir_sk_label = _unique_label(src_sk_label, "_mir", used_labels)
+                            mir_sketch = copy.deepcopy(src_sketch)
+                            mir_sketch["label"] = mir_sk_label
+                            if mir_dict_plane is not None:
+                                mir_sketch["plane"] = mir_dict_plane
+                            elif flip_offset:
+                                mir_sketch["offset"] = -float(src_sketch.get("offset", 0.0))
+                            mir_sketch["entities"] = _mirrored_entities(src_sketch, flip_u, flip_v)
+                            mir_rev = copy.deepcopy(src_rev)
+                            mir_rev["label"] = target_label
+                            mir_rev["sketch"] = mir_sk_label
+                            if isinstance(src_axis, dict):
+                                mir_rev["axis"] = {
+                                    "kind": "sketch_points",
+                                    "start_mm": _reflect_point(
+                                        src_axis["start_mm"], flip_u, flip_v
+                                    ),
+                                    "end_mm": _reflect_point(src_axis["end_mm"], flip_u, flip_v),
+                                }
+                            # Any single-plane 3D reflection (det R = -1) reverses right-hand
+                            # revolve sweep direction around the reflected axis.
+                            rev_dir = str(src_rev.get("direction", "positive"))
+                            if rev_dir in ("positive", "negative"):
+                                mir_rev["direction"] = _flip_direction(rev_dir)
+                            flipped_thin_side = False
+                            if (
+                                bool(flip_u) != bool(flip_v)
+                                and src_rev.get("thin") is not None
+                                and src_rev.get("thin_side") in ("side_one", "side_two")
+                            ):
+                                mir_rev["thin_side"] = _flip_thin_side(src_rev["thin_side"])
+                                flipped_thin_side = True
+                            sketches_by_label[mir_sk_label] = mir_sketch
+                            revolves_by_label[target_label] = mir_rev
+                            same_plan_ops_by_label[target_label] = "revolve"
+                            expanded_extrudes.append(mir_sketch)
+                            expanded_extrudes.append(mir_rev)
+                            generated_labels.append(target_label)
+                            new_adaptations.append(
+                                {
+                                    "mirror_expanded": True,
+                                    "mirror_label": op.get("label"),
+                                    "mirror_plane": mirror_plane,
+                                    "source_feature": ref_label,
+                                    "source_op": "revolve",
+                                    "source_sketch": src_sk_label,
+                                    "mirrored_sketch": mir_sk_label,
+                                    "mirrored_revolve": target_label,
+                                    "flipped_offset": flip_offset,
+                                    "flipped_direction": rev_dir in ("positive", "negative"),
                                     "flipped_thin_side": flipped_thin_side,
                                 }
                             )

@@ -257,7 +257,7 @@ class ReplaceComponentOp(AssemblyPose):
 
 
 class AssemblyPatternOp(AssemblyPose):
-    """BUG-164: linear or circular assembly component array expanding to assemble_component ops."""
+    """BUG-164 / BUG-312: linear or circular assembly component array expanding to assemble_component ops."""
 
     op: Literal["assembly_pattern"]
     label: Label
@@ -269,17 +269,65 @@ class AssemblyPatternOp(AssemblyPose):
     axis_origin: list[float] = [0.0, 0.0, 0.0]
     axis: list[float] | None = None
     increment_deg: float | None = None
+    full_circle: bool = False
+    total_angle_deg: Annotated[float | None, Field(default=None, ge=-360, le=360)] = None
+    skip_instances: list[Annotated[int, Field(ge=1, le=200)]] = []
 
     @model_validator(mode="after")
     def valid_pattern(self):
+        import math
+
+        if self.skip_instances:
+            invalid = [idx for idx in self.skip_instances if idx < 1 or idx > self.count]
+            if invalid:
+                raise ValueError(
+                    f"assembly_pattern skip_instances must be within 1..{self.count} "
+                    f"(got {invalid})"
+                )
+            deduped = sorted(set(self.skip_instances))
+            if len(deduped) >= self.count:
+                raise ValueError(
+                    "assembly_pattern skip_instances cannot skip every instance "
+                    f"(count={self.count}, skipped={len(deduped)})"
+                )
+            self.skip_instances = deduped
+
         if self.mode == "linear":
+            if self.full_circle or self.total_angle_deg is not None:
+                raise ValueError(
+                    "full_circle and total_angle_deg are only valid for mode='circular'"
+                )
             if self.direction is None or len(self.direction) != 3 or self.spacing is None:
                 raise ValueError("linear assembly_pattern requires direction ([x,y,z]) and spacing")
+            d_len = math.sqrt(sum(float(c) * float(c) for c in self.direction))
+            if not math.isfinite(d_len) or d_len <= 1e-12:
+                raise ValueError("linear assembly_pattern direction must be non-zero")
         else:
-            if self.axis is None or len(self.axis) != 3 or self.increment_deg is None:
-                raise ValueError(
-                    "circular assembly_pattern requires axis ([x,y,z]) and increment_deg"
+            if self.axis is None or len(self.axis) != 3:
+                raise ValueError("circular assembly_pattern requires axis ([x,y,z])")
+            a_len = math.sqrt(sum(float(c) * float(c) for c in self.axis))
+            if not math.isfinite(a_len) or a_len <= 1e-12:
+                raise ValueError("circular assembly_pattern axis must be non-zero")
+            specs = sum(
+                (
+                    self.increment_deg is not None,
+                    bool(self.full_circle),
+                    self.total_angle_deg is not None,
                 )
+            )
+            if specs != 1:
+                raise ValueError(
+                    "circular assembly_pattern requires exactly one of increment_deg, "
+                    "full_circle=true, or total_angle_deg"
+                )
+            if self.full_circle:
+                self.increment_deg = 360.0 / float(self.count)
+            elif self.total_angle_deg is not None:
+                if abs(float(self.total_angle_deg)) < 1e-8:
+                    raise ValueError("circular assembly_pattern total_angle_deg must be nonzero")
+                self.increment_deg = float(self.total_angle_deg) / float(self.count - 1)
+            elif self.increment_deg is None or not math.isfinite(float(self.increment_deg)):
+                raise ValueError("circular assembly_pattern increment_deg must be finite")
         return self
 
 

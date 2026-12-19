@@ -45,6 +45,26 @@ class AxisPatternOp(StrictModel):
     axis: PatternAxis
     count: Annotated[int, Field(ge=2, le=360)] = 2
     increment_deg: Annotated[float, Field(gt=-360, le=360)] = 180
+    full_circle: bool = Field(
+        default=False,
+        exclude=True,
+        description=(
+            "FEAT-184: evenly distribute count instances over 360 deg (sets "
+            "increment_deg = 360 / count). Mutually exclusive with explicit increment_deg "
+            "and total_angle_deg."
+        ),
+    )
+    total_angle_deg: float | None = Field(
+        default=None,
+        ge=-360,
+        le=360,
+        exclude=True,
+        description=(
+            "FEAT-184: evenly distribute count instances across total_angle_deg inclusive "
+            "(sets increment_deg = total_angle_deg / (count - 1)). Mutually exclusive with "
+            "explicit increment_deg and full_circle."
+        ),
+    )
     regen_method: Literal["general", "varying", "identical"] = Field(
         default="general",
         description=(
@@ -58,7 +78,23 @@ class AxisPatternOp(StrictModel):
 
     @model_validator(mode="after")
     def nonzero_angle(self):
-        if abs(self.increment_deg) < 1e-8:
+        if self.full_circle and self.total_angle_deg is not None:
+            raise ValueError("axis_pattern full_circle and total_angle_deg are mutually exclusive")
+        if self.full_circle:
+            if "increment_deg" in self.model_fields_set:
+                raise ValueError(
+                    "axis_pattern full_circle=true cannot be combined with explicit increment_deg"
+                )
+            self.increment_deg = 360.0 / float(self.count)
+        elif self.total_angle_deg is not None:
+            if "increment_deg" in self.model_fields_set:
+                raise ValueError(
+                    "axis_pattern total_angle_deg cannot be combined with explicit increment_deg"
+                )
+            if abs(float(self.total_angle_deg)) < 1e-8:
+                raise ValueError("axis_pattern total_angle_deg must be nonzero")
+            self.increment_deg = float(self.total_angle_deg) / float(self.count - 1)
+        elif abs(self.increment_deg) < 1e-8:
             raise ValueError("Pattern angular increment must be nonzero")
         return self
 

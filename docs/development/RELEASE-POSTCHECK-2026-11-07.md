@@ -80,6 +80,17 @@
 
 发布提交 `dc986c12212d593b691cbce0583a15db614fcc83` 上运行 `tools/test_unit.py`（run_id `5cf29023dee14a4fa04d1dacb8a422ef`）共登记 5663 项，其中 14 项跳过，失败与错误均为 0；DEV-130 解压冒烟在 `tools/package.py` 内实跑（4 个 golden 快照套件从源码 ZIP 解压后通过）。`tools/check_release_records.py --version 0.86.0` 与 `--post-release` 均通过。
 
+## v0.90.0（2026-12-19，打包时点）
+
+交付 5 个条目（`BUG-312`、`FEAT-183`、`FEAT-184`、`FEAT-185`、`FEAT-186`；公开工具 130 / 默认 compact 20，内置种子 12 枚）：基于 23 份跨软件三维建模说明书的系统对照，修复 `assembly_pattern` SO(3) 旋转合成并补 `full_circle`/`total_angle_deg`/`skip_instances`，新增 `transform_13` 13 元组位姿直传与 `CHIRAL_MIRROR_TRANSFORM` 手性诊断、`arc_slot` 弧形槽、`extrude.start_offset`、`axis_pattern.full_circle`、同计划 `revolve` 镜像、`creo_inspect_model` 按面型汇总 `surface_type_summary`（含 `ProSrftype` 枚举解码），以及 3 篇新配方（11→14）与 `creo-modeling` 三篇参考手册。[版本说明](../release-notes/RELEASE_NOTES_0.90.0.md) · [发布记录](../validation/RELEASE-0.90.0.md)
+
+- `MCP_CREO_MechDog-0.90.0-source.zip`
+- `MCP_CREO_MechDog-0.90.0-source.zip.sha256`
+- `MCP_CREO_MechDog-0.90.0-seed-library.zip`
+- `MCP_CREO_MechDog-0.90.0-seed-library.zip.sha256`
+
+种子包 SHA256 为 `237420947420ce36185d6a5cb7c7e21ce8c233dc802c21e02e5ccf7f86034729`（种子库内容未变更，仅种子清单版本随 0.90.0 对齐），12 枚种子共 30 个文件，两次独立构包一致。源码包与种子包的摘要分别位于同名 sidecar。发布后执行，当前未验证。[GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.90.0)
+
 ## v0.89.1（2026-12-18，打包时点）
 
 交付 1 个条目（`BUG-311`；公开工具 130 / 默认 compact 20，内置种子 12 枚）：修复 `v0.89.0` `FEAT-113` 500 条目查询索引基准单测在普通 Windows 下的确定性耗时断言失败（改为零读盘/索引解析计数确定性断言与 `CREO_MCP_ENFORCE_PERF_BENCH`/`CREO_MCP_SKIP_PERF_BENCH` 开关），优化 `query_index._scan_target_files` 延迟 `Path` 构造，将 `test_feat113_query_index` 纳入 `tools/package.py` 的 `CLEAN_TREE_SMOKE_MODULES` 解压冒烟，并同步开发/建模 skill 至 `0.89.0` 基线。[版本说明](../release-notes/RELEASE_NOTES_0.89.1.md) · [发布记录](../validation/RELEASE-0.89.1.md)

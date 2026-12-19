@@ -1593,9 +1593,11 @@ def submit(
         adapt_bspline_cut_extrudes,
         adapt_feature_mirrors,
         adapt_mirrored_extrudes,
+        adapt_start_offset_extrudes,
         adapt_symmetric_draft_extrudes,
     )
 
+    operations, _start_offset_adaptation = adapt_start_offset_extrudes(operations)
     operations, bspline_cut_adaptation = adapt_bspline_cut_extrudes(operations)
     operations, mirror_adaptation = adapt_mirrored_extrudes(operations)
     operations, feature_mirror_adaptation = adapt_feature_mirrors(operations)

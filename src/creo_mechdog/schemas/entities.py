@@ -971,6 +971,39 @@ class Offset(StrictModel):
         return self
 
 
+class ArcSlot(StrictModel):
+    """FEAT-184: curved (arc) slot defined by centerline arc + half-width slot_radius."""
+
+    type: Literal["arc_slot"]
+    name: Label
+    center: Point2
+    arc_radius: Dimension
+    start_angle: float
+    end_angle: float
+    dir: Annotated[int, BeforeValidator(_strict_arc_dir)] = 1
+    slot_radius: Dimension
+    construction: bool = False
+
+    @model_validator(mode="after")
+    def valid_arc_slot(self):
+        if float(self.slot_radius) >= float(self.arc_radius) - 1e-4:
+            raise ValueError(
+                f"arc_slot slot_radius ({self.slot_radius}) must be smaller than "
+                f"arc_radius ({self.arc_radius}) so the inner arc has positive radius"
+            )
+        if not (math.isfinite(self.start_angle) and math.isfinite(self.end_angle)):
+            raise ValueError("arc_slot start_angle and end_angle must be finite numbers")
+        if self.dir == 1:
+            sweep = (float(self.end_angle) - float(self.start_angle)) % 360.0
+        else:
+            sweep = (float(self.start_angle) - float(self.end_angle)) % 360.0
+        if sweep <= 1e-3 or sweep >= 360.0 - 1e-3:
+            raise ValueError(
+                f"arc_slot sweep angle ({sweep:.6g} deg) must be strictly between 0 and 360 deg"
+            )
+        return self
+
+
 Entity = Annotated[
     Union[
         Line,
@@ -982,6 +1015,7 @@ Entity = Annotated[
         Ellipse,
         RoundedRectangle,
         Slot,
+        ArcSlot,
         Polygon,
         Offset,
     ],
