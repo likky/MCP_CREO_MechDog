@@ -690,25 +690,10 @@ def expand_helical_sweep(op: dict[str, Any]) -> list[dict[str, Any]]:
         w[0] * u[1] - w[1] * u[0],
     ]
 
-    radius = float(op["radius"])
-    pitch = float(op["pitch"])
-    turns = float(op["turns"]) if op.get("turns") is not None else float(op["height"]) / pitch
-    start_rad = math.radians(float(op.get("start_angle_deg", 0.0)))
-    hand = 1.0 if op.get("handedness", "right") == "right" else -1.0
-    pts_per_turn = int(op.get("points_per_turn", 16))
     frame_mode = str(op.get("frame_mode", "constant_axis"))
     auto_chunk = bool(op.get("auto_chunk", True))
-
-    requested_segments = max(8, int(round(turns * pts_per_turn)))
-    if requested_segments <= MAX_HELIX_SEGMENTS_PER_CHUNK:
-        chunk_count = 1
-        truncated = False
-    elif auto_chunk:
-        chunk_count = math.ceil(requested_segments / MAX_HELIX_SEGMENTS_PER_CHUNK)
-        truncated = False
-    else:
-        chunk_count = 1
-        truncated = True
+    explicit_profile_frame = op.get("profile_frame")
+    external_trajectory = op.get("trajectory")
 
     profile = op.get("profile") or []
     if isinstance(profile, list) and any(_needs_primitive_expansion(e) for e in profile):
@@ -716,7 +701,7 @@ def expand_helical_sweep(op: dict[str, Any]) -> list[dict[str, Any]]:
 
     expanded: list[dict[str, Any]] = []
     pivot_ref: dict[str, Any] | None = None
-    if frame_mode == "constant_axis":
+    if frame_mode in ("constant_axis", "constant_normal"):
         if abs(w[0]) > 0.999999:
             pivot_ref = {"kind": "datum_plane", "axis": "x"}
         elif abs(w[1]) > 0.999999:
@@ -726,7 +711,7 @@ def expand_helical_sweep(op: dict[str, Any]) -> list[dict[str, Any]]:
         else:
             pts_label = f"{label[:22]}_hp"
             pl_label = f"{label[:22]}_pl"
-            scale_ref = max(1.0, radius)
+            scale_ref = max(1.0, float(op.get("radius") or 10.0))
             p0 = list(origin)
             p1 = [origin[i] + scale_ref * u[i] for i in range(3)]
             p2 = [origin[i] + scale_ref * v[i] for i in range(3)]
@@ -752,6 +737,75 @@ def expand_helical_sweep(op: dict[str, Any]) -> list[dict[str, Any]]:
                 }
             )
             pivot_ref = {"kind": "datum_feature", "label": pl_label}
+
+    # FEAT-190: when an external trajectory curve (e.g. from curve_from_points)
+    # is supplied, pass it directly to sweep without synthesizing a new helix.
+    if external_trajectory is not None:
+        sweep_op: dict[str, Any] = {
+            "op": "sweep",
+            "label": label,
+            "trajectory": external_trajectory,
+            "profile": profile,
+            "mode": op.get("mode", "add"),
+            "new_body": bool(op.get("new_body", False)),
+            "capped": bool(op.get("capped", False)),
+            "helical_sweep": {
+                "frame_mode": frame_mode,
+                "external_trajectory": True,
+                "chunk_index": 0,
+                "chunk_count": 1,
+                "truncated": False,
+            },
+        }
+        if frame_mode == "constant_axis" and pivot_ref is not None:
+            sweep_op["pivot_direction"] = pivot_ref
+            if isinstance(explicit_profile_frame, dict):
+                sweep_op["profile_frame"] = explicit_profile_frame
+            else:
+                start_rad = math.radians(float(op.get("start_angle_deg", 0.0)))
+                cos0 = math.cos(start_rad)
+                sin0 = math.sin(start_rad)
+                radial_out = [
+                    cos0 * u[0] + sin0 * v[0],
+                    cos0 * u[1] + sin0 * v[1],
+                    cos0 * u[2] + sin0 * v[2],
+                ]
+                sweep_op["profile_frame"] = {"u_axis": radial_out, "v_axis": list(w)}
+        elif frame_mode == "constant_normal" and pivot_ref is not None:
+            sweep_op["constant_normal_direction"] = pivot_ref
+            if isinstance(explicit_profile_frame, dict):
+                sweep_op["profile_frame"] = explicit_profile_frame
+            else:
+                cn_u, cn_v = (
+                    ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
+                    if abs(w[2]) > 0.999999
+                    else (list(u), list(v))
+                )
+                sweep_op["profile_frame"] = {"u_axis": cn_u, "v_axis": cn_v}
+        elif isinstance(explicit_profile_frame, dict):
+            sweep_op["profile_frame"] = explicit_profile_frame
+        if op.get("thin") is not None:
+            sweep_op["thin"] = float(op["thin"])
+        expanded.append(sweep_op)
+        return expanded
+
+    radius = float(op["radius"])
+    pitch = float(op["pitch"])
+    turns = float(op["turns"]) if op.get("turns") is not None else float(op["height"]) / pitch
+    start_rad = math.radians(float(op.get("start_angle_deg", 0.0)))
+    hand = 1.0 if op.get("handedness", "right") == "right" else -1.0
+    pts_per_turn = int(op.get("points_per_turn", 16))
+
+    requested_segments = max(8, int(round(turns * pts_per_turn)))
+    if requested_segments <= MAX_HELIX_SEGMENTS_PER_CHUNK:
+        chunk_count = 1
+        truncated = False
+    elif auto_chunk:
+        chunk_count = math.ceil(requested_segments / MAX_HELIX_SEGMENTS_PER_CHUNK)
+        truncated = False
+    else:
+        chunk_count = 1
+        truncated = True
 
     chunk_turns = turns / chunk_count
     chunk_seg_list: list[int] = []
@@ -831,10 +885,30 @@ def expand_helical_sweep(op: dict[str, Any]) -> list[dict[str, Any]]:
                 cos0 * u[2] + sin0 * v[2],
             ]
             sweep_op["pivot_direction"] = pivot_ref
-            sweep_op["profile_frame"] = {
-                "u_axis": radial_out,
-                "v_axis": list(w),
-            }
+            sweep_op["profile_frame"] = (
+                explicit_profile_frame
+                if isinstance(explicit_profile_frame, dict)
+                else {
+                    "u_axis": radial_out,
+                    "v_axis": list(w),
+                }
+            )
+        elif frame_mode == "constant_normal" and pivot_ref is not None:
+            sweep_op["constant_normal_direction"] = pivot_ref
+            if isinstance(explicit_profile_frame, dict):
+                sweep_op["profile_frame"] = explicit_profile_frame
+            else:
+                cn_u, cn_v = (
+                    ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
+                    if abs(w[2]) > 0.999999
+                    else (list(u), list(v))
+                )
+                sweep_op["profile_frame"] = {
+                    "u_axis": cn_u,
+                    "v_axis": cn_v,
+                }
+        elif isinstance(explicit_profile_frame, dict):
+            sweep_op["profile_frame"] = explicit_profile_frame
         if op.get("thin") is not None:
             sweep_op["thin"] = float(op["thin"])
 

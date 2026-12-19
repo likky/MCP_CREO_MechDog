@@ -293,6 +293,14 @@ ProSelection resolve(const J &r) {
         const V want_n = has_normal ? normalized(vec(r.at("normal"))) : V{0.0, 0.0, 0.0};
         J state = selector_inspection_cache ? *selector_inspection_cache : inspection(false);
         std::vector<int> hits;
+        struct PlanarCandidate {
+            int sid = -1;
+            double dist_mm = 0.0;
+            bool in_box = false;
+            double normal_dot = 0.0;
+            V normal = {0.0, 0.0, 0.0};
+        };
+        std::vector<PlanarCandidate> candidates;
         for (const auto &s : state.value("surfaces", J::array())) {
             const int sid = s.value("id", -1);
             if (sid < 0)
@@ -326,15 +334,58 @@ ProSelection resolve(const J &r) {
             ProGeomitemdataFree(&data);
             const bool in_box = pt_mm[0] >= bmin[0] && pt_mm[0] <= bmax[0] && pt_mm[1] >= bmin[1] &&
                                 pt_mm[1] <= bmax[1] && pt_mm[2] >= bmin[2] && pt_mm[2] <= bmax[2];
+            const double ndot = has_normal ? dot(n, want_n) : 1.0;
+            candidates.push_back({sid, plane_dist, in_box, ndot, n});
             if (plane_dist <= tol_mm && in_box) {
-                if (!has_normal || dot(n, want_n) >= 0.99)
+                if (!has_normal || ndot >= 0.99)
                     hits.push_back(sid);
             }
         }
-        if (hits.empty())
-            throw std::runtime_error(
+        if (hits.empty()) {
+            // BUG-318: sort nearest planar candidates and diagnose reversed-normal
+            // or near-miss faces so callers can immediately fix point_mm or normal.
+            std::sort(candidates.begin(), candidates.end(),
+                      [](const PlanarCandidate &a, const PlanarCandidate &b) {
+                          if (a.in_box != b.in_box)
+                              return a.in_box > b.in_box;
+                          return a.dist_mm < b.dist_mm;
+                      });
+            std::string reversed_hint;
+            if (has_normal) {
+                for (const auto &c : candidates) {
+                    if (c.dist_mm <= tol_mm && c.in_box && c.normal_dot <= -0.99) {
+                        char rbuf[256];
+                        std::snprintf(
+                            rbuf, sizeof(rbuf),
+                            " Found planar face id=%d containing point_mm with OPPOSITE outward "
+                            "normal [%.4f, %.4f, %.4f] (dot=%.4f); point_on_face.normal must "
+                            "match the face outward normal (flip sign or omit normal).",
+                            c.sid, c.normal[0], c.normal[1], c.normal[2], c.normal_dot);
+                        reversed_hint = rbuf;
+                        break;
+                    }
+                }
+            }
+            std::string cand_summary;
+            const size_t limit = std::min<size_t>(candidates.size(), 5);
+            for (size_t i = 0; i < limit; ++i) {
+                const auto &c = candidates[i];
+                char cbuf[192];
+                std::snprintf(
+                    cbuf, sizeof(cbuf),
+                    "%s{id:%d, dist_mm:%.4f, in_box:%s, normal:[%.3f,%.3f,%.3f], dot:%.3f}",
+                    i ? ", " : "", c.sid, c.dist_mm, c.in_box ? "true" : "false", c.normal[0],
+                    c.normal[1], c.normal[2], c.normal_dot);
+                cand_summary += cbuf;
+            }
+            std::string msg =
                 "point_on_face matched no planar face containing point_mm (check coordinates or "
-                "normal, or widen tolerance_mm)");
+                "normal, or widen tolerance_mm)." +
+                reversed_hint;
+            if (!cand_summary.empty())
+                msg += " Nearest planar candidates: [" + cand_summary + "]";
+            throw std::runtime_error(msg);
+        }
         if (hits.size() > 1) {
             std::string ids;
             for (size_t i = 0; i < hits.size(); ++i)

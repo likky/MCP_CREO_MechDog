@@ -136,12 +136,15 @@ static J reflect_entity_v(const J &ent) {
             e["dir"] = -e["dir"].get<int>();
         else
             e["dir"] = -1;
-        if (e.contains("start_deg") && e["start_deg"].is_number() && e.contains("end_deg") &&
-            e["end_deg"].is_number()) {
-            double s_deg = -e["end_deg"].get<double>();
-            double e_deg = -e["start_deg"].get<double>();
-            e["start_deg"] = s_deg;
-            e["end_deg"] = e_deg;
+        for (const auto &pair : std::initializer_list<std::pair<const char *, const char *>>{
+                 {"start_angle", "end_angle"}, {"start_deg", "end_deg"}}) {
+            if (e.contains(pair.first) && e[pair.first].is_number() && e.contains(pair.second) &&
+                e[pair.second].is_number()) {
+                double s_deg = -e[pair.first].get<double>();
+                double e_deg = -e[pair.second].get<double>();
+                e[pair.first] = s_deg;
+                e[pair.second] = e_deg;
+            }
         }
     }
     return e;
@@ -214,16 +217,18 @@ static J transform_entity_2d(const J &ent, double a, double b, double c, double 
             else
                 e["dir"] = -1;
         }
-        if (e.contains("start_deg") && e["start_deg"].is_number() && e.contains("end_deg") &&
-            e["end_deg"].is_number()) {
-            double s_deg = xform_deg(e["start_deg"].get<double>());
-            double e_deg = xform_deg(e["end_deg"].get<double>());
-            if (det < 0.0) {
-                e["start_deg"] = e_deg;
-                e["end_deg"] = s_deg;
-            } else {
-                e["start_deg"] = s_deg;
-                e["end_deg"] = e_deg;
+        // BUG-317 / FEAT-190: Arc JSON uses start_angle/end_angle (not start_deg/end_deg).
+        // Rotate both pairs if present; when det < 0, dir is already negated above so
+        // start_angle -> xform_deg(start_angle) and end_angle -> xform_deg(end_angle)
+        // preserve the exact reflected arc without flipping to the complementary arc.
+        for (const auto &pair : std::initializer_list<std::pair<const char *, const char *>>{
+                 {"start_angle", "end_angle"}, {"start_deg", "end_deg"}}) {
+            if (e.contains(pair.first) && e[pair.first].is_number() && e.contains(pair.second) &&
+                e[pair.second].is_number()) {
+                double s_deg = xform_deg(e[pair.first].get<double>());
+                double e_deg = xform_deg(e[pair.second].get<double>());
+                e[pair.first] = s_deg;
+                e[pair.second] = e_deg;
             }
         }
     }
@@ -272,34 +277,43 @@ J generic_mirror(const J &op) {
                                          ? r["label"].get<std::string>()
                                          : std::string();
             ProFeature target = feature(r.contains("label") ? r.at("label") : r.at("id"));
-            J owned_quilts = J::array();
-            ProFeatureGeomitemVisit(&target, PRO_QUILT, collect_geom_ids, nullptr, &owned_quilts);
-            if (!owned_quilts.empty()) {
-                for (const auto &q : owned_quilts)
-                    resolved_refs.push_back({{"kind", "quilt"}, {"id", q.at("id")}});
+            const bool has_solid_replay_spec =
+                !feat_label.empty() && aliases.contains(feat_label) &&
+                aliases[feat_label].is_object() &&
+                ((aliases[feat_label].contains("extrude_spec") &&
+                  aliases[feat_label]["extrude_spec"].value("mode", "add") != "surface") ||
+                 (aliases[feat_label].contains("revolve_spec") &&
+                  aliases[feat_label]["revolve_spec"].value("mode", "add") != "surface"));
+            if (has_solid_replay_spec) {
+                replay_extrude_labels.push_back(feat_label);
             } else {
-                J owned_curves = J::array();
-                ProFeatureGeomitemVisit(&target, PRO_CURVE, collect_geom_ids, nullptr,
-                                        &owned_curves);
-                if (!owned_curves.empty()) {
-                    for (const auto &c : owned_curves)
-                        resolved_refs.push_back({{"kind", "curve"}, {"id", c.at("id")}});
-                } else if (!feat_label.empty() && aliases.contains(feat_label) &&
-                           aliases[feat_label].is_object() &&
-                           aliases[feat_label].contains("extrude_spec")) {
-                    replay_extrude_labels.push_back(feat_label);
+                J owned_quilts = J::array();
+                ProFeatureGeomitemVisit(&target, PRO_QUILT, collect_geom_ids, nullptr,
+                                        &owned_quilts);
+                if (!owned_quilts.empty()) {
+                    for (const auto &q : owned_quilts)
+                        resolved_refs.push_back({{"kind", "quilt"}, {"id", q.at("id")}});
                 } else {
-                    const std::string tail =
-                        " Nothing was created or modified: no mirror feature, no geometry copy and "
-                        "no revision change";
-                    throw std::runtime_error(
-                        "mirror could not resolve solid feature '" +
-                        r.value("label", std::to_string(target.id)) +
-                        "' to a mirrorable quilt, curve, or replayable extrude feature "
-                        "(ProMirror.h forbids raw PRO_FEATURE). For an extrude created in an "
-                        "older version without extrude_spec, recreate it or mirror the whole part "
-                        "with {kind:'part'}." +
-                        tail);
+                    J owned_curves = J::array();
+                    ProFeatureGeomitemVisit(&target, PRO_CURVE, collect_geom_ids, nullptr,
+                                            &owned_curves);
+                    if (!owned_curves.empty()) {
+                        for (const auto &c : owned_curves)
+                            resolved_refs.push_back({{"kind", "curve"}, {"id", c.at("id")}});
+                    } else {
+                        const std::string tail =
+                            " Nothing was created or modified: no mirror feature, no geometry copy "
+                            "and no revision change";
+                        throw std::runtime_error(
+                            "mirror could not resolve solid feature '" +
+                            r.value("label", std::to_string(target.id)) +
+                            "' to a mirrorable quilt, curve, or replayable extrude/revolve feature "
+                            "(ProMirror.h forbids raw PRO_FEATURE). For sweep or pattern features, "
+                            "mirror the trajectory curve (curve_from_points/sketch) and recreate "
+                            "the sweep/pattern on the opposite side, or mirror the whole part with "
+                            "{kind:'part'}." +
+                            tail);
+                    }
                 }
             }
         } else {
@@ -351,7 +365,9 @@ J generic_mirror(const J &op) {
         J created_features = J::array();
         for (size_t idx = 0; idx < replay_extrude_labels.size(); ++idx) {
             const std::string &src_label = replay_extrude_labels[idx];
-            const J &ext_spec = aliases.at(src_label).at("extrude_spec");
+            const bool is_revolve = aliases.at(src_label).contains("revolve_spec");
+            const J &ext_spec =
+                aliases.at(src_label).at(is_revolve ? "revolve_spec" : "extrude_spec");
             const std::string src_sk_label = ext_spec.at("sketch").get<std::string>();
             if (!aliases.contains(src_sk_label) || !aliases[src_sk_label].is_object() ||
                 !aliases[src_sk_label].contains("geometry") ||
@@ -359,7 +375,8 @@ J generic_mirror(const J &op) {
                 !aliases[src_sk_label].contains("u_axis") ||
                 !aliases[src_sk_label].contains("v_axis") ||
                 !aliases[src_sk_label].contains("normal")) {
-                throw std::runtime_error("mirror cannot replay extrude '" + src_label +
+                throw std::runtime_error(std::string("mirror cannot replay ") +
+                                         (is_revolve ? "revolve '" : "extrude '") + src_label +
                                          "': source sketch '" + src_sk_label +
                                          "' lacks saved frame/geometry metadata");
             }
@@ -402,6 +419,14 @@ J generic_mirror(const J &op) {
             J mir_ext_op = ext_spec;
             mir_ext_op["label"] = target_label;
             mir_ext_op["sketch"] = mir_sk_label;
+            if (is_revolve && mir_ext_op.contains("direction") &&
+                mir_ext_op["direction"].is_string()) {
+                std::string d = mir_ext_op["direction"].get<std::string>();
+                if (d == "positive")
+                    mir_ext_op["direction"] = "negative";
+                else if (d == "negative")
+                    mir_ext_op["direction"] = "positive";
+            }
             if (mir_ext_op.contains("thin") && !mir_ext_op["thin"].is_null() &&
                 mir_ext_op.contains("thin_side") && mir_ext_op["thin_side"].is_string()) {
                 std::string ts = mir_ext_op["thin_side"].get<std::string>();
@@ -410,11 +435,13 @@ J generic_mirror(const J &op) {
                 else if (ts == "side_two")
                     mir_ext_op["thin_side"] = "side_one";
             }
-            J ext_res = extrude_or_revolve(mir_ext_op, false);
-            created_features.push_back({{"source_feature", src_label},
-                                        {"mirrored_sketch", mir_sk_label},
-                                        {"mirrored_extrude", target_label},
-                                        {"feature_id", ext_res.value("feature_id", -1)}});
+            J ext_res = extrude_or_revolve(mir_ext_op, is_revolve);
+            created_features.push_back(
+                {{"source_feature", src_label},
+                 {"source_op", is_revolve ? "revolve" : "extrude"},
+                 {"mirrored_sketch", mir_sk_label},
+                 {is_revolve ? "mirrored_revolve" : "mirrored_extrude", target_label},
+                 {"feature_id", ext_res.value("feature_id", -1)}});
         }
         return J{{"implementation", "solid_extrude_mirror_replay"},
                  {"feature_level_mirror", false},
@@ -724,6 +751,11 @@ J generic_sweep(const J &op) {
                      sketch_curve_refs(op["trajectory"]));
     ProElement setup = node(frame, PRO_E_FRAME_SETUP);
     const bool has_pivot = op.contains("pivot_direction") && !op["pivot_direction"].is_null();
+    const bool has_const_normal =
+        op.contains("constant_normal_direction") && !op["constant_normal_direction"].is_null();
+    if (has_pivot && has_const_normal)
+        throw std::runtime_error(
+            "Provide either pivot_direction or constant_normal_direction for sweep, not both");
     if (has_pivot) {
         ProSelection pivot_sel = resolve(op["pivot_direction"]);
         integer(setup, PRO_E_FRM_NORMAL, PRO_FRAME_PIVOT_DIR);
@@ -732,6 +764,18 @@ J generic_sweep(const J &op) {
         ProSelectionFree(&pivot_sel);
         integer(pivot_dir, PRO_E_DIRECTION_FLIP, PRO_DIRECTION_FLIP_ALONG);
         integer(setup, PRO_E_FRM_ORIENT, PRO_FRAME_CONSTANT);
+    } else if (has_const_normal) {
+        // FEAT-190: Constant Normal Direction (PRO_FRAME_CONST_Z_DIR) keeps the
+        // sweep section plane normal parallel to the reference direction (e.g.
+        // section stays parallel to FRONT/XY along a 3D helix).
+        ProSelection cn_sel = resolve(op["constant_normal_direction"]);
+        integer(setup, PRO_E_FRM_NORMAL, PRO_FRAME_CONST_Z_DIR);
+        ProElement cn_dir = node(node(setup, PRO_E_FRM_CONST_Z), PRO_E_DIRECTION_COMPOUND);
+        ref(cn_dir, PRO_E_DIRECTION_REFERENCE, cn_sel);
+        ProSelectionFree(&cn_sel);
+        integer(cn_dir, PRO_E_DIRECTION_FLIP, PRO_DIRECTION_FLIP_ALONG);
+        integer(setup, PRO_E_FRM_ORIENT, PRO_FRAME_MIN);
+        integer(setup, PRO_E_FRM_USER_X, PRO_FRAME_DEFAULT_START_X);
     } else {
         integer(setup, PRO_E_FRM_NORMAL, PRO_FRAME_NORM_ORIGIN);
         integer(setup, PRO_E_FRM_ORIENT, PRO_FRAME_MIN);
@@ -791,10 +835,21 @@ J generic_sweep(const J &op) {
                     {"det", det},
                 };
             } else {
+                V sloc_n = normalized({init_loc[2][0], init_loc[2][1], init_loc[2][2]});
                 profile_frame_alignment = {
                     {"applied", false},
                     {"reason", "requested_frame_not_in_section_plane"},
+                    {"requested_u_axis", xyz(des_u.data())},
+                    {"requested_v_axis", xyz(des_v.data())},
+                    {"creo_u_axis", xyz(sloc_u.data())},
+                    {"creo_v_axis", xyz(sloc_v.data())},
+                    {"creo_normal", xyz(sloc_n.data())},
                     {"det", det},
+                    {"hint",
+                     "The requested profile_frame does not lie in Creo's runtime section plane. "
+                     "Note that pivot_direction keeps the section plane PARALLEL to the pivot "
+                     "axis (containing it); if you want the section plane PERPENDICULAR to an "
+                     "axis (e.g. parallel to XY/FRONT), use constant_normal_direction instead."},
                 };
             }
         }
@@ -831,7 +886,9 @@ J generic_sweep(const J &op) {
     // verify the solved section vertices against the requested profile when no
     // explicit dimensions/constraints override coordinates.
     J sweep_geometry = J::object();
-    sweep_geometry["frame_mode"] = has_pivot ? "pivot_dir" : "normal_to_trajectory";
+    sweep_geometry["frame_mode"] = has_const_normal ? "constant_normal_dir"
+                                   : has_pivot      ? "pivot_dir"
+                                                    : "normal_to_trajectory";
     if (!profile_frame_alignment.is_null())
         sweep_geometry["profile_frame_alignment"] = profile_frame_alignment;
     ProElement post_tree = nullptr;

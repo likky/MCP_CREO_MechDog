@@ -253,7 +253,10 @@ def surface_families() -> dict:
                 "(Creo's default start X does NOT guarantee +X projection and accumulates torsion twist on 3D helices; "
                 "always inspect sweep_geometry.section_frame, which is preserved in compact receipts). "
                 "Pass pivot_direction (e.g. {'kind':'datum_plane','axis':'z'} or a datum_feature/datum_axis) to use "
-                "PRO_FRAME_PIVOT_DIR + PRO_FRAME_CONSTANT for zero cumulative twist; pass profile_frame={'u_axis','v_axis'} "
+                "PRO_FRAME_PIVOT_DIR + PRO_FRAME_CONSTANT so the section plane contains the pivot axis with zero twist; "
+                "pass constant_normal_direction (FEAT-190, e.g. {'kind':'datum_plane','axis':'z'}) to use "
+                "PRO_FRAME_CONST_Z_DIR + PRO_FRAME_MIN so the section plane stays perpendicular to that axis (e.g. "
+                "parallel to FRONT/XY along a 3D helix); pass profile_frame={'u_axis','v_axis'} "
                 "to align 2D profile axes deterministically to world vectors in the section plane."
             ),
             "limits": "constant section (ProSweep.h documents no variable or multi-section sweep), so a boundary blend through several sections is not reachable through this route; thin is total symmetric wall thickness",
@@ -265,6 +268,9 @@ def surface_families() -> dict:
                 "Default frame_mode='constant_axis' (0.82.0+) uses native PRO_FRAME_PIVOT_DIR + PRO_FRAME_CONSTANT "
                 "along the helix axis with profile_frame aligned so u=+radial_outward (away from axis) and v=+axis "
                 "in the exact axial plane (zero cumulative twist across hundreds of turns; axial thread profiles map 1:1). "
+                "frame_mode='constant_normal' (FEAT-190) uses PRO_FRAME_CONST_Z_DIR + PRO_FRAME_MIN so the section stays "
+                "perpendicular to the helix axis (parallel to the start plane, e.g. FRONT/XY for helical tire treads). "
+                "Optional trajectory=<curve_label> sweeps directly along an existing curve_from_points/composite_curve. "
                 "Legacy frame_mode='normal_to_trajectory' uses PRO_FRAME_NORM_ORIGIN + PRO_FRAME_MIN (twists ~pitch/R rad per turn)."
             ),
             "sampling_and_chunking": (

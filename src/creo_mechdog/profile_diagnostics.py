@@ -823,16 +823,32 @@ def _arc_seat_advice(audit: dict) -> str:
     reseat = arc_reseat.plan(records)
     lines = []
     for arc in arcs[:3]:
+        cx, cy = float(arc["center_uv"][0]), float(arc["center_uv"][1])
+        sx, sy = float(arc["requested_start_uv"][0]), float(arc["requested_start_uv"][1])
+        ex, ey = float(arc["requested_end_uv"][0]), float(arc["requested_end_uv"][1])
+        a_start = math.atan2(sy - cy, sx - cx)
+        a_end = math.atan2(ey - cy, ex - cx)
+        arc_dir = int(arc.get("dir", 1))
+        if arc_dir > 0:
+            sweep_rad = (a_end - a_start) % (2.0 * math.pi)
+            mid_rad = a_start + 0.5 * sweep_rad
+        else:
+            sweep_rad = (a_start - a_end) % (2.0 * math.pi)
+            mid_rad = a_start - 0.5 * sweep_rad
+        avg_r = 0.5 * (float(arc["start_radius_mm"]) + float(arc["end_radius_mm"]))
+        mid_x = cx + avg_r * math.cos(mid_rad)
+        mid_y = cy + avg_r * math.sin(mid_rad)
         lines.append(
             f"[arc_reseat] {arc['entity']}: requested endpoints "
-            f"({arc['requested_start_uv'][0]:.6f}, {arc['requested_start_uv'][1]:.6f}) and "
-            f"({arc['requested_end_uv'][0]:.6f}, {arc['requested_end_uv'][1]:.6f}) lie at "
+            f"({sx:.6f}, {sy:.6f}) and "
+            f"({ex:.6f}, {ey:.6f}) lie at "
             f"{arc['start_radius_mm']:.6f} and {arc['end_radius_mm']:.6f} mm from centre "
-            f"({arc['center_uv'][0]:.6f}, {arc['center_uv'][1]:.6f}), a radius difference of "
+            f"({cx:.6f}, {cy:.6f}), a radius difference of "
             f"{arc['radius_mismatch_mm']:.6f} mm; the declared radius "
             f"{arc['declared_radius_mm']:.6f} mm cannot pass through both, so projection moves "
             f"the endpoints by {arc['start_projected_mm']:.6f} and "
-            f"{arc['end_projected_mm']:.6f} mm"
+            f"{arc['end_projected_mm']:.6f} mm; suggested three_points="
+            f"[[{sx:.6f}, {sy:.6f}], [{mid_x:.6f}, {mid_y:.6f}], [{ex:.6f}, {ey:.6f}]]"
         )
     for join in joins[:3]:
         lines.append(

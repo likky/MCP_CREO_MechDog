@@ -904,7 +904,30 @@ class CreoStartup:
             value["terminal_reason"] = value.get("message") if terminal else None
             value["force_ready"] = self._force_ready
             value["force_ready_at"] = self._force_ready_at
-            value["recent_connected_probe"] = self._recent_connected_probe()
+            recent_probe = self._recent_connected_probe()
+            value["recent_connected_probe"] = recent_probe
+            # BUG-320: when the coordinator is in an active checking phase while
+            # the underlying Toolkit channel already reported connected, make it
+            # explicit that job admission is open and no retry is needed.
+            identity_conflict = current_state == "selection_required"
+            admission_open = bool(
+                value.get("connected")
+                or (self._force_ready and not identity_conflict)
+                or (recent_probe.get("available") and not identity_conflict)
+            )
+            value["admission_open"] = admission_open
+            if current_state in ACTIVE:
+                est_rem = value.get("phase_remaining_budget_seconds")
+                if est_rem is None and self._phase_deadline is not None:
+                    est_rem = round(max(0.0, self._phase_deadline - time.monotonic()), 1)
+                value["estimated_remaining_seconds"] = est_rem
+                if recent_probe.get("available") and not identity_conflict:
+                    value["recommended_action"] = "proceed_or_wait"
+                    value["retry_next_step"] = (
+                        "Underlying Toolkit channel is already connected (admission_open=true); "
+                        "you can submit jobs now or wait briefly for the background check to finish "
+                        "without calling retry=true."
+                    )
             if value.get("current_connected") and current_state == "ready":
                 advisory = self._callback_advisory_status()
                 if advisory is not None:

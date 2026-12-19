@@ -1,8 +1,8 @@
-# MCP_CREO_MechDog 0.91.0
+# MCP_CREO_MechDog 0.92.0
 
-![version](https://img.shields.io/badge/version-0.91.0-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey) ![python](https://img.shields.io/badge/python-3.12%2B-blue) ![Creo](https://img.shields.io/badge/Creo-9%20%2F%2010%20%2F%2012-orange) ![MCP](https://img.shields.io/badge/MCP-stdio-purple)
+![version](https://img.shields.io/badge/version-0.92.0-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey) ![python](https://img.shields.io/badge/python-3.12%2B-blue) ![Creo](https://img.shields.io/badge/Creo-9%20%2F%2010%20%2F%2012-orange) ![MCP](https://img.shields.io/badge/MCP-stdio-purple)
 
-当前正式版 **0.91.0**（2026-12-19 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。本版汇总四旋翼与 H-845 斯图尔特平台 0.90.0 实机复建反馈，交付 `BUG-313`–`BUG-316`、`FEAT-187`–`FEAT-189`：补齐零去料诊断，修复圆角/内凹倒角预检符号、环形台阶真实径向宽度与超宽内凹倒角警告、`skip_failed` 跳过零匹配 `edge_filter` 及 `sequential` 去重对账，新增 `distance_angle` 倒角 `auto_planar_neighbor` 与逐边 `angle_reference`、`edges` 统一 `type_name`/`midpoint_mm`、`creo_inspect_model` `fields` 投影与 Creo 10 预览隐藏坐标系，并清理 `creo_capabilities` 类型泄露及修正 `creo-modeling` 手册（[功能能力地图](docs/CAPABILITY_MATRIX.md)）。[版本说明](docs/release-notes/RELEASE_NOTES_0.91.0.md) · [GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.91.0)
+当前正式版 **0.92.0**（2026-12-19 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。本版汇总火星车结构原型与简易单级齿轮泵两份 0.90.0 实机复建反馈，交付 `BUG-317`–`BUG-320`、`FEAT-190`–`FEAT-192`：新增 `sweep.constant_normal_direction`（`PRO_FRAME_CONST_Z_DIR`）与 `helical_sweep(frame_mode="constant_normal", trajectory=...)` 常量法向螺旋扫掠，修复 `Arc` 二次校验误报与 `transform_entity_2d`/`reflect_entity_v` 圆弧角旋转缺陷，增强 `hole point_on_face` 候选平面与反向外法向诊断、会话能力验证升级与 `submittable_family_count`、`startup_status` 检查期准入提示，支持 `Rectangle(center/width/height)`、`arc_reseat` 推荐 `three_points` 中点与跨计划 `revolve` 镜像回放（[功能能力地图](docs/CAPABILITY_MATRIX.md)）。[版本说明](docs/release-notes/RELEASE_NOTES_0.92.0.md) · [GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.92.0)
 
 > 让 AI 客户端通过 MCP，直接在 Creo Parametric 里创建**原生可编辑的参数化特征**——不是导出死网格，也不是脚本录屏模拟。
 

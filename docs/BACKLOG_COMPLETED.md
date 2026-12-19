@@ -8,6 +8,13 @@
 
 | ID | 优先级 | 状态 | 目标版本 | 完成摘要与证据 |
 | --- | --- | --- | --- | --- |
+| BUG-317 | P1 | 已完成（0.92.0 交付） | 0.92.0 | 修复 `Arc` 在 `sweep`/`helical_sweep` 转发至 `SketchOp` 时的 Pydantic 二次校验互斥误报（`PrivateAttr _span_normalized`），并修复 `native/mirror_draft_sweep.cpp` 中 `transform_entity_2d`/`reflect_entity_v` 漏旋转 `start_angle`/`end_angle` 与 `det < 0` 双重翻转补弧缺陷；单测与 Creo 10 实机 `test_v092_rover_gearpump_feedback_live.py` 通过。 |
+| BUG-318 | P1 | 已完成（0.92.0 交付） | 0.92.0 | `native/generic_refs.cpp` 的 `point_on_face` 匹配失败时输出最近 5 个候选平面摘要并在外法向反号（`dot <= -0.99`）时明确提示 `OPPOSITE outward normal`；Creo 10 实机通过。 |
+| BUG-319 | P1 | 已完成（0.92.0 交付） | 0.92.0 | `capability_pages._compact()` 将本会话已验证 family 提升为 `callable` 并计入 `callable_family_count`，新增 `submittable_family_count` 消除 `callable_family_count=0` 误导；单测通过。 |
+| BUG-320 | P2 | 已完成（0.92.0 交付） | 0.92.0 | `creo_startup.status()` 在 `checking` 且底层 Toolkit 已连通时返回 `admission_open=true`、`recommended_action="proceed_or_wait"` 与 `estimated_remaining_seconds`；单测通过。 |
+| FEAT-190 | P0 | 已完成（0.92.0 交付） | 0.92.0 | `sweep` 新增 `constant_normal_direction`（Creo `PRO_FRAME_CONST_Z_DIR`），`helical_sweep` 新增 `frame_mode="constant_normal"` 与外部 `trajectory` 直通，增强 `profile_frame_alignment` 不共面提示并更新配方与手册；Creo 10 实机 `section_normal=[0,0,1]`、`z_range=[0.0, 12.5]` 零超差通过。 |
+| FEAT-191 | P2 | 已完成（0.92.0 交付） | 0.92.0 | `Rectangle` 兼容 `center+width+height` 输入，`profile_diagnostics._arc_seat_advice` 给出 `suggested three_points` 推荐中点，`edge_filter` 新增 `merged_same_circle_count`；单测与 Creo 10 实机通过。 |
+| FEAT-192 | P1 | 已完成（0.92.0 交付） | 0.92.0 | `revolve` 持久化 `revolve_spec` 并在 `generic_mirror` 优先于内部曲线匹配回放跨计划 `revolve` 镜像；Creo 10 实机体积 `2356.1945 -> 4712.3890 mm³`（2.0×）通过。 |
 | BUG-313 | P0 | 已完成（0.91.0 交付） | 0.91.0 | `extrude(mode="cut")` 零去料诊断补齐 `feature_extent_mm`、`extrude_tree_readback` 与活动零面特征重叠告警（`native/cut_diagnostics.h`、`native/generic_solid.cpp`），回应 0.90.0 四旋翼反馈 `ISSUE-01`。 |
 | BUG-314 | P1 | 已完成（0.91.0 交付） | 0.91.0 | 修复 `round(dry_run=true)` 预检 >10 边截断、凹圆角 `+ΔV` 符号、同面圆弧 `half_thickness_warning` 误报、相切链/凹圆角告警、`round_failure_summary` 摘要缺项及 `sequential` 去重边对账（`tests/unit/test_bug313_bug314_feat187_v090_feedback.py`）。 |
 | BUG-315 | P0 | 已完成（0.91.0 交付） | 0.91.0 | 修复 `chamfer` 内凹边预检 `+ΔV` 符号，新增同心环形台阶真实径向宽度 `compute_annular_step_width_mm` 与 `concave_chamfer_exceeds_step_width` 警告、倒角失败 `propagate='chain'` / `revolve(cut)` 指引，以及 `on_reference_failure="skip_failed"` 跳过零匹配 `edge_filter` 不回滚；Creo 10 实机 `test_v091_h845_feedback_live.py`（jobs `8090a74f…`、`93ce259b…`）通过。 |

@@ -365,31 +365,6 @@ def _compact(snapshot: dict) -> dict:
         else None
     )
     families_summary = _section_summary(snapshot["payload"])
-    blocked = [
-        name for name, entry in families_summary.items() if entry.get("runtime_callable") is False
-    ]
-    # BUG-201 / 0.51.0 review P1-4: the compact receipt in
-    # build/evidence_0490/phase_c_continue.json had 2 `callable`, 37
-    # `unverified` and 2 `unknown` families, yet the top level claimed
-    # `callable_family_count=39` and `status=ready`. `runtime_callable` is a
-    # legacy client field that stays True for `unverified` (compatibility), so
-    # counting it conflated "registered/enabled" with "confirmed callable".
-    # The top-level numbers are now recomputed from `runtime_status` alone and
-    # the coverage gaps are disclosed explicitly.
-    status_counts: dict[str, int] = {}
-    for entry in families_summary.values():
-        label = entry.get("runtime_status", "unknown")
-        status_counts[label] = status_counts.get(label, 0) + 1
-    confirmed = status_counts.get("callable", 0)
-    unverified = status_counts.get("unverified", 0)
-    unknown = status_counts.get("unknown", 0)
-    descriptive_only = sum(1 for entry in families_summary.values() if "tool" not in entry)
-    if blocked:
-        verdict = "partial"
-    elif unverified or unknown or descriptive_only:
-        verdict = "coverage_incomplete"
-    else:
-        verdict = "ready"
     verified_ops = set(session_verified_ops())
     raw_families = snapshot["payload"].get("families", {})
     if not isinstance(raw_families, dict):
@@ -411,6 +386,43 @@ def _compact(snapshot: dict) -> dict:
             )
         )
     )
+    # BUG-319: keep compact family index schema strictly unchanged (no extra keys)
+    # and preserve BUG-201's runtime_status-only callable_family_count, while
+    # exposing effective_callable_family_count (runtime_ready OR verified_in_session)
+    # and submittable_family_count (callable + unverified) so clients do not mistake
+    # callable_family_count=0 on an active session for an unusable server.
+    blocked = [
+        name for name, entry in families_summary.items() if entry.get("runtime_callable") is False
+    ]
+    # BUG-201 / 0.51.0 review P1-4: the compact receipt in
+    # build/evidence_0490/phase_c_continue.json had 2 `callable`, 37
+    # `unverified` and 2 `unknown` families, yet the top level claimed
+    # `callable_family_count=39` and `status=ready`. `runtime_callable` is a
+    # legacy client field that stays True for `unverified` (compatibility), so
+    # counting it conflated "registered/enabled" with "confirmed callable".
+    # The top-level numbers are now recomputed from `runtime_status` alone and
+    # the coverage gaps are disclosed explicitly.
+    status_counts: dict[str, int] = {}
+    for entry in families_summary.values():
+        label = entry.get("runtime_status", "unknown")
+        status_counts[label] = status_counts.get(label, 0) + 1
+    confirmed = status_counts.get("callable", 0)
+    unverified = status_counts.get("unverified", 0)
+    unknown = status_counts.get("unknown", 0)
+    submittable = confirmed + unverified
+    effective_callable_names = {
+        name
+        for name, entry in families_summary.items()
+        if entry.get("runtime_status") == "callable"
+    } | set(verified_in_session)
+    effective_callable = len(effective_callable_names)
+    descriptive_only = sum(1 for entry in families_summary.values() if "tool" not in entry)
+    if blocked:
+        verdict = "partial"
+    elif unverified or unknown or descriptive_only:
+        verdict = "coverage_incomplete"
+    else:
+        verdict = "ready"
     overview.update(
         {
             "detail": "compact",
@@ -424,6 +436,8 @@ def _compact(snapshot: dict) -> dict:
                 "family_count": len(families_summary),
                 # Only runtime_status == "callable" is a confirmed submission.
                 "callable_family_count": confirmed,
+                "effective_callable_family_count": effective_callable,
+                "submittable_family_count": submittable,
                 "verified_in_session_count": len(verified_in_session),
                 "verified_in_session_families": verified_in_session,
                 "verified_in_session_ops": sorted(verified_ops),
@@ -434,6 +448,8 @@ def _compact(snapshot: dict) -> dict:
                 "runtime_status_counts": dict(sorted(status_counts.items())),
                 "verification_coverage": {
                     "confirmed_callable": confirmed,
+                    "effective_callable": effective_callable,
+                    "submittable": submittable,
                     "verified_in_session": len(verified_in_session),
                     "unverified": unverified,
                     "unknown": unknown,
@@ -443,20 +459,21 @@ def _compact(snapshot: dict) -> dict:
                 },
                 "definitions": {
                     "callable": "runtime_ready=true; a job can be submitted on this session",
+                    "effective_callable": "runtime_ready=true OR verified by a succeeded job in this session",
+                    "submittable": "callable + unverified families that are not blocked and can be submitted now",
                     "blocked": "runtime_callable=false on this release/session",
                     "unverified": (
-                        "enabled but no runtime_ready evidence; NOT counted as confirmed callable"
+                        "enabled and submittable, but not yet exercised in this session; "
+                        "NOT counted in callable_family_count"
                     ),
                     "unknown": "no usable runtime evidence; an explicit coverage gap",
                     "descriptive_only": "family has no registered tool; documentation only",
                 },
                 "note": (
-                    "callable_family_count counts only runtime_status=callable. "
-                    "runtime_callable is kept for existing clients: false means registered "
-                    "but not executable on this release/session, while true on an "
-                    "unverified family means 'not proven blocked', NOT 'confirmed callable'. "
-                    "Use runtime_status, runtime_status_counts and runtime_admission for "
-                    "the reason and recovery. enabled only means the tool is registered."
+                    "callable_family_count counts only runtime_status=callable; "
+                    "effective_callable_family_count adds families verified_in_session; "
+                    "submittable_family_count = callable + unverified (families you can submit "
+                    "right now). blocked_families names what cannot run on this release/session."
                 ),
             },
             **({"known_limitations": limitation_hint} if limitation_hint else {}),

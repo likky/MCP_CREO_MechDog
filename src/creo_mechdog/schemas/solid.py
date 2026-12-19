@@ -1267,6 +1267,11 @@ class SweepOp(StrictModel):
       ``datum_feature``/``datum_axis`` reference): uses Creo ``PRO_FRAME_PIVOT_DIR`` +
       ``PRO_FRAME_CONSTANT`` so the section plane stays parallel to the pivot direction
       with zero cumulative twist along 3D trajectories.
+    - With ``constant_normal_direction`` (FEAT-190, e.g. ``{"kind": "datum_plane",
+      "axis": "z"}`` or a planar/axis reference): uses Creo ``PRO_FRAME_CONST_Z_DIR`` +
+      ``PRO_FRAME_MIN`` so the section plane **normal** stays constant along that
+      direction (e.g. section stays parallel to the XY/FRONT plane along a 3D helix).
+      Mutually exclusive with ``pivot_direction``.
     - Optional ``profile_frame`` (``{"u_axis": [x,y,z], "v_axis": [x,y,z]}``): aligns
       the 2D profile coordinates deterministically to the requested world axes inside
       Creo's runtime section plane (reported in ``sweep_geometry.profile_frame_alignment``).
@@ -1285,11 +1290,16 @@ class SweepOp(StrictModel):
     thin: float | None = Field(default=None, gt=0)
     capped: bool = False
     pivot_direction: dict[str, Any] | None = None
+    constant_normal_direction: dict[str, Any] | None = None
     profile_frame: dict[str, Any] | None = None
     helical_sweep: dict[str, Any] | None = None
 
     @model_validator(mode="after")
     def profile_valid(self):
+        if self.pivot_direction is not None and self.constant_normal_direction is not None:
+            raise ValueError(
+                "Provide either pivot_direction or constant_normal_direction for sweep, not both"
+            )
         SketchOp(
             label=self.label,
             op="sketch",
@@ -1316,6 +1326,14 @@ class HelicalSweepOp(StrictModel):
       across hundreds of turns. For ``mode="cut"`` on a cylinder, extend the outer
       profile edge slightly past the cylinder radius (e.g. +0.02..0.05 mm along the
       flank slope) to avoid tangent cut regeneration failures.
+    - ``frame_mode="constant_normal"`` (FEAT-190): uses Creo
+      ``PRO_FRAME_CONST_Z_DIR`` + ``PRO_FRAME_MIN`` along ``axis`` so the section
+      plane stays **perpendicular** to ``axis`` (parallel to the start plane, e.g.
+      XY/FRONT for a Z helix) rather than containing ``axis``. Ideal for helical
+      treads/ribs defined in a plane normal to the helix axis.
+    - ``trajectory`` (FEAT-190, optional): supply an existing 3D curve label/id
+      (e.g. from ``curve_from_points`` or ``composite_curve``) instead of generating
+      an internal helix; ``radius``/``pitch``/``turns``/``height`` become optional.
     - ``frame_mode="normal_to_trajectory"``: legacy ``PRO_FRAME_NORM_ORIGIN`` +
       ``PRO_FRAME_MIN`` (normal to helix tangent; accumulates torsion twist on
       multi-turn helices).
@@ -1327,16 +1345,20 @@ class HelicalSweepOp(StrictModel):
 
     op: Literal["helical_sweep"]
     label: Label
+    trajectory: str | int | list[dict[str, Any]] | None = None
     origin: Point3 = [0.0, 0.0, 0.0]
     axis: Point3 = [0.0, 0.0, 1.0]
-    radius: Dimension
-    pitch: Dimension
+    radius: Dimension | None = None
+    pitch: Dimension | None = None
     turns: Annotated[float | None, Field(default=None, gt=0, le=2000)] = None
     height: Annotated[float | None, Field(default=None, gt=0, le=100000)] = None
     start_angle_deg: float = 0.0
     handedness: Literal["right", "left"] = "right"
     points_per_turn: Annotated[int, Field(strict=True, ge=8, le=64)] = 16
-    frame_mode: Literal["constant_axis", "normal_to_trajectory"] = "constant_axis"
+    frame_mode: Literal["constant_axis", "constant_normal", "normal_to_trajectory"] = (
+        "constant_axis"
+    )
+    profile_frame: dict[str, Any] | None = None
     auto_chunk: bool = True
     profile: Annotated[list[Entity], Field(min_length=1, max_length=200)]
     mode: Literal["add", "cut", "surface"] = "add"
@@ -1346,8 +1368,16 @@ class HelicalSweepOp(StrictModel):
 
     @model_validator(mode="after")
     def valid_helix(self):
-        if (self.turns is None) == (self.height is None):
-            raise ValueError("Provide either turns or height for helical_sweep, not both")
+        if self.trajectory is None:
+            if self.radius is None or self.pitch is None:
+                raise ValueError(
+                    "helical_sweep requires radius and pitch when trajectory is not provided"
+                )
+            if (self.turns is None) == (self.height is None):
+                raise ValueError("Provide either turns or height for helical_sweep, not both")
+        else:
+            if isinstance(self.trajectory, list) and not self.trajectory:
+                raise ValueError("helical_sweep trajectory cannot be empty")
         if math.sqrt(sum(v * v for v in self.axis)) <= 1e-12:
             raise ValueError("helical_sweep axis must be non-zero")
         if isinstance(self.start_angle_deg, bool) or not math.isfinite(self.start_angle_deg):

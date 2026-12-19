@@ -1800,10 +1800,7 @@ std::vector<int> expand_edge_filter_ids(const J &filter, const J &state, double 
         }
     }
 
-    // FEAT-141: Deduplicate complementary split arcs of the same circle when
-    // merge_same_circle is active (default when curve_type=='circle', or explicit
-    // merge_same_circle=true for any curve_type), deterministically keeping the
-    // smallest edge ID per circle.
+    // FEAT-141: deduplicate complementary split arcs of the same circle.
     std::vector<int> dropped_same_circle_ids;
     if (merge_same_circle && matches.size() > 1) {
         std::vector<int> sorted_matches = matches;
@@ -1941,8 +1938,10 @@ std::vector<int> expand_edge_filter_ids(const J &filter, const J &state, double 
     // FEAT-178: receipt marks a mode derived from near_point_mm, not declared.
     if (!mode_explicit && count_mode == "closest")
         diag_out["expected_count_mode_source"] = "derived_near_point";
-    if (!dropped_same_circle_ids.empty())
+    if (!dropped_same_circle_ids.empty()) {
         diag_out["dropped_same_circle_ids"] = J(dropped_same_circle_ids);
+        diag_out["merged_same_circle_count"] = (int)dropped_same_circle_ids.size();
+    }
     if (!rows.empty())
         diag_out["matched_edge_summaries"] = summaries_json(200);
     if (matches.empty()) {

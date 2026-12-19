@@ -1688,7 +1688,15 @@ J extrude_or_revolve(const J &op, bool revolve) {
         }
         remember(op, f, {{"extrude_spec", std::move(extrude_spec)}});
     } else {
-        remember(op, f);
+        // FEAT-192: persist revolve recipe on the alias so a later mirror
+        // operation can replay the reflected sketch + revolve across any datum plane.
+        J revolve_spec = {{"op", "revolve"}};
+        for (const char *rk : {"sketch", "mode", "angle", "angle2", "direction", "cut_side", "thin",
+                               "thin_side", "new_body"}) {
+            if (op.contains(rk) && !op[rk].is_null())
+                revolve_spec[rk] = op[rk];
+        }
+        remember(op, f, {{"revolve_spec", std::move(revolve_spec)}});
     }
     J details = {{"feature_id", f.id}};
     J fext = feature_extent_mm_report(&f);

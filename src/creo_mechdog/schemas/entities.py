@@ -15,6 +15,7 @@ from typing import Annotated, Any, Literal, Union
 from pydantic import (
     BeforeValidator,
     Field,
+    PrivateAttr,
     StrictBool,
     TypeAdapter,
     ValidationError,
@@ -173,6 +174,9 @@ class Arc(Circle):
     arc_policy: Annotated[Literal["minor", "major"] | None, Field(default=None, exclude=True)] = (
         None
     )
+    # BUG-317: guard against Pydantic re-validating an already-normalized Arc
+    # instance (e.g. when SweepOp/HelicalSweepOp forwards self.profile to SketchOp).
+    _span_normalized: bool = PrivateAttr(default=False)
 
     @model_validator(mode="before")
     @classmethod
@@ -204,6 +208,8 @@ class Arc(Circle):
 
     @model_validator(mode="after")
     def span(self):
+        if self._span_normalized:
+            return self
         if self.three_points is not None:
             if (
                 self.start is not None
@@ -412,6 +418,7 @@ class Arc(Circle):
                 "Arc sweep must be strictly between 0 and 360 degrees; "
                 "use circle for a complete circle"
             )
+        self._span_normalized = True
         return self
 
 
@@ -822,11 +829,57 @@ class Rectangle(StrictModel):
 
     @model_validator(mode="before")
     @classmethod
-    def reject_corner_aliases(cls, data: Any) -> Any:
-        if isinstance(data, dict) and ("corner1" in data or "corner2" in data):
+    def normalize_rectangle_input(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        if "corner1" in data or "corner2" in data:
             raise ValueError(
-                "Rectangle uses 'min' and 'max' [u, v] corners, not 'corner1'/'corner2'"
+                "Rectangle uses 'min' and 'max' [u, v] corners (or 'center' + 'width' + "
+                "'height'), not 'corner1'/'corner2'"
             )
+        # FEAT-191: accept center + width + height as a convenient alternative
+        # to min/max corners, normalizing deterministically to [min, max].
+        has_cwh = any(k in data for k in ("center", "width", "height"))
+        if has_cwh:
+            if "min" in data or "max" in data:
+                raise ValueError(
+                    "Provide either min/max or center/width/height for a rectangle, not both"
+                )
+            missing = [k for k in ("center", "width", "height") if data.get(k) is None]
+            if missing:
+                raise ValueError(
+                    f"Rectangle with center/width/height is missing required field(s): "
+                    f"{', '.join(missing)}"
+                )
+            copied = dict(data)
+            center = copied.pop("center")
+            width = copied.pop("width")
+            height = copied.pop("height")
+            if not isinstance(center, (list, tuple)) or len(center) != 2:
+                raise ValueError("Rectangle center must be a 2D [u, v] coordinate")
+            cx, cy = center[0], center[1]
+            if (
+                isinstance(cx, bool)
+                or isinstance(cy, bool)
+                or not isinstance(cx, (int, float))
+                or not isinstance(cy, (int, float))
+                or not math.isfinite(float(cx))
+                or not math.isfinite(float(cy))
+            ):
+                raise ValueError("Rectangle center coordinates must be finite numbers")
+            for fname, fval in (("width", width), ("height", height)):
+                if (
+                    isinstance(fval, bool)
+                    or not isinstance(fval, (int, float))
+                    or not math.isfinite(float(fval))
+                    or float(fval) <= 0.0
+                ):
+                    raise ValueError(f"Rectangle {fname} must be a positive finite number")
+            hw = float(width) / 2.0
+            hh = float(height) / 2.0
+            copied["min"] = [float(cx) - hw, float(cy) - hh]
+            copied["max"] = [float(cx) + hw, float(cy) + hh]
+            return copied
         return data
 
     @model_validator(mode="after")

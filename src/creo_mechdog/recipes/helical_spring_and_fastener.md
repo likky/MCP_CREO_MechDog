@@ -110,9 +110,42 @@ Use this recipe for bolts, hex nuts, stepped/counterbored/countersunk/tapped mou
 }
 ```
 
+## Constant-Normal Helical Tread / Custom 3D Curve Sweep (0.92.0+)
+
+When a specification defines a section in a plane **perpendicular** to the helix axis (for example a wheel tread sketched on a FRONT/XY offset plane and swept along a Z-axis helix), do **not** use `pivot_direction` (which keeps the section parallel to Z). Instead use either:
+
+1. `helical_sweep` with `frame_mode="constant_normal"` (binds native `PRO_FRAME_CONST_Z_DIR` + `profile_frame={"u_axis":[1,0,0], "v_axis":[0,1,0]}`), optionally passing an existing 3D curve via `trajectory="<curve_label>"`; or
+2. Explicit `curve_from_points` + `sweep` with `constant_normal_direction={"kind":"datum_plane","axis":"z"}` and `profile_frame={"u_axis":[1,0,0],"v_axis":[0,1,0]}`:
+
+```json
+{
+  "operations": [
+    {
+      "op": "helical_sweep",
+      "label": "tread_seg",
+      "origin": [0.0, 0.0, 0.0],
+      "axis": [0.0, 0.0, 1.0],
+      "radius": 24.0,
+      "pitch": 100.0,
+      "turns": 0.125,
+      "start_angle_deg": 135.0,
+      "handedness": "right",
+      "frame_mode": "constant_normal",
+      "profile": [
+        {"type": "line", "name": "l1", "start": [-1.0, -1.0], "end": [1.0, -1.0]},
+        {"type": "arc", "name": "a1", "center": [1.0, 0.0], "start": [1.0, -1.0], "end": [1.0, 1.0], "dir": 1},
+        {"type": "line", "name": "l2", "start": [1.0, 1.0], "end": [-1.0, 1.0]},
+        {"type": "arc", "name": "a2", "three_points": [[-1.0, 1.0], [-2.0, 0.0], [-1.0, -1.0]]}
+      ]
+    }
+  ]
+}
+```
+
 ## Verification Checklist
 
 - Confirm `saved_file_reloaded_and_verified=true`.
-- Inspect `sweep_geometry.section_frame` and `helical_sweep.estimated_max_chord_error_mm` (should be much smaller than thread depth).
+- Inspect `sweep_geometry.section_frame` (verify `normal` matches the constant-normal axis when using `constant_normal`) and `sweep_geometry.profile_frame_alignment.applied=true`.
+- Inspect `helical_sweep.estimated_max_chord_error_mm` (should be much smaller than thread depth).
 - Check `surface_type_summary` from `creo_inspect_model` to verify cylinder/plane counts and areas match expectations.
 - For compression springs, pass `mode="add"` with a `circle` profile and verify `native_outline_mm` matches outer coil diameter `2*(R + r_wire)`.
