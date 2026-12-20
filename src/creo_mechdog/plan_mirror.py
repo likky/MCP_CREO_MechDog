@@ -1262,10 +1262,11 @@ def adapt_feature_mirrors(
                                 f"mirror '{base_label}' cannot expand feature '{ref_label}' "
                                 f"(op='{ref_op_kind}') across {mirror_plane}: Creo ProMirror "
                                 "forbids raw solid PRO_FEATURE references; mirror_adaptation "
-                                "supports same-plan coordinate extrudes and geometry_selector "
-                                "round/chamfer features. Split unsupported features into "
-                                "explicit mirrored operations or use whole-part mirror "
-                                "({kind:'part'})"
+                                "supports same-plan coordinate extrudes, revolves, sweeps, "
+                                "helical_sweeps, axis_patterns (over supported leaders), and "
+                                "geometry_selector round/chamfer features. Split unsupported "
+                                "features into explicit mirrored operations or use whole-part "
+                                "mirror ({kind:'part'})"
                             )
 
                     if isinstance(label, str):

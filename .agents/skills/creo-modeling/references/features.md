@@ -18,7 +18,7 @@
 
 - **偏移起始拉伸（0.90.0 `start_offset`）**：在 `extrude` 中传 `start_offset`（mm），沿草图平面正法向（`XY:+Z`、`YZ:+X`、`XZ:-Y`、解析平面 `+n`）平移起始平面后再拉伸，等价于 SolidWorks “Offset from sketch plane”，支持与 `direction="symmetric"` 组合。
 - **终止条件**：`blind`（可配 `depth2` / `depth2_type`）、`through_all`（仅 cut）、`to_next`、`to_surface`（配 `to_surface_ref`）。
-- **薄壁与拔模**：`extrude(thin=t, thin_side="both"|"side_one"|"side_two", draft_angle=deg)`（正值外张、负值内收）；`revolve` 同样支持 `thin`/`thin_side` 与 `angle`/`angle_rad`，草图两点轴写为 `axis: {"kind": "sketch_points", "start_mm": [u1, v1], "end_mm": [u2, v2]}`（注意字段名带 `_mm`，不同于 `line`/`slot` 的 `start`/`end`）。**`revolve.direction` 手性注意**：`"positive"` 沿**草图平面 `+normal`** 方向扫掠（而非绕旋转轴右手定则）；在自定义解析平面（如 `normal=[0,-1,0]`）上务必核对 `+normal` 方向，反了改 `"negative"`。
+- **薄壁与拔模**：`extrude(thin=t, thin_side="both"|"side_one"|"side_two", draft_angle=deg)`（正值外张、负值内收）；`revolve` 同样支持 `thin`/`thin_side` 与 `angle`/`angle_rad`。**旋转轴首选草图内直接画 `{"type":"centerline","name":"cl","start":[u1,v1],"end":[u2,v2]}` 并省略 `axis`**——在含圆弧/浅弧的草图上使用外部 `axis: {"kind": "sketch_points", "start_mm": [u1, v1], "end_mm": [u2, v2]}` 容易因插入轴点触发草图重求解移位（`REVOLVE_SKETCH_POINTS_DISTORTED`）。**`revolve.direction` 手性注意**：`"positive"` 沿**草图平面 `+normal`** 方向扫掠（而非绕旋转轴右手定则）；在自定义解析平面（如 `normal=[0,-1,0]`）上务必核对 `+normal` 方向，反了改 `"negative"`。
 - **加强筋（`rib`）**：开放直线/折线草图 + `rib(sketch=..., thickness=t, side="symmetric"|"positive"|"negative", flip=false)`。
 - **孔特征（`hole`）**：
   - 沉头孔：`counterbore={"diameter": D_cb, "depth": h_cb}`
@@ -26,7 +26,7 @@
   - 螺纹标准孔：`standard={"series": ..., "size": ..., "thread_depth": ...}`（与 `counterbore`/`countersink` 互斥）
 - **抽壳（`shell`）**：`thickness`, `remove_surfaces`, `outward`, `body_id`（多实体）。
 - **倒角（`chamfer`）**：`equal_distance`（`size`）、`distance_angle`（`distance` + `angle_deg` + `angle_reference`，0.91.0 起支持 `angle_reference="auto_planar_neighbor"` 及 `sequential` 逐边覆盖）、`d1_d2`（`distance_1` + `distance_2` + `reference_surface`，支持 per-set 与共面分离面消歧）。内凹倒角尺寸大于相邻台阶宽时优先改用 `revolve(mode="add")`（避免 Creo 畸变锥面）。
-- **镜像（`mirror`，0.94.0 扩展）**：支持 `extrude`、`revolve`（中心线或 `sketch_points` 轴）、**`sweep`（沿 `curve_from_points` 或草图轨迹）与 `axis_pattern`（递归镜像源特征 + 反射轴/手性）**以及纯 `geometry_selector` 的 `round`/`chamfer`；同计划展开与跨计划持久化镜像回放（`mirror_expanded=true`）均已支持，不再需要手工在镜像侧重写轨迹/扫掠/阵列。
+- **镜像（`mirror`，0.94.0–0.96.0 扩展）**：支持 `extrude`、`revolve`（中心线或 `sketch_points` 轴）、**`sweep`、`helical_sweep`（0.96.0 `BUG-328` 起支持同计划直接镜像 `helical_sweep` 及以 `helical_sweep` 为 leader 的 `axis_pattern`，含多段 `constant_normal_follow_axis`）与 `axis_pattern`（递归镜像源特征 + 反射轴/手性）**以及纯 `geometry_selector` 的 `round`/`chamfer`；同计划展开与跨计划持久化镜像回放（`mirror_expanded=true`）均已支持，不再需要手工在镜像侧重写轨迹/扫掠/阵列。
 - **删除特征清理空体（0.94.0 `BUG-324`）**：`feature_state(action="delete")` 默认 `clean_orphan_bodies=true`，删除特征并再生后自动回收 `without_material` 孤立空体（至少保留 1 个实体 body），并在回执中返回 `cleaned_orphan_body_count` / `cleaned_orphan_body_ids`。
 - **近零长度退化线段自动清理（0.94.0 `FEAT-197`）**：导入的草图（如 TXT P17 n5 的 0.000175 mm 退化段）在默认 `report` / `snap_endpoints=true` 模式下自动剔除 `<= 1e-3 mm`（或 `repair_degenerate_segments=true` 下 `<= 0.01 mm`）的退化微线段并桥接邻边端点，同时输出 `DEGENERATE_SEGMENT_REMOVED` 告警。
 

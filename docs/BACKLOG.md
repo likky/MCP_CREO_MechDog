@@ -1,6 +1,6 @@
 # 统一开发台账（按功能域）
 
-最新正式版 **0.95.0**（2026-12-20 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。交付 `BUG-326`–`BUG-327`、`FEAT-199`–`FEAT-204`：新增多会话 `session_groups` 分组与 `Not Responding` 告警及 `close_unresponsive_sessions=true` 受控收敛、`mirror` 同计划/跨计划回执完整输出 `expansion_map`、`creo_callback_status(enable_autostart=true)` 一键配置 autostart 与 `loft` 不可用替代提示、`creo_capabilities(section="operations_index")` 全量 op 速查、`creo_execute_plan(replay_from_model_id=...)` 历史 plan 跨版本重建、`cross_cad_surface_summary` 跨 CAD 面型别名映射、`sweep_geometry` 圆弧/样条世界坐标采样与 Front 平面示例，以及 5 微米草图退化微段自动清理。功能能力全景见[功能能力地图](CAPABILITY_MATRIX.md)，历史归档见[完成档案](BACKLOG_COMPLETED.md)与标签 `archive/pre-feature-ledger-v0.87.1`。
+最新正式版 **0.96.0**（2026-12-20 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。交付 `BUG-328`–`BUG-329`、`FEAT-205`–`FEAT-207`：新增 `helical_sweep(frame_mode="constant_normal_follow_axis", twist_segments=...)` 随螺旋绕轴旋转扫掠、`helical_sweep.start_direction` 与局部基/起终点回执、打通同计划 `mirror` 展开 `helical_sweep` 及其 `axis_pattern` 并更新过期报错文案、首特征 `sweep` 自动清理 `without_material` 孤立空体，并同步更新 `creo-modeling` 手册。功能能力全景见[功能能力地图](CAPABILITY_MATRIX.md)，历史归档见[完成档案](BACKLOG_COMPLETED.md)与标签 `archive/pre-feature-ledger-v0.87.1`。
 
 ## 使用与计数
 
@@ -80,6 +80,8 @@
 | FEAT-021 | P1 | 待规划 | 未排期 | 受控长任务安全取消契约与通道中断恢复状态机（如后续确有长操作刚需再实施）。 |
 
 ## 近期动态
+
+- 2026-12-20（v0.96.0）：发布 `v0.96.0` MINOR，交付 `BUG-328`–`BUG-329`、`FEAT-205`–`FEAT-207`（移入[完成档案](BACKLOG_COMPLETED.md)）：基于火星车结构原型（TXT v1.5，17 零件 + 4 装配）0.95.0 端到端实机建模反馈并重编 `creo_worker.exe`——新增 `helical_sweep(frame_mode="constant_normal_follow_axis", twist_segments=...)` 随螺旋绕轴旋转扫掠、`helical_sweep.start_direction` 与局部基/起终点回执、修复同计划 `mirror` 展开 `helical_sweep` 及其 `axis_pattern` 并更新过期报错文案、修复首特征 `sweep` 残留 `without_material` 孤立空体，并同步更新 `creo-modeling` 手册；Creo 10 实机 `test_v096_rover_feedback_live.py` 2/2 通过。
 
 - 2026-12-20（v0.95.0）：发布 `v0.95.0` MINOR，交付 `BUG-326`–`BUG-327`、`FEAT-199`–`FEAT-204`（移入[完成档案](BACKLOG_COMPLETED.md)）：基于 `0.94.0` 验收报告反馈并重编 `creo_worker.exe`——新增多会话 `session_groups` 分组与 `Not Responding` 告警及 `close_unresponsive_sessions=true` 受控收敛、`mirror` 同计划/跨计划完整输出 `expansion_map`（含 `plan_mirror.py` 兼容归一化 `increment_deg` 整圆阵列）、`creo_callback_status(enable_autostart=true)` 一键配置 autostart 与 `loft` 结构化不可用提示、`creo_capabilities(section="operations_index")` 全量 op 速查、`creo_execute_plan(replay_from_model_id=...)` 基于历史 job 链跨版本重建新模型、`cross_cad_surface_summary` 跨 CAD 面型别名映射、`sweep_geometry` 圆弧/样条世界坐标采样与 Front 平面示例，以及 5 微米草图退化微段自动清理；Creo 10 实机 `test_v095_acceptance_live.py` 4/4 通过（重放模型体积差 `0.000000 mm³`）。
 

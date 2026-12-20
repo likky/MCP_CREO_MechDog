@@ -1107,6 +1107,60 @@ J generic_sweep(const J &op) {
     redefine(&f, root);
     CK(ProFeatureElemtreeFree(&f, root));
 
+    // BUG-329: When sweep(mode="add", new_body=false) is the first solid feature
+    // on a template part, Creo may leave the template's initial empty body behind
+    // (PRO_BODY_STATE_NO_CONTR_FEAT / PRO_BODY_STATE_NO_GEOMETRY). Clean up such
+    // orphan empty bodies while always preserving at least one material body.
+    J cleaned_orphan_body_ids = J::array();
+    if (op.value("mode", "add") == "add" && !op.value("new_body", false)) {
+        ProSolidBody *bodies = nullptr;
+        if (ProSolidBodiesCollect((ProSolid)board, &bodies) == PRO_TK_NO_ERROR && bodies) {
+            int body_count = 0;
+            if (ProArraySizeGet(bodies, &body_count) == PRO_TK_NO_ERROR && body_count > 1) {
+                std::vector<ProSolidBody> material_bodies;
+                std::vector<ProSolidBody> empty_bodies;
+                for (int bi = 0; bi < body_count; ++bi) {
+                    ProBoolean is_const = PRO_B_FALSE;
+                    if (ProSolidBodyIsConstruction(&bodies[bi], &is_const) == PRO_TK_NO_ERROR &&
+                        is_const == PRO_B_TRUE) {
+                        continue;
+                    }
+                    ProSolidBodyState bstate = PRO_BODY_STATE_ACTIVE;
+                    if (ProSolidBodyStateGet(&bodies[bi], &bstate) == PRO_TK_NO_ERROR) {
+                        if (bstate == PRO_BODY_STATE_NO_CONTR_FEAT ||
+                            bstate == PRO_BODY_STATE_NO_GEOMETRY)
+                            empty_bodies.push_back(bodies[bi]);
+                        else
+                            material_bodies.push_back(bodies[bi]);
+                    }
+                }
+                if (!empty_bodies.empty() && !material_bodies.empty()) {
+                    ProSolidBody def_body = {};
+                    bool has_def =
+                        (ProSolidDefaultBodyGet((ProSolid)board, &def_body) == PRO_TK_NO_ERROR);
+                    for (const auto &eb : empty_bodies) {
+                        if (has_def && def_body.id == eb.id) {
+                            ProSolidDefaultBodySet(&material_bodies[0]);
+                            def_body = material_bodies[0];
+                            break;
+                        }
+                    }
+                    for (auto &eb : empty_bodies) {
+                        if (ProSolidBodyDelete(&eb) == PRO_TK_NO_ERROR) {
+                            cleaned_orphan_body_ids.push_back((int)eb.id);
+                        }
+                    }
+                    if (!cleaned_orphan_body_ids.empty()) {
+                        log("SWEEP_CLEANED_ORPHAN_BODIES=%s\n",
+                            cleaned_orphan_body_ids.dump().c_str());
+                        ProSolidRegenerate((ProSolid)board, PRO_REGEN_NO_FLAGS);
+                    }
+                }
+            }
+            ProArrayFree((ProArray *)&bodies);
+        }
+    }
+
     // Feedback 2026-12-03 S5: report the actual Creo sweep section frame and
     // verify the solved section vertices against the requested profile when no
     // explicit dimensions/constraints override coordinates.
@@ -1330,5 +1384,9 @@ J generic_sweep(const J &op) {
     J ret = J{{"sweep_geometry", sweep_geometry}};
     if (op.contains("helical_sweep") && op["helical_sweep"].is_object())
         ret["helical_sweep"] = op["helical_sweep"];
+    if (!cleaned_orphan_body_ids.empty()) {
+        ret["cleaned_orphan_body_count"] = (int)cleaned_orphan_body_ids.size();
+        ret["cleaned_orphan_body_ids"] = cleaned_orphan_body_ids;
+    }
     return ret;
 }

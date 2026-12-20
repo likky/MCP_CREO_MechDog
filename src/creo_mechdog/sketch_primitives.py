@@ -658,15 +658,43 @@ def expand_entity_list(entities: list[dict[str, Any]]) -> list[dict[str, Any]]:
 MAX_HELIX_SEGMENTS_PER_CHUNK = 2047
 
 
+def _rodrigues_rotate(vec: list[float], axis_unit: list[float], angle_rad: float) -> list[float]:
+    """Rotate 3D vector ``vec`` around unit axis ``axis_unit`` by ``angle_rad``."""
+    cos_a = math.cos(angle_rad)
+    sin_a = math.sin(angle_rad)
+    kx, ky, kz = axis_unit
+    vx, vy, vz = vec
+    dot_kv = kx * vx + ky * vy + kz * vz
+    cx = ky * vz - kz * vy
+    cy = kz * vx - kx * vz
+    cz = kx * vy - ky * vx
+    return [
+        vx * cos_a + cx * sin_a + kx * dot_kv * (1.0 - cos_a),
+        vy * cos_a + cy * sin_a + ky * dot_kv * (1.0 - cos_a),
+        vz * cos_a + cz * sin_a + kz * dot_kv * (1.0 - cos_a),
+    ]
+
+
 def expand_helical_sweep(op: dict[str, Any]) -> list[dict[str, Any]]:
     """Expand a helical_sweep op into curve_from_points + native sweep(s).
 
-    BUG-298 / FEAT-174:
+    BUG-298 / FEAT-174 / FEAT-190 / FEAT-205 / FEAT-206:
     - ``frame_mode="constant_axis"`` (default) attaches a twist-free
       ``pivot_direction`` (``PRO_FRAME_PIVOT_DIR`` + ``PRO_FRAME_CONSTANT``)
       along the helix axis and a ``profile_frame`` with ``u_axis`` = radial
       outward and ``v_axis`` = ``+axis`` so multi-turn threads never twist or
       flip inward.
+    - ``frame_mode="constant_normal"`` keeps the section normal parallel to
+      ``axis`` via ``PRO_FRAME_CONST_Z_DIR`` + ``PRO_FRAME_MIN`` (no rotation
+      around ``axis``).
+    - ``frame_mode="constant_normal_follow_axis"`` (FEAT-205) splits the helix
+      into ``twist_segments`` phase-continuous ``constant_normal`` sub-sweeps
+      whose ``profile_frame`` rotates around ``axis`` to each segment's midpoint
+      angle, keeping flat Z-normal end caps while eliminating radial drift.
+    - ``start_direction`` (FEAT-206) explicitly sets the 0-deg reference vector
+      perpendicular to ``axis`` so reverse axes (e.g. ``[0,0,-1]``) have zero
+      handedness ambiguity, and ``helical_sweep`` receipts expose ``local_u_axis``,
+      ``local_v_axis``, ``axis_unit``, ``start_point_mm``, and ``end_point_mm``.
     - ``auto_chunk=True`` (default) splits long helices (>2047 segments) into
       phase-continuous chunks instead of silently reducing ``points_per_turn``,
       and attaches ``helical_sweep`` sampling/chord-error metadata to each sweep.
@@ -678,11 +706,22 @@ def expand_helical_sweep(op: dict[str, Any]) -> list[dict[str, Any]]:
     if ax_len <= 1e-12:
         raise ValueError("helical_sweep axis must be non-zero")
     w = [v / ax_len for v in axis_raw]
-    ref_vec = [1.0, 0.0, 0.0] if abs(w[0]) < 0.9 else [0.0, 1.0, 0.0]
-    # u = normalize(ref_vec - dot(ref_vec, w) * w)
-    dot_rw = ref_vec[0] * w[0] + ref_vec[1] * w[1] + ref_vec[2] * w[2]
-    u_raw = [ref_vec[i] - dot_rw * w[i] for i in range(3)]
-    u_len = math.sqrt(sum(v * v for v in u_raw))
+    start_dir_raw = op.get("start_direction")
+    if start_dir_raw is not None:
+        sd = [float(v) for v in start_dir_raw]
+        dot_sw = sd[0] * w[0] + sd[1] * w[1] + sd[2] * w[2]
+        u_raw = [sd[i] - dot_sw * w[i] for i in range(3)]
+        u_len = math.sqrt(sum(v * v for v in u_raw))
+        if u_len <= 1e-9:
+            raise ValueError(
+                "helical_sweep start_direction must have a non-zero component perpendicular to axis"
+            )
+    else:
+        ref_vec = [1.0, 0.0, 0.0] if abs(w[0]) < 0.9 else [0.0, 1.0, 0.0]
+        # u = normalize(ref_vec - dot(ref_vec, w) * w)
+        dot_rw = ref_vec[0] * w[0] + ref_vec[1] * w[1] + ref_vec[2] * w[2]
+        u_raw = [ref_vec[i] - dot_rw * w[i] for i in range(3)]
+        u_len = math.sqrt(sum(v * v for v in u_raw))
     u = [v / u_len for v in u_raw]
     v = [
         w[1] * u[2] - w[2] * u[1],
@@ -705,7 +744,7 @@ def expand_helical_sweep(op: dict[str, Any]) -> list[dict[str, Any]]:
 
     expanded: list[dict[str, Any]] = []
     pivot_ref: dict[str, Any] | None = None
-    if frame_mode in ("constant_axis", "constant_normal"):
+    if frame_mode in ("constant_axis", "constant_normal", "constant_normal_follow_axis"):
         if abs(w[0]) > 0.999999:
             pivot_ref = {"kind": "datum_plane", "axis": "x"}
         elif abs(w[1]) > 0.999999:
@@ -756,6 +795,9 @@ def expand_helical_sweep(op: dict[str, Any]) -> list[dict[str, Any]]:
             "helical_sweep": {
                 "frame_mode": frame_mode,
                 "external_trajectory": True,
+                "local_u_axis": [round(x, 6) for x in u],
+                "local_v_axis": [round(x, 6) for x in v],
+                "axis_unit": [round(x, 6) for x in w],
                 "chunk_index": 0,
                 "chunk_count": 1,
                 "truncated": False,
@@ -819,8 +861,21 @@ def expand_helical_sweep(op: dict[str, Any]) -> list[dict[str, Any]]:
         chunk_count = 1
         truncated = True
 
+    is_follow_axis = frame_mode == "constant_normal_follow_axis"
+    twist_seg_count = 1
+    if is_follow_axis:
+        twist_seg_count = (
+            int(op["twist_segments"])
+            if op.get("twist_segments") is not None
+            else max(2, min(16, math.ceil(abs(turns * 360.0) / 8.0)))
+        )
+        if chunk_count < twist_seg_count:
+            chunk_count = twist_seg_count
+            truncated = False
+
     chunk_turns = turns / chunk_count
     chunk_seg_list: list[int] = []
+    min_seg_per_chunk = 4 if is_follow_axis else 8
     for c in range(chunk_count):
         if chunk_count == 1:
             seg_c = (
@@ -830,7 +885,8 @@ def expand_helical_sweep(op: dict[str, Any]) -> list[dict[str, Any]]:
             )
         else:
             seg_c = max(
-                8, min(MAX_HELIX_SEGMENTS_PER_CHUNK, int(round(chunk_turns * pts_per_turn)))
+                min_seg_per_chunk,
+                min(MAX_HELIX_SEGMENTS_PER_CHUNK, int(round(chunk_turns * pts_per_turn))),
             )
         chunk_seg_list.append(seg_c)
 
@@ -878,6 +934,11 @@ def expand_helical_sweep(op: dict[str, Any]) -> list[dict[str, Any]]:
             "capped": bool(op.get("capped", False)),
             "helical_sweep": {
                 "frame_mode": frame_mode,
+                "local_u_axis": [round(x, 6) for x in u],
+                "local_v_axis": [round(x, 6) for x in v],
+                "axis_unit": [round(x, 6) for x in w],
+                "start_point_mm": [round(x, 6) for x in points[0]],
+                "end_point_mm": [round(x, 6) for x in points[-1]],
                 "requested_points_per_turn": pts_per_turn,
                 "effective_points_per_turn": round(effective_pts_per_turn, 4),
                 "requested_segments": requested_segments,
@@ -908,6 +969,37 @@ def expand_helical_sweep(op: dict[str, Any]) -> list[dict[str, Any]]:
                     "u_axis": radial_out,
                     "v_axis": list(w),
                 }
+            )
+        elif frame_mode == "constant_normal_follow_axis" and (
+            explicit_const_normal_dir is not None or pivot_ref is not None
+        ):
+            sweep_op["constant_normal_direction"] = (
+                explicit_const_normal_dir if explicit_const_normal_dir is not None else pivot_ref
+            )
+            if isinstance(explicit_profile_frame, dict):
+                base_u = [float(x) for x in explicit_profile_frame["u_axis"]]
+                base_v = [float(x) for x in explicit_profile_frame["v_axis"]]
+            else:
+                base_u, base_v = (
+                    ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
+                    if abs(w[2]) > 0.999999
+                    else (list(u), list(v))
+                )
+            mid_turn = (c + 0.5) * chunk_turns
+            delta_theta_mid = hand * 2.0 * math.pi * mid_turn
+            rot_u = _rodrigues_rotate(base_u, w, delta_theta_mid)
+            rot_v = _rodrigues_rotate(base_v, w, delta_theta_mid)
+            sweep_op["profile_frame"] = {
+                "u_axis": rot_u,
+                "v_axis": rot_v,
+            }
+            sweep_op["helical_sweep"]["twist_segment_index"] = c
+            sweep_op["helical_sweep"]["twist_segment_count"] = chunk_count
+            sweep_op["helical_sweep"]["twist_midpoint_deg"] = round(
+                math.degrees(delta_theta_mid), 4
+            )
+            sweep_op["helical_sweep"]["max_angular_deviation_deg"] = round(
+                abs(turns * 360.0) / (2.0 * chunk_count), 4
             )
         elif frame_mode == "constant_normal" and (
             explicit_const_normal_dir is not None or pivot_ref is not None
@@ -1407,6 +1499,75 @@ def expand_assembly_pattern(op: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
+def expand_helical_sweep_ops(operations: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Expand ``helical_sweep`` ops and rewrite dependent ``axis_pattern``/``mirror`` refs.
+
+    BUG-328 / FEAT-205: running this pass before ``adapt_feature_mirrors`` ensures
+    same-plan ``mirror`` operations targeting a ``helical_sweep`` (or an
+    ``axis_pattern`` whose leader is a ``helical_sweep``, including multi-segment
+    ``constant_normal_follow_axis`` or auto-chunked sweeps) see concrete
+    ``curve_from_points`` + ``sweep`` operations.
+    """
+    if not any(isinstance(op, dict) and op.get("op") == "helical_sweep" for op in operations):
+        return list(operations)
+
+    from creo_mechdog.schemas.solid import HelicalSweepOp
+
+    out: list[dict[str, Any]] = []
+    multi_labels: dict[str, list[str]] = {}
+    for op in operations:
+        if not isinstance(op, dict):
+            out.append(op)
+            continue
+        kind = op.get("op")
+        if kind == "helical_sweep":
+            validated = HelicalSweepOp.model_validate(op).model_dump(exclude_none=False)
+            expanded_ops = expand_helical_sweep(validated)
+            sweep_labels = [
+                str(e["label"])
+                for e in expanded_ops
+                if e.get("op") == "sweep" and isinstance(e.get("label"), str)
+            ]
+            orig_label = validated.get("label")
+            if isinstance(orig_label, str) and len(sweep_labels) > 1:
+                multi_labels[orig_label] = sweep_labels
+            out.extend(expanded_ops)
+        elif (
+            kind == "axis_pattern"
+            and isinstance(op.get("leader"), str)
+            and op["leader"] in multi_labels
+        ):
+            pat_label = str(op.get("label", "pat"))
+            sub_leaders = multi_labels[op["leader"]]
+            sub_pat_labels: list[str] = []
+            for idx, sub_ldr in enumerate(sub_leaders):
+                suffix = f"_s{idx}"
+                sub_pat_lbl = f"{pat_label[: max(1, 28 - len(suffix))]}{suffix}"
+                sub_pat = {**op, "label": sub_pat_lbl, "leader": sub_ldr}
+                out.append(sub_pat)
+                sub_pat_labels.append(sub_pat_lbl)
+            multi_labels[pat_label] = sub_pat_labels
+        elif kind == "mirror" and isinstance(op.get("references"), list):
+            new_refs: list[dict[str, Any]] = []
+            changed = False
+            for ref in op["references"]:
+                if (
+                    isinstance(ref, dict)
+                    and ref.get("kind") == "feature"
+                    and isinstance(ref.get("label"), str)
+                    and ref["label"] in multi_labels
+                ):
+                    changed = True
+                    for sub_lbl in multi_labels[ref["label"]]:
+                        new_refs.append({**ref, "label": sub_lbl})
+                else:
+                    new_refs.append(ref)
+            out.append({**op, "references": new_refs} if changed else op)
+        else:
+            out.append(op)
+    return out
+
+
 def expand_plan_helical_sweeps(operations: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Expand high-level compound ops and apply FEAT-135 loft section alignment."""
     # First apply FEAT-135 reverse_sections / start_vertex_indices to referenced same-plan sketches
@@ -1433,6 +1594,8 @@ def expand_plan_helical_sweeps(operations: list[dict[str, Any]]) -> list[dict[st
                 sk["entities"] = _reorient_sketch_entities(
                     sk.get("entities") or [], (sec_i + 1) in rev_set, shift
                 )
+
+    ops_work = expand_helical_sweep_ops(ops_work)
 
     out: list[dict[str, Any]] = []
     for op in ops_work:

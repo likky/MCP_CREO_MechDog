@@ -1601,6 +1601,12 @@ def submit(
 
     operations, _start_offset_adaptation = adapt_start_offset_extrudes(operations)
     operations, bspline_cut_adaptation = adapt_bspline_cut_extrudes(operations)
+    # BUG-328 / FEAT-205: expand helical_sweep ops before adapt_feature_mirrors so
+    # same-plan mirror ops referencing a helical_sweep (or an axis_pattern whose
+    # leader is a helical_sweep) see concrete curve_from_points + sweep ops.
+    from creo_mechdog.sketch_primitives import expand_helical_sweep_ops
+
+    operations = expand_helical_sweep_ops(operations)
     operations, mirror_adaptation = adapt_mirrored_extrudes(operations)
     operations, feature_mirror_adaptation = adapt_feature_mirrors(operations)
     if feature_mirror_adaptation:

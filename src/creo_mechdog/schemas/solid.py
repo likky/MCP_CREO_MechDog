@@ -1329,8 +1329,17 @@ class HelicalSweepOp(StrictModel):
     - ``frame_mode="constant_normal"`` (FEAT-190): uses Creo
       ``PRO_FRAME_CONST_Z_DIR`` + ``PRO_FRAME_MIN`` along ``axis`` so the section
       plane stays **perpendicular** to ``axis`` (parallel to the start plane, e.g.
-      XY/FRONT for a Z helix) rather than containing ``axis``. Ideal for helical
-      treads/ribs defined in a plane normal to the helix axis.
+      XY/FRONT for a Z helix) without rotating around ``axis`` (pure parallel
+      translation).
+    - ``frame_mode="constant_normal_follow_axis"`` (FEAT-205): splits the helix
+      into ``twist_segments`` phase-continuous ``constant_normal`` sub-sweeps
+      whose ``profile_frame`` rotates around ``axis`` to each segment's midpoint
+      angle, approximating SolidWorks Follow-Path helical twist (flat Z-normal
+      ends without radial drift on wide-angle treads/ribs) while remaining
+      compatible with ``axis_pattern`` and ``mirror``.
+    - ``start_direction`` (FEAT-206, optional): explicit 3D reference vector
+      projected perpendicular to ``axis`` to define ``0 deg`` (eliminating the
+      ``v = axis x u`` sign flip when ``axis=[0,0,-1]``).
     - ``trajectory`` (FEAT-190, optional): supply an existing 3D curve label/id
       (e.g. from ``curve_from_points`` or ``composite_curve``) instead of generating
       an internal helix; ``radius``/``pitch``/``turns``/``height`` become optional.
@@ -1348,6 +1357,7 @@ class HelicalSweepOp(StrictModel):
     trajectory: str | int | list[dict[str, Any]] | None = None
     origin: Point3 = [0.0, 0.0, 0.0]
     axis: Point3 = [0.0, 0.0, 1.0]
+    start_direction: Point3 | None = None
     radius: Dimension | None = None
     pitch: Dimension | None = None
     turns: Annotated[float | None, Field(default=None, gt=0, le=2000)] = None
@@ -1355,9 +1365,13 @@ class HelicalSweepOp(StrictModel):
     start_angle_deg: float = 0.0
     handedness: Literal["right", "left"] = "right"
     points_per_turn: Annotated[int, Field(strict=True, ge=8, le=64)] = 16
-    frame_mode: Literal["constant_axis", "constant_normal", "normal_to_trajectory"] = (
-        "constant_axis"
-    )
+    frame_mode: Literal[
+        "constant_axis",
+        "constant_normal",
+        "constant_normal_follow_axis",
+        "normal_to_trajectory",
+    ] = "constant_axis"
+    twist_segments: Annotated[int | None, Field(default=None, ge=1, le=32)] = None
     pivot_direction: dict[str, Any] | None = None
     constant_normal_direction: dict[str, Any] | None = None
     profile_frame: dict[str, Any] | None = None
@@ -1375,6 +1389,12 @@ class HelicalSweepOp(StrictModel):
                 "Provide either pivot_direction or constant_normal_direction for helical_sweep, "
                 "not both"
             )
+        if self.frame_mode == "constant_normal_follow_axis" and self.trajectory is not None:
+            raise ValueError(
+                "helical_sweep frame_mode='constant_normal_follow_axis' requires parametric "
+                "helix fields (radius/pitch/turns or height) and cannot be combined with "
+                "an external trajectory"
+            )
         if self.trajectory is None:
             if self.radius is None or self.pitch is None:
                 raise ValueError(
@@ -1385,8 +1405,18 @@ class HelicalSweepOp(StrictModel):
         else:
             if isinstance(self.trajectory, list) and not self.trajectory:
                 raise ValueError("helical_sweep trajectory cannot be empty")
-        if math.sqrt(sum(v * v for v in self.axis)) <= 1e-12:
+        ax_len = math.sqrt(sum(v * v for v in self.axis))
+        if ax_len <= 1e-12:
             raise ValueError("helical_sweep axis must be non-zero")
+        if self.start_direction is not None:
+            w = [v / ax_len for v in self.axis]
+            dot_sw = sum(self.start_direction[i] * w[i] for i in range(3))
+            perp = [self.start_direction[i] - dot_sw * w[i] for i in range(3)]
+            if math.sqrt(sum(v * v for v in perp)) <= 1e-9:
+                raise ValueError(
+                    "helical_sweep start_direction must have a non-zero component "
+                    "perpendicular to axis"
+                )
         if isinstance(self.start_angle_deg, bool) or not math.isfinite(self.start_angle_deg):
             raise ValueError("helical_sweep start_angle_deg must be finite")
         SketchOp(label=self.label, op="sketch", entities=self.profile)
