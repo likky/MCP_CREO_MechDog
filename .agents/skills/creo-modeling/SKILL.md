@@ -5,7 +5,7 @@ description: 调用 MCP_CREO_MechDog 工具在 Creo 中建模、改模、装配�
 
 # Creo 调用端建模
 
-面向**调用方**：只通过 MCP 工具建模，不读、不改 MCP 源码。基线版本 **0.91.0**（含 `BUG-313` 零去料诊断强化、`BUG-314`/`BUG-315` 圆角/倒角预检与内凹台阶警告及零匹配 `edge_filter` 跳过、`BUG-316` capabilities 类型精简与导出回执改进、`FEAT-187` `fields` 投影与 Creo 10 预览隐藏坐标系、`FEAT-188` skill 手册修正、`FEAT-189` `distance_angle` `auto_planar_neighbor`/逐边参考面与 `edges` 统一 `type_name`/`midpoint_mm`；此前 0.90.0 含 `BUG-312`、`FEAT-183`–`FEAT-186`）；版本不同时先 `creo_server_info` 核对，参数以工具 schema、`creo_capabilities` 与 `creo_get_recipe` 为准，本 skill 只给决策顺序与经验。
+面向**调用方**：只通过 MCP 工具建模，不读、不改 MCP 源码。基线版本 **0.93.0**（含 `BUG-321` 断开同圆弧段不再误报 `duplicate_circle_pairs`、`BUG-322` 凸圆弧等径圆角退化预警 `round_size_reaches_arc_radius`、`FEAT-193` `edge_filter.convexity` 凸/凹边过滤与 `exclude_tangent_edges` 独立准入、`FEAT-194` 手册修正；此前 0.92.0 含 `BUG-317`–`BUG-320`、`FEAT-190`–`FEAT-192`，0.91.0 含 `BUG-313`–`BUG-316`、`FEAT-187`–`FEAT-189`）；版本不同时先 `creo_server_info` 核对（若运行服务低于 0.91.0，则 `fields` 投影、`auto_planar_neighbor` 与精简回执尚未生效，应按旧版路径调用），参数以工具 schema、`creo_capabilities` 与 `creo_get_recipe` 为准，本 skill 只给决策顺序与经验。
 
 ## 先分模式
 

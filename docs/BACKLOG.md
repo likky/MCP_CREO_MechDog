@@ -1,6 +1,6 @@
 # 统一开发台账（按功能域）
 
-最新正式版 **0.92.0**（2026-12-19 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。交付 `BUG-317`–`BUG-320`、`FEAT-190`–`FEAT-192`：新增 `sweep.constant_normal_direction`（`PRO_FRAME_CONST_Z_DIR`）与 `helical_sweep(frame_mode="constant_normal", trajectory=...)`，修复 `Arc` 二次校验误报与 `transform_entity_2d`/`reflect_entity_v` 圆弧角旋转缺陷，增强 `hole point_on_face` 候选平面与反向外法向诊断、会话能力验证联动与 `submittable_family_count`、`startup_status` 检查期准入提示，支持 `Rectangle(center/width/height)`、`arc_reseat` 推荐 `three_points` 中点与跨计划 `revolve` 镜像回放。功能能力全景见[功能能力地图](CAPABILITY_MATRIX.md)，历史归档见[完成档案](BACKLOG_COMPLETED.md)与标签 `archive/pre-feature-ledger-v0.87.1`。
+最新正式版 **0.93.0**（2026-12-20 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。交付 `BUG-321`、`BUG-322`、`FEAT-193`、`FEAT-194`：修复 `round(dry_run=true)` 断开同圆弧段误报 `duplicate_circle_pairs`，新增凸圆弧等径圆角退化预警 `round_size_reaches_arc_radius`，`edge_filter` 新增 `convexity: "convex" | "concave"` 并允许 `exclude_tangent_edges`/`exclude_coplanar_edges` 独立作为过滤条件，同步更新 `creo-modeling` 手册。功能能力全景见[功能能力地图](CAPABILITY_MATRIX.md)，历史归档见[完成档案](BACKLOG_COMPLETED.md)与标签 `archive/pre-feature-ledger-v0.87.1`。
 
 ## 使用与计数
 
@@ -80,6 +80,8 @@
 | FEAT-021 | P1 | 待规划 | 未排期 | 受控长任务安全取消契约与通道中断恢复状态机（如后续确有长操作刚需再实施）。 |
 
 ## 近期动态
+
+- 2026-12-20（v0.93.0）：发布 `v0.93.0` MINOR，交付 `BUG-321`、`BUG-322`、`FEAT-193`、`FEAT-194`（移入[完成档案](BACKLOG_COMPLETED.md)）：基于简易单级齿轮泵（11 零件 + 18 组件装配）全链路实机反馈并重编 `creo_worker.exe`——修复 `round_preview.h::detect_duplicate_circle_pairs` 未校验端点相连导致断开同圆弧段误报重复半圆的缺陷，新增凸圆弧等径圆角退化预警 `round_size_reaches_arc_radius`（`limiting_geometry_mm` / `max_feasible_size_mm`），`edge_filter` 新增 `convexity: "convex" | "concave"` 并支持 `exclude_tangent_edges`/`exclude_coplanar_edges` 独立准入，更新 `creo-modeling` 手册；Creo 10 实机 `test_v093_round_edgefilter_live.py` 4/4 通过。
 
 - 2026-12-19（v0.92.0）：发布 `v0.92.0` MINOR，交付 `BUG-317`–`BUG-320`、`FEAT-190`–`FEAT-192`（移入[完成档案](BACKLOG_COMPLETED.md)）：汇总火星车结构原型与简易单级齿轮泵 0.90.0 实机反馈并重编 `creo_worker.exe`——新增 `sweep.constant_normal_direction`（`PRO_FRAME_CONST_Z_DIR`）与 `helical_sweep(frame_mode="constant_normal", trajectory=...)`，修复 `Arc` 二次校验误报与 `transform_entity_2d`/`reflect_entity_v` 圆弧角旋转缺陷，增强 `hole point_on_face` 候选平面与反向外法向诊断、会话能力验证升级与 `submittable_family_count`、`startup_status` 检查期准入提示，支持 `Rectangle(center/width/height)`、`arc_reseat` 推荐 `three_points` 中点与跨计划 `revolve` 镜像回放；Creo 10 实机 `test_v092_rover_gearpump_feedback_live.py` 3/3 通过（`constant_normal` 螺旋扫掠 `z_range=[0.0, 12.5]` 零超差、跨计划 `revolve` 镜像精确 2.0×）。
 

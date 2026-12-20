@@ -72,7 +72,7 @@
 | 查大边集（压缩载荷） | `creo_inspect_model(detail="full", section="edges", limit=200, fields=["id","type_name","length_mm","midpoint_mm"])`（`FEAT-187`/`FEAT-189` 字段投影与统一边摘要） |
 | 质量/密度/惯量 | `creo_get_mass_properties(model_id, density_g_cm3=7.85)` → `volume_mm3`、`surface_area_mm2`、`mass_g`、`density_source`、`center_of_mass_mm`、`center_of_volume_mm`、`inertia.about_cg`/`principal_moments`；未指定密度且无材料时 `mass_g=null` 并给出 `mass_unavailable_reason`，不要假定质量 |
 | 实体内部/空腔/壁厚 | `creo_probe_points(model_id, points=[[x,y,z],...], direction=[0,0,1])` → `results[].inside_solid`、`on_boundary`、`material_intervals_mm` |
-| 装配干涉 | `creo_check_interference(model_id)` → `method`、`exact_check_available`、`has_interference`、`interference_count`、`total_interference_volume_mm3`、`interferences[].part_1/part_2`（`label`/`source_model_id`/`source_revision`/`label_state`） |
+| 装配干涉 | `creo_check_interference(model_id)`（**默认 `compact` 模式未暴露独立工具，改走 `creo_execute_plan(model_id=..., expected_revision=..., operations=[{"op": "check_interference"}])`**） → `method`、`exact_check_available`、`has_interference`、`interference_count`、`total_interference_volume_mm3`、`interferences[].part_1/part_2`（`label`/`source_model_id`/`source_revision`/`label_state`） |
 | 装配组件包围盒/位姿 | `creo_inspect_model(detail="full", section="component_bounds", limit=..., cursor=...)`；或 `creo_list_components(model_id, fields=["label","source_model_id","transform"], limit=..., cursor=...)`，翻页到 `complete=true` |
 | 尺寸修改与再生（低频） | `creo_lookup_constants(prefix=...)` 查常量；`creo_create_feature_tree` 属高级低层入口，普通建模优先 `creo_execute_plan` |
 

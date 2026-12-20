@@ -119,6 +119,17 @@
 
 发布提交 `dc986c12212d593b691cbce0583a15db614fcc83` 上运行 `tools/test_unit.py`（run_id `5cf29023dee14a4fa04d1dacb8a422ef`）共登记 5663 项，其中 14 项跳过，失败与错误均为 0；DEV-130 解压冒烟在 `tools/package.py` 内实跑（4 个 golden 快照套件从源码 ZIP 解压后通过）。`tools/check_release_records.py --version 0.86.0` 与 `--post-release` 均通过。
 
+## v0.93.0（2026-12-20，打包时点）
+
+交付 4 个条目（`BUG-321`、`BUG-322`、`FEAT-193`、`FEAT-194`；公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）：修复 `round(dry_run=true)` 断开同圆弧段误报 `duplicate_circle_pairs`，新增凸圆弧等径圆角退化预警 `round_size_reaches_arc_radius`，`edge_filter` 新增 `convexity: "convex" | "concave"` 并支持 `exclude_tangent_edges`/`exclude_coplanar_edges` 独立准入，并同步更新 `creo-modeling` 手册。[版本说明](../release-notes/RELEASE_NOTES_0.93.0.md) · [发布记录](../validation/RELEASE-0.93.0.md)
+
+- `MCP_CREO_MechDog-0.93.0-source.zip`
+- `MCP_CREO_MechDog-0.93.0-source.zip.sha256`
+- `MCP_CREO_MechDog-0.93.0-seed-library.zip`
+- `MCP_CREO_MechDog-0.93.0-seed-library.zip.sha256`
+
+种子包 SHA256 为 `bcebc8fc5c894bca090a79287a6420b77db4ca3e9b9a60da60cac67d2e3dfe23`（种子库内容未变更，仅种子清单版本随 0.93.0 对齐），12 枚种子共 30 个文件，两次独立构包一致。源码包与种子包的摘要分别位于同名 sidecar。发布后执行，当前未验证。[GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.93.0)
+
 ## v0.92.0（2026-12-19，打包时点）
 
 交付 7 个条目（`BUG-317`、`BUG-318`、`BUG-319`、`BUG-320`、`FEAT-190`、`FEAT-191`、`FEAT-192`；公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）：新增 `sweep.constant_normal_direction`（`PRO_FRAME_CONST_Z_DIR`）与 `helical_sweep(frame_mode="constant_normal", trajectory=...)`，修复 `Arc` 二次校验误报与 `transform_entity_2d`/`reflect_entity_v` 圆弧角旋转缺陷，增强 `hole point_on_face` 候选平面与反向外法向诊断、会话能力验证升级与 `submittable_family_count`、`startup_status` 检查期准入提示，支持 `Rectangle(center/width/height)`、`arc_reseat` 推荐 `three_points` 中点与跨计划 `revolve` 镜像回放。[版本说明](../release-notes/RELEASE_NOTES_0.92.0.md) · [发布记录](../validation/RELEASE-0.92.0.md)

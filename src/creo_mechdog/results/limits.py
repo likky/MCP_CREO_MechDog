@@ -153,6 +153,7 @@ def compact_edge_filter_matches(matches: Any) -> Any:
                 "expected_count_mode_source",
                 "merge_same_circle",
                 "exclude_tangent_edges",
+                "convexity",
                 "selected_count",
                 "excluded_tangent_count",
                 "excluded_coplanar_count",

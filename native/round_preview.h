@@ -24,10 +24,21 @@ inline J detect_duplicate_circle_pairs(const J &resolved_refs, const MillimeterS
         int id;
         V center;
         double radius;
+        V p_start;
+        V p_end;
     };
     J dup_pairs = J::array();
     std::vector<SeenCircle> seen_circles;
     const double ctol = scale.known ? 0.01 / scale.scale : 0.01;
+    const double ep_tol = scale.known ? 1e-3 / scale.scale : 1e-3;
+    auto pt_dist = [](const V &a, const V &b) -> double {
+        const double dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
+        return std::sqrt(dx * dx + dy * dy + dz * dz);
+    };
+    auto arcs_share_endpoint = [&](const SeenCircle &a, const SeenCircle &b) -> bool {
+        return pt_dist(a.p_start, b.p_start) <= ep_tol || pt_dist(a.p_start, b.p_end) <= ep_tol ||
+               pt_dist(a.p_end, b.p_start) <= ep_tol || pt_dist(a.p_end, b.p_end) <= ep_tol;
+    };
     for (const auto &ref : resolved_refs) {
         if (!ref.is_object() || !ref.contains("edge"))
             continue;
@@ -53,12 +64,19 @@ inline J detect_duplicate_circle_pairs(const J &resolved_refs, const MillimeterS
         ProGeomitemdataFree(&data);
         if (!circular)
             continue;
-        V ctr = {origin[0], origin[1], origin[2]};
+        const V ctr = {origin[0], origin[1], origin[2]};
+        const V ps = {origin[0] + rad * (std::cos(s0) * v1[0] + std::sin(s0) * v2[0]),
+                      origin[1] + rad * (std::cos(s0) * v1[1] + std::sin(s0) * v2[1]),
+                      origin[2] + rad * (std::cos(s0) * v1[2] + std::sin(s0) * v2[2])};
+        const V pe = {origin[0] + rad * (std::cos(s1) * v1[0] + std::sin(s1) * v2[0]),
+                      origin[1] + rad * (std::cos(s1) * v1[1] + std::sin(s1) * v2[1]),
+                      origin[2] + rad * (std::cos(s1) * v1[2] + std::sin(s1) * v2[2])};
+        const SeenCircle cur{eid, ctr, rad, ps, pe};
         bool matched_seen = false;
         for (const auto &sc : seen_circles) {
             if (std::fabs(sc.radius - rad) <= ctol && std::fabs(sc.center[0] - ctr[0]) <= ctol &&
                 std::fabs(sc.center[1] - ctr[1]) <= ctol &&
-                std::fabs(sc.center[2] - ctr[2]) <= ctol) {
+                std::fabs(sc.center[2] - ctr[2]) <= ctol && arcs_share_endpoint(sc, cur)) {
                 dup_pairs.push_back({{"edge_id_1", sc.id},
                                      {"edge_id_2", eid},
                                      {"radius_mm", rad * mm_scale},
@@ -68,7 +86,7 @@ inline J detect_duplicate_circle_pairs(const J &resolved_refs, const MillimeterS
             }
         }
         if (!matched_seen)
-            seen_circles.push_back({eid, ctr, rad});
+            seen_circles.push_back(cur);
     }
     return dup_pairs;
 }
@@ -84,7 +102,25 @@ inline double conservative_max_feasible_size_mm(double limit_mm) {
 
 inline void classify_edge_convexity(ProEdge edge, ProSurface s1, const double n1[3],
                                     const double n2[3], const double tm[3], double dihedral_deg,
-                                    J &entry) {
+                                    J &entry, double mm_scale = 0.0) {
+    // BUG-322: annotate circular arc radius so feasibility precheck can detect
+    // convex arcs where requested round size >= arc_radius_mm (degenerate pole).
+    if (edge && mm_scale > 0.0 && !entry.contains("arc_radius_mm")) {
+        ProGeomitemdata *edata = nullptr;
+        if (ProEdgeDataGet(edge, &edata) == PRO_TK_NO_ERROR && edata) {
+            ProCurvedata *ecurve = edata->data.p_curve_data;
+            ProEnttype ect = PRO_ENT_NONE;
+            ProVector ev1 = {}, ev2 = {}, eorg = {};
+            double es0 = 0.0, es1 = 0.0, erad = 0.0;
+            if (ecurve && ProCurvedataTypeGet(ecurve, &ect) == PRO_TK_NO_ERROR &&
+                ect == PRO_ENT_ARC &&
+                ProArcdataGet(ecurve, ev1, ev2, eorg, &es0, &es1, &erad) == PRO_TK_NO_ERROR &&
+                erad > 0.0) {
+                entry["arc_radius_mm"] = erad * mm_scale;
+            }
+            ProGeomitemdataFree(&edata);
+        }
+    }
     if (dihedral_deg < 1.0 || dihedral_deg > 179.0) {
         entry["edge_convexity"] = "tangent";
         return;
@@ -291,6 +327,27 @@ inline J collect_feasibility_warnings(const J &edge_diags, double req_size,
         }
         if (req_size <= 0.0)
             continue;
+        // BUG-322: convex circular arc rounded with size >= arc_radius_mm hits a
+        // zero-radius spherical pole in Creo and fails regeneration.
+        if (!is_chamfer && ed.value("edge_convexity", std::string("")) == "convex" &&
+            ed.contains("arc_radius_mm") && ed["arc_radius_mm"].is_number()) {
+            const double arc_r = ed["arc_radius_mm"].get<double>();
+            if (arc_r > 0.0 && req_size >= arc_r - 1e-6) {
+                warnings.push_back(
+                    {{"edge_id", eid},
+                     {"kind", "round_size_reaches_arc_radius"},
+                     {"severity", "warning"},
+                     {"advisory", false},
+                     {"requested_size_mm", req_size},
+                     {"arc_radius_mm", arc_r},
+                     {"limiting_geometry_mm", arc_r},
+                     {"max_feasible_size_mm", conservative_max_feasible_size_mm(arc_r)},
+                     {"note",
+                      "Requested round radius is at or above the convex circular arc's own "
+                      "radius, which produces a degenerate zero-radius spherical pole in Creo; "
+                      "reduce size slightly below arc_radius_mm (e.g. max_feasible_size_mm)."}});
+            }
+        }
         double min_adj = -1.0;
         for (const char *vk : {"start_vertex", "end_vertex"}) {
             if (ed.contains(vk) && ed[vk].is_object()) {

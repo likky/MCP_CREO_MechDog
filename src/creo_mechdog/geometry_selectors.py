@@ -115,8 +115,10 @@ _EDGE_FILTER_KEYS = frozenset(
         "exclude_coplanar_edges",
         "min_dihedral_deg",
         "max_dihedral_deg",
+        "convexity",
     }
 )
+EDGE_FILTER_CONVEXITIES = ("convex", "concave")
 _EDGE_FILTER_FIELD_HINTS: dict[str, str] = {
     "edge_types": "use curve_type ('arc' | 'circle' | 'line' | 'any')",
     "edge_type": "use curve_type ('arc' | 'circle' | 'line' | 'any')",
@@ -591,12 +593,25 @@ def validate_edge_filter(value: Any, path: str = "edge_filter") -> dict[str, Any
         if not isinstance(ete, bool):
             raise ValueError(f"{path}.exclude_tangent_edges must be a boolean")
         normalized["exclude_tangent_edges"] = ete
+        if ete:
+            has_criterion = True
 
     if "exclude_coplanar_edges" in value and value["exclude_coplanar_edges"] is not None:
         ece = value["exclude_coplanar_edges"]
         if not isinstance(ece, bool):
             raise ValueError(f"{path}.exclude_coplanar_edges must be a boolean")
         normalized["exclude_coplanar_edges"] = ece
+        if ece:
+            has_criterion = True
+
+    if "convexity" in value and value["convexity"] is not None:
+        cvx = value["convexity"]
+        if not isinstance(cvx, str) or cvx.strip().lower() not in EDGE_FILTER_CONVEXITIES:
+            raise ValueError(
+                f"{path}.convexity must be one of {list(EDGE_FILTER_CONVEXITIES)}; got {cvx!r}"
+            )
+        normalized["convexity"] = cvx.strip().lower()
+        has_criterion = True
 
     min_dih: float | None = None
     max_dih: float | None = None
@@ -621,7 +636,7 @@ def validate_edge_filter(value: Any, path: str = "edge_filter") -> dict[str, Any
         raise ValueError(
             f"{path} requires at least one filter criterion (curve_type, circle_radius_mm, "
             "radius_range_mm, length_range_mm, x_range_mm/y_range_mm/z_range_mm, on_face, "
-            "or adjacent_surface_ids)"
+            "adjacent_surface_ids, convexity, exclude_tangent_edges, or min/max_dihedral_deg)"
         )
     return normalized
 

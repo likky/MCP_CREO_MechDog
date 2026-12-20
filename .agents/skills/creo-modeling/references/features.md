@@ -18,7 +18,7 @@
 
 - **偏移起始拉伸（0.90.0 `start_offset`）**：在 `extrude` 中传 `start_offset`（mm），沿草图平面正法向（`XY:+Z`、`YZ:+X`、`XZ:-Y`、解析平面 `+n`）平移起始平面后再拉伸，等价于 SolidWorks “Offset from sketch plane”，支持与 `direction="symmetric"` 组合。
 - **终止条件**：`blind`（可配 `depth2` / `depth2_type`）、`through_all`（仅 cut）、`to_next`、`to_surface`（配 `to_surface_ref`）。
-- **薄壁与拔模**：`extrude(thin=t, thin_side="both"|"side_one"|"side_two", draft_angle=deg)`（正值外张、负值内收）；`revolve` 同样支持 `thin`/`thin_side` 与 `angle`/`angle_rad`。**`revolve.direction` 手性注意**：`"positive"` 沿**草图平面 `+normal`** 方向扫掠（而非绕旋转轴右手定则）；在自定义解析平面（如 `normal=[0,-1,0]`）上务必核对 `+normal` 方向，反了改 `"negative"`。
+- **薄壁与拔模**：`extrude(thin=t, thin_side="both"|"side_one"|"side_two", draft_angle=deg)`（正值外张、负值内收）；`revolve` 同样支持 `thin`/`thin_side` 与 `angle`/`angle_rad`，草图两点轴写为 `axis: {"kind": "sketch_points", "start_mm": [u1, v1], "end_mm": [u2, v2]}`（注意字段名带 `_mm`，不同于 `line`/`slot` 的 `start`/`end`）。**`revolve.direction` 手性注意**：`"positive"` 沿**草图平面 `+normal`** 方向扫掠（而非绕旋转轴右手定则）；在自定义解析平面（如 `normal=[0,-1,0]`）上务必核对 `+normal` 方向，反了改 `"negative"`。
 - **加强筋（`rib`）**：开放直线/折线草图 + `rib(sketch=..., thickness=t, side="symmetric"|"positive"|"negative", flip=false)`。
 - **孔特征（`hole`）**：
   - 沉头孔：`counterbore={"diameter": D_cb, "depth": h_cb}`

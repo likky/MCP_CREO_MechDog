@@ -1526,19 +1526,7 @@ std::vector<int> expand_edge_filter_ids(const J &filter, const J &state, double 
     const bool exclude_tangent_edges = filter.contains("exclude_tangent_edges") &&
                                        filter.at("exclude_tangent_edges").is_boolean() &&
                                        filter.at("exclude_tangent_edges").get<bool>();
-    const bool exclude_coplanar_edges = filter.contains("exclude_coplanar_edges") &&
-                                        filter.at("exclude_coplanar_edges").is_boolean() &&
-                                        filter.at("exclude_coplanar_edges").get<bool>();
-    const bool has_min_dihedral =
-        filter.contains("min_dihedral_deg") && filter.at("min_dihedral_deg").is_number();
-    const bool has_max_dihedral =
-        filter.contains("max_dihedral_deg") && filter.at("max_dihedral_deg").is_number();
-    const double min_dihedral_deg =
-        has_min_dihedral ? filter.at("min_dihedral_deg").get<double>() : 0.0;
-    const double max_dihedral_deg =
-        has_max_dihedral ? filter.at("max_dihedral_deg").get<double>() : 180.0;
-    const bool need_dihedral_eval =
-        exclude_tangent_edges || exclude_coplanar_edges || has_min_dihedral || has_max_dihedral;
+    const bool need_dihedral_eval = edge_filter_needs_dihedral(filter);
     std::vector<double> wanted_radii;
     for (const char *rkey : {"circle_radius_mm", "radius_mm"}) {
         if (!filter.contains(rkey) || filter.at(rkey).is_null())
@@ -1675,17 +1663,9 @@ std::vector<int> expand_edge_filter_ids(const J &filter, const J &state, double 
                 continue;
         }
         if (need_dihedral_eval && edge.contains("id") && edge.at("id").is_number_integer()) {
-            const EdgeDihedralInfo dinfo = eval_edge_dihedral_info(edge.at("id").get<int>());
-            if (dinfo.valid) {
-                if (exclude_tangent_edges && dinfo.dihedral_deg <= 1.0)
-                    continue;
-                if (exclude_coplanar_edges && dinfo.both_planar && dinfo.dihedral_deg <= 1.0)
-                    continue;
-                if (has_min_dihedral && dinfo.dihedral_deg < min_dihedral_deg)
-                    continue;
-                if (has_max_dihedral && dinfo.dihedral_deg > max_dihedral_deg)
-                    continue;
-            }
+            if (!edge_passes_dihedral_filter(filter,
+                                             eval_edge_dihedral_info(edge.at("id").get<int>())))
+                continue;
         }
         if (filter.contains("on_face") &&
             !edge_matches_on_face(filter.at("on_face"), edge, &on_face_plane_ids))

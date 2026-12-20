@@ -387,7 +387,7 @@ J diagnose_round_edges(const J &refs, double mm_scale, size_t max_edges) {
                     double dih = std::acos(std::fabs(dot_n)) * 180.0 / pi;
                     entry["dihedral_angle_deg"] = dih;
                     round_preview::classify_edge_convexity(edge, s1, normals[0], normals[1], tm,
-                                                           dih, entry);
+                                                           dih, entry, mm_scale);
                 }
             }
             diagnostics.push_back(std::move(entry));

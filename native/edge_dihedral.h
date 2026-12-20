@@ -8,10 +8,13 @@
 #include <algorithm>
 #include <cmath>
 
+#include <string>
+
 struct EdgeDihedralInfo {
     bool valid = false;
     double dihedral_deg = 0.0;
     bool both_planar = false;
+    std::string convexity = "unknown";
 };
 
 static EdgeDihedralInfo eval_edge_dihedral_info(int edge_id) {
@@ -43,11 +46,75 @@ static EdgeDihedralInfo eval_edge_dihedral_info(int edge_id) {
     double l2 = std::sqrt(norm2[0] * norm2[0] + norm2[1] * norm2[1] + norm2[2] * norm2[2]);
     if (l1 <= 1e-12 || l2 <= 1e-12)
         return info;
-    double cos_a =
-        std::fabs((norm1[0] * norm2[0] + norm1[1] * norm2[1] + norm1[2] * norm2[2]) / (l1 * l2));
+    const double u1[3] = {norm1[0] / l1, norm1[1] / l1, norm1[2] / l1};
+    const double u2[3] = {norm2[0] / l2, norm2[1] / l2, norm2[2] / l2};
+    double cos_a = std::fabs(u1[0] * u2[0] + u1[1] * u2[1] + u1[2] * u2[2]);
     cos_a = std::min(1.0, std::max(0.0, cos_a));
     constexpr double kRadToDeg = 180.0 / 3.14159265358979323846;
     info.dihedral_deg = std::acos(cos_a) * kRadToDeg;
+    if (info.dihedral_deg < 1.0 || info.dihedral_deg > 179.0) {
+        info.convexity = "tangent";
+    } else {
+        const double tlen = std::sqrt(dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]);
+        int dir1 = 1;
+        if (tlen > 1e-12 && ProEdgeDirGet(eh, s1, &dir1) == PRO_TK_NO_ERROR) {
+            const double sgn = (dir1 == PRO_EDGE_OPPOSITE_DIRECTION) ? -1.0 : 1.0;
+            const double et[3] = {sgn * dir[0] / tlen, sgn * dir[1] / tlen, sgn * dir[2] / tlen};
+            const double b1[3] = {u1[1] * et[2] - u1[2] * et[1], u1[2] * et[0] - u1[0] * et[2],
+                                  u1[0] * et[1] - u1[1] * et[0]};
+            const double cvx_dot = u2[0] * b1[0] + u2[1] * b1[1] + u2[2] * b1[2];
+            if (cvx_dot > 1e-3)
+                info.convexity = "convex";
+            else if (cvx_dot < -1e-3)
+                info.convexity = "concave";
+        }
+    }
     info.valid = true;
     return info;
+}
+
+static bool edge_filter_needs_dihedral(const J &filter) {
+    const bool ete = filter.contains("exclude_tangent_edges") &&
+                     filter.at("exclude_tangent_edges").is_boolean() &&
+                     filter.at("exclude_tangent_edges").get<bool>();
+    const bool ece = filter.contains("exclude_coplanar_edges") &&
+                     filter.at("exclude_coplanar_edges").is_boolean() &&
+                     filter.at("exclude_coplanar_edges").get<bool>();
+    const bool hmin =
+        filter.contains("min_dihedral_deg") && filter.at("min_dihedral_deg").is_number();
+    const bool hmax =
+        filter.contains("max_dihedral_deg") && filter.at("max_dihedral_deg").is_number();
+    const bool hcvx = filter.contains("convexity") && filter.at("convexity").is_string() &&
+                      !filter.at("convexity").get<std::string>().empty();
+    return ete || ece || hmin || hmax || hcvx;
+}
+
+static bool edge_passes_dihedral_filter(const J &filter, const EdgeDihedralInfo &dinfo) {
+    const bool ete = filter.contains("exclude_tangent_edges") &&
+                     filter.at("exclude_tangent_edges").is_boolean() &&
+                     filter.at("exclude_tangent_edges").get<bool>();
+    const bool ece = filter.contains("exclude_coplanar_edges") &&
+                     filter.at("exclude_coplanar_edges").is_boolean() &&
+                     filter.at("exclude_coplanar_edges").get<bool>();
+    const bool hmin =
+        filter.contains("min_dihedral_deg") && filter.at("min_dihedral_deg").is_number();
+    const bool hmax =
+        filter.contains("max_dihedral_deg") && filter.at("max_dihedral_deg").is_number();
+    const std::string want_cvx =
+        (filter.contains("convexity") && filter.at("convexity").is_string())
+            ? filter.at("convexity").get<std::string>()
+            : std::string();
+    if (!dinfo.valid)
+        return want_cvx.empty();
+    if (ete && dinfo.dihedral_deg <= 1.0)
+        return false;
+    if (ece && dinfo.both_planar && dinfo.dihedral_deg <= 1.0)
+        return false;
+    if (hmin && dinfo.dihedral_deg < filter.at("min_dihedral_deg").get<double>())
+        return false;
+    if (hmax && dinfo.dihedral_deg > filter.at("max_dihedral_deg").get<double>())
+        return false;
+    if (!want_cvx.empty() && dinfo.convexity != want_cvx)
+        return false;
+    return true;
 }

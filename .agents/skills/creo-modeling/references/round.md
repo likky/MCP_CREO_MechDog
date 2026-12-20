@@ -1,6 +1,6 @@
 # 圆角 / 倒角（round、chamfer）
 
-基线 0.91.0（含 `BUG-314`/`BUG-315` 预检全边覆盖、内凹倒角符号与超台阶警告、零匹配 `edge_filter` 跳过，`FEAT-189` `distance_angle` 自动邻面/逐边参考面；此前 0.87.0 含 FEAT-177 / FEAT-180）。字段名以 `creo_round` schema 为准（plan `round` op 用 `size`，standalone 别名才是 `radius`）。
+基线 0.93.0（含 `BUG-321` 断开同圆弧段不再误报 `duplicate_circle_pairs`、`BUG-322` 凸圆弧等径圆角预警 `round_size_reaches_arc_radius`、`FEAT-193` `edge_filter.convexity` 与 `exclude_tangent_edges` 独立准入；此前 0.91.0 含 `BUG-314`/`BUG-315`、`FEAT-189`；0.87.0 含 FEAT-177 / FEAT-180）。字段名以 `creo_round` schema 为准（plan `round` op 用 `size`，standalone 别名才是 `radius`）。
 
 ## 标准流程（一次成型）
 
@@ -38,6 +38,7 @@
 
 ## edge_filter 注意
 
+- **0.93.0 起（`FEAT-193`）**：`edge_filter` 新增 `convexity: "convex" | "concave"` 过滤（可在一张平面上直接区分外轮廓凸边与内凸台根部凹边），且 `exclude_tangent_edges: true` / `exclude_coplanar_edges: true` 可单独作为有效过滤条件（配合 `expected_count` 保护）。
 - **0.70.0 起**：`edge_filter` 支持 `min_dihedral_deg` / `max_dihedral_deg`（相邻面法向夹角 `[0, 180]`）与 `exclude_coplanar_edges`（单独排除 180° 共面假边），一条过滤即可筛出逻辑锐边；**0.69.0** 无二面角过滤，需用 `adjacent_surface_ids` 自己算法向夹角再手选。
 - `curve_type` 没有“整圆”语义，只有 `arc`/`circle`。
 
@@ -103,7 +104,8 @@
 
 - **`axis_pattern` 不能以独立圆角/倒角为种子**：Creo TOOLKIT 对 `PRO_FEAT_ROUND`/`PRO_FEAT_CHAMFER` 作轴阵列 leader 恒报 `-25`（已明确返回 `AXIS_PATTERN_UNSUPPORTED_LEADER`）。对称圆角组不要先做一条再阵列，直接用一个 `round` + `edge_filter`（配合 `on_face` / `min_dihedral_deg` / `expected_count`）一次选中全部对称边。
 - **被打断的圆边不要裸传 `full_circle:true`**：当圆缘被相邻凸台/锥段切成多段弧（如 331.93° + 28.07°），默认 `circle_policy:"strict"` 会拒收；改为显式传 `circle_policy:"all_arcs"`（展开同圆全部断开弧段，≥0.75.0）或 `circle_policy:"largest_arc"`（仅取最长弧）。
-- **同一连续圆的重复弧引用**：FEAT-164 起 `round`/`chamfer` 默认自动去重同圆连续弧（保留最小边 ID 并在回执报 `deduplicated_same_circle_refs`），而对被打断圆边的断开弧段则全部保留；如需严格拒绝可显式传 `deduplicate_same_circle:false`。
+- **同一连续圆的重复弧引用**：FEAT-164 起 `round`/`chamfer` 默认自动去重同圆连续弧（保留最小边 ID 并在回执报 `deduplicated_same_circle_refs`），而对被打断圆边的断开弧段则全部保留（**`BUG-321` / 0.93.0** 修复了 `dry_run` 中 `duplicate_circle_pairs` 对断开同圆弧段的误报；若在 0.90.0–0.92.0 遇到误配对，请显式传 `deduplicate_same_circle:false`）。
+- **凸圆弧等径圆角退化（`BUG-322` / 0.93.0）**：当目标边为凸圆弧且 `size >= arc_radius_mm`（如在 `R3` 外角弧上做 `R3` 圆角），Creo 滚球会命中零半径球极而失败；0.93.0 起 `dry_run` 的 `radius_feasibility_warnings` 会报 `round_size_reaches_arc_radius` 并给出 `max_feasible_size_mm`，可将半径微调至略小于 `arc_radius_mm`（如 `2.95`）。
 - **`radius_too_large` 与 `dry_run` 可行上限**：FEAT-164 起当半径超相邻边长或相邻面有效宽度时，失败诊断与 `dry_run.radius_feasibility_warnings` 直接返回 `limiting_geometry_mm` 与保守可用上限 `max_feasible_size_mm`，无需手工试错二分。
 - **`chamfer` 对齐 `reference_mode`**：FEAT-164 起 `chamfer` 与 `round` 同样支持 `reference_mode:"single_feature"|"sequential"`（及 `"batch"` 别名）。
 

@@ -8,6 +8,10 @@
 
 | ID | 优先级 | 状态 | 目标版本 | 完成摘要与证据 |
 | --- | --- | --- | --- | --- |
+| BUG-321 | P1 | 已完成（0.93.0 交付） | 0.93.0 | 修复 `native/round_preview.h::detect_duplicate_circle_pairs` 未校验端点相连（`arcs_share_endpoint`）导致断开同圆弧段在 `dry_run` 中被误报为 `duplicate_circle_pairs` 的缺陷；单测与 Creo 10 实机 `test_v093_round_edgefilter_live.py`（job `dd128b4f…`）通过。 |
+| BUG-322 | P1 | 已完成（0.93.0 交付） | 0.93.0 | `native/round_preview.h` 在 `classify_edge_convexity` 标注圆弧半径 `arc_radius_mm`，`collect_feasibility_warnings` 对凸圆弧 `size >= arc_radius_mm` 发出 `round_size_reaches_arc_radius` 警告与 `max_feasible_size_mm`；单测与 Creo 10 实机（job `56f5180d…`，4/4 告警）通过。 |
+| FEAT-193 | P1 | 已完成（0.93.0 交付） | 0.93.0 | `edge_filter` 新增 `convexity: "convex" | "concave"` 凹凸边过滤（`native/edge_dihedral.h` + `geometry_selectors.py`/`cpp` + `results/limits.py`），并允许 `exclude_tangent_edges=true`/`exclude_coplanar_edges=true` 单独作为合法过滤条件；单测与 Creo 10 实机（jobs `d7cfe651…`、`6d4d60e3…`）通过。 |
+| FEAT-194 | P2 | 已完成（0.93.0 交付） | 0.93.0 | 更新 `.agents/skills/creo-modeling/` 至 `0.93.0`：补注 `compact` 模式下 `check_interference` 走 `creo_execute_plan`、`revolve.axis` `sketch_points` 的 `start_mm`/`end_mm` 字段名、`edge_filter.convexity`/`round_size_reaches_arc_radius`/`duplicate_circle_pairs` 核对及低版本服务降级提示。 |
 | BUG-317 | P1 | 已完成（0.92.0 交付） | 0.92.0 | 修复 `Arc` 在 `sweep`/`helical_sweep` 转发至 `SketchOp` 时的 Pydantic 二次校验互斥误报（`PrivateAttr _span_normalized`），并修复 `native/mirror_draft_sweep.cpp` 中 `transform_entity_2d`/`reflect_entity_v` 漏旋转 `start_angle`/`end_angle` 与 `det < 0` 双重翻转补弧缺陷；单测与 Creo 10 实机 `test_v092_rover_gearpump_feedback_live.py` 通过。 |
 | BUG-318 | P1 | 已完成（0.92.0 交付） | 0.92.0 | `native/generic_refs.cpp` 的 `point_on_face` 匹配失败时输出最近 5 个候选平面摘要并在外法向反号（`dot <= -0.99`）时明确提示 `OPPOSITE outward normal`；Creo 10 实机通过。 |
 | BUG-319 | P1 | 已完成（0.92.0 交付） | 0.92.0 | `capability_pages._compact()` 将本会话已验证 family 提升为 `callable` 并计入 `callable_family_count`，新增 `submittable_family_count` 消除 `callable_family_count=0` 误导；单测通过。 |
