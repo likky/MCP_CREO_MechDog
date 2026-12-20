@@ -1125,6 +1125,90 @@ def _cocircular_bound(max_move_mm: float | None, pair_tolerance_mm: float) -> fl
     return float(max_move_mm) if max_move_mm is not None else float(pair_tolerance_mm)
 
 
+def _repair_degenerate_segments(
+    entities: list[dict[str, Any]],
+    tolerance_mm: float,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """FEAT-197: Remove near-zero-length non-construction line segments and bridge neighbors.
+
+    Imported CAD sketches (such as TXT P17 n5 segment l7, length 0.000175 mm)
+    often contain microscopic degenerate line segments left over from upstream
+    export rounding. Removing any non-construction line shorter than
+    ``tolerance_mm`` and welding adjacent line endpoints onto the collapsed
+    junction avoids ``SKETCH_DUPLICATE_VERTEX`` / ``0 closed contour`` failures
+    without altering valid geometry.
+    """
+    if not isinstance(entities, list) or len(entities) < 2 or tolerance_mm <= 0.0:
+        return entities, []
+
+    degenerate_indices: list[tuple[int, float, tuple[float, float], tuple[float, float]]] = []
+    for idx, ent in enumerate(entities):
+        if not isinstance(ent, dict) or ent.get("construction"):
+            continue
+        if ent.get("type") != "line":
+            continue
+        start = ent.get("start")
+        end = ent.get("end")
+        if (
+            not isinstance(start, (list, tuple))
+            or not isinstance(end, (list, tuple))
+            or len(start) != 2
+            or len(end) != 2
+        ):
+            continue
+        p0 = (float(start[0]), float(start[1]))
+        p1 = (float(end[0]), float(end[1]))
+        seg_len = _distance(p0, p1)
+        if seg_len <= tolerance_mm:
+            degenerate_indices.append((idx, seg_len, p0, p1))
+
+    if not degenerate_indices:
+        return entities, []
+
+    drop_set = {idx for idx, _, _, _ in degenerate_indices}
+    repaired = [copy.deepcopy(ent) for i, ent in enumerate(entities) if i not in drop_set]
+    removed: list[dict[str, Any]] = []
+
+    for idx, seg_len, p0, p1 in degenerate_indices:
+        mid = ((p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5)
+        # Prefer an adjacent arc's exact endpoint as the bridge target so arc
+        # center/radius consistency is never disturbed.
+        target = mid
+        for ent in repaired:
+            if not isinstance(ent, dict) or ent.get("construction") or ent.get("type") != "arc":
+                continue
+            for key in ("start", "end"):
+                pt = ent.get(key)
+                if isinstance(pt, (list, tuple)) and len(pt) == 2:
+                    ap = (float(pt[0]), float(pt[1]))
+                    if _distance(ap, p0) <= tolerance_mm or _distance(ap, p1) <= tolerance_mm:
+                        target = ap
+                        break
+
+        bridged: list[str] = []
+        for ent in repaired:
+            if not isinstance(ent, dict) or ent.get("construction") or ent.get("type") != "line":
+                continue
+            for key in ("start", "end"):
+                pt = ent.get(key)
+                if isinstance(pt, (list, tuple)) and len(pt) == 2:
+                    lp = (float(pt[0]), float(pt[1]))
+                    if _distance(lp, p0) <= tolerance_mm or _distance(lp, p1) <= tolerance_mm:
+                        ent[key] = [target[0], target[1]]
+                        bridged.append(f"{ent.get('name', '?')}.{key}")
+
+        removed.append(
+            {
+                "name": str(entities[idx].get("name", f"entity_{idx}")),
+                "length_mm": round(seg_len, 9),
+                "collapsed_to": [round(target[0], 9), round(target[1], 9)],
+                "bridged_endpoints": bridged,
+            }
+        )
+
+    return repaired, removed
+
+
 def prepare_operations(operations: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Refuse a profile the policy rejects, before a job exists.
 
@@ -1152,6 +1236,43 @@ def prepare_operations(operations: list[dict[str, Any]]) -> list[dict[str, Any]]
             max_move = 0.01
             operation["max_endpoint_move_mm"] = max_move
         entities = operation.get("entities", [])
+        repair_degen = bool(operation.get("repair_degenerate_segments"))
+        allow_auto_degen = policy != "reject" and not (
+            max_move is not None and float(max_move) == 0.0
+        )
+        if isinstance(entities, list) and entities and (repair_degen or allow_auto_degen):
+            if repair_degen:
+                degen_tol = max(
+                    float(max_move) if max_move is not None else 0.0,
+                    float(cluster_tol) if cluster_tol is not None else 0.0,
+                    0.01,
+                )
+            elif snap and max_move is not None:
+                degen_tol = max(float(max_move), AUTO_MICRO_GAP_SNAP_MM)
+            else:
+                degen_tol = AUTO_MICRO_GAP_SNAP_MM
+            repaired_entities, removed_degen = _repair_degenerate_segments(entities, degen_tol)
+            if removed_degen:
+                operation["entities"] = entities = repaired_entities
+                operation["degenerate_segment_repair"] = {
+                    "applied": True,
+                    "tolerance_mm": degen_tol,
+                    "removed_count": len(removed_degen),
+                    "removed_degenerate_segments": removed_degen,
+                }
+                warnings = list(operation.get("sketch_warnings") or [])
+                warnings.append(
+                    {
+                        "code": "DEGENERATE_SEGMENT_REMOVED",
+                        "message": (
+                            f"Removed {len(removed_degen)} near-zero-length line segment(s) "
+                            f"(<= {degen_tol:g} mm) and bridged adjacent endpoints: "
+                            + ", ".join(r["name"] for r in removed_degen)
+                        ),
+                        "removed_degenerate_segments": removed_degen,
+                    }
+                )
+                operation["sketch_warnings"] = warnings
         overrides = _endpoint_overrides(operation)
         normalization = operation.get("arc_endpoint_normalization")
         micro_default = policy == "report" and not snap

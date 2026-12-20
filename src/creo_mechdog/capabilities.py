@@ -560,11 +560,26 @@ def _panel_route_document(identity: object, callback_runtime: object = None) -> 
 
 def _attach_usable_now(families_doc: dict) -> dict:
     """FEAT-162 (P0-1): publish a single boolean usable_now verdict on every family."""
-    for fam in families_doc.values():
+    for name, fam in families_doc.items():
         if isinstance(fam, dict):
-            fam["usable_now"] = bool(
-                fam.get("enabled") is not False and fam.get("runtime_ready") is not False
-            )
+            usable = bool(fam.get("enabled") is not False and fam.get("runtime_ready") is not False)
+            fam["usable_now"] = usable
+            if not usable and "unusable_reason" not in fam:
+                if name == "surface_loft":
+                    fam["unusable_reason"] = (
+                        "Creo 10 element_tree route is unsupported (-18); requires verified "
+                        "resident_panel callback (see creo_callback_status) or use "
+                        "creo_new_loft_part / extrude / sweep."
+                    )
+                elif name == "loft":
+                    fam["unusable_reason"] = (
+                        "Standalone loft tool requires resident_panel callback; use "
+                        "creo_new_loft_part (seed-based) or multi-feature solid ops."
+                    )
+                elif fam.get("enabled") is False:
+                    fam["unusable_reason"] = "Disabled in current worker/server configuration."
+                else:
+                    fam["unusable_reason"] = "Runtime prerequisite not ready in current session."
     return families_doc
 
 

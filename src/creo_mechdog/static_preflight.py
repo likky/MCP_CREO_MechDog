@@ -563,11 +563,32 @@ def select_profile_check_entities(source: dict[str, Any]) -> tuple[list[dict], A
     """
     entities_to_check = source.get("entities") or []
     want_snap = bool(source.get("snap_endpoints"))
+    want_repair_degen = bool(source.get("repair_degenerate_segments"))
     policy = source.get("endpoint_policy", "report")
     want_weld = policy == "weld"
     max_move = source.get("max_endpoint_move_mm")
     if want_weld and max_move is None:
         max_move = 0.01
+    # FEAT-197: apply the same near-zero-length degenerate line repair preview
+    # that endpoint_welding.prepare_operations applies before submission.
+    allow_auto_degen = policy != "reject" and not (max_move is not None and float(max_move) == 0.0)
+    if entities_to_check and (want_repair_degen or allow_auto_degen):
+        from creo_mechdog import endpoint_welding
+
+        cluster_tol = source.get("closure_tolerance_mm")
+        if want_repair_degen:
+            degen_tol = max(
+                float(max_move) if max_move is not None else 0.0,
+                float(cluster_tol) if cluster_tol is not None else 0.0,
+                0.01,
+            )
+        elif want_snap and max_move is not None:
+            degen_tol = max(float(max_move), endpoint_welding.AUTO_MICRO_GAP_SNAP_MM)
+        else:
+            degen_tol = endpoint_welding.AUTO_MICRO_GAP_SNAP_MM
+        entities_to_check, _ = endpoint_welding._repair_degenerate_segments(
+            entities_to_check, degen_tol
+        )
     # BUG-303: "report" without snap is exactly endpoint_welding.prepare_operations'
     # micro default, including a caller-supplied max_endpoint_move_mm bound.
     want_micro_default = (not want_snap) and policy == "report"
@@ -594,7 +615,7 @@ def select_profile_check_entities(source: dict[str, Any]) -> tuple[list[dict], A
                 preview_tol = max(CLOSURE_TOLERANCE_MM, 2.0 * float(max_move))
             preview_tol_eff = preview_tol
         preview = endpoint_welding.prepare_endpoint_weld(
-            source.get("entities") or [],
+            entities_to_check,
             policy=policy,
             max_move_mm=preview_max_move,
             snap=True,

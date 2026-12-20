@@ -12,8 +12,8 @@
   - **必须核对回执**：每次 `sweep` 的实际运行时框架在 `sweep_geometry.section_frame`（含 `u_axis/v_axis/normal/origin`），**0.82.0+ 在 `compact` 裁剪下强制保留**；切勿仅凭记忆假设 `u_axis` 正负号。
 - **防扭转与确定性对齐（0.82.0+，`FEAT-174`；0.92.0+，`FEAT-190`）**：
   - 传入 `pivot_direction`（如 `{"kind":"datum_plane","axis":"y"}` 或 `datum_feature`/`datum_axis`）启用 Creo 原生 `PRO_FRAME_PIVOT_DIR` + `PRO_FRAME_CONSTANT`，截面**包含**枢轴方向（用于弹簧/螺纹轴向截面）、零累计扭转。
-  - 传入 `constant_normal_direction`（0.92.0+，`FEAT-190`，如 `{"kind":"datum_plane","axis":"z"}`）启用 Creo 原生 `PRO_FRAME_CONST_Z_DIR` + `PRO_FRAME_MIN`，截面**法向恒定**（垂直于指定轴、始终平行于 FRONT/XY 平面，适用于螺旋胎面/斜肋）。与 `pivot_direction` 互斥；`helical_sweep` 可直接传 `frame_mode="constant_normal"`（并支持可选 `trajectory` 复用已有 `curve_from_points` 曲线）。
-  - 传入 `profile_frame={"u_axis":[...], "v_axis":[...]}` 可让原生执行器在写草图前自动按 Creo 实际截面系做精确 2×2 正交对齐（回执见 `sweep_geometry.profile_frame_alignment`，0.92.0+ 已修复 `Arc` 的 `start_angle`/`end_angle` 旋转同步）。
+  - 传入 `constant_normal_direction`（0.92.0+ `FEAT-190`，0.94.0 起 `helical_sweep` 与 `sweep` 统一支持该字段及 `pivot_direction`/`profile_frame`，如 `{"kind":"datum_plane","axis":"z"}`）启用 Creo 原生 `PRO_FRAME_CONST_Z_DIR` + `PRO_FRAME_MIN`，截面**法向恒定**（垂直于指定轴、始终平行于 FRONT/XY 平面，适用于螺旋胎面/斜肋）。**注意几何语义**：`PRO_FRAME_CONST_Z_DIR` + `PRO_FRAME_MIN` 在 Creo 中保持截面法向恒定且**不绕法向旋转**（纯平行平移）。
+  - 传入 `profile_frame={"u_axis":[...], "v_axis":[...]}` 可让原生执行器在写草图前自动按 Creo 实际截面系做精确 2×2 正交对齐（回执见 `sweep_geometry.profile_frame_alignment`；0.94.0 `FEAT-196` 起 `sweep_geometry` 额外直出 `section_frame.origin_mm`/`u_world`/`v_world`/`normal_world` 与 `profile_point_to_world_mapping`，含公式 `P_world = origin_mm + u * effective_u_world + v * effective_v_world` 及前 3 个截面顶点的实际 3D 世界坐标 `sample_points_world_mm`，无需再试错猜轴向）。
 
 - **连续折线 / 弧线轨迹**：多段首尾相接的 `polyline` / `line` + `arc` 可作为单条轨迹一次扫出 U 形圆杆（如护板 Ø60 外框，实测 `afa5d2cc…`）或曲面薄墙（实测 `e6f104df…`）。
 - **与 `extrude(thin=...)` 的选型**：等高竖直折线薄墙优先用 `extrude(thin=厚度)`（无需换算 section frame）；需要沿 3D/曲线扫出圆杆或非竖直截面时用 `sweep`。

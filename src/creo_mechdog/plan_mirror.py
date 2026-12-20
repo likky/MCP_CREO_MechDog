@@ -730,12 +730,42 @@ def adapt_feature_mirrors(
     sketches_by_label: dict[str, dict[str, Any]] = {}
     extrudes_by_label: dict[str, dict[str, Any]] = {}
     revolves_by_label: dict[str, dict[str, Any]] = {}
+    curves_by_label: dict[str, dict[str, Any]] = {}
+    sweeps_by_label: dict[str, dict[str, Any]] = {}
+    axis_patterns_by_label: dict[str, dict[str, Any]] = {}
     edge_ops_by_label: dict[str, dict[str, Any]] = {}
     same_plan_ops_by_label: dict[str, str] = {}
     mirror_groups: dict[str, list[str]] = {}
     datum_planes: dict[str, dict[str, Any]] = {}
     out: list[dict[str, Any]] = []
     adaptations: list[dict[str, Any]] = []
+
+    def _can_same_plan_mirror_sweep(swp: dict[str, Any]) -> bool:
+        if swp.get("mode", "add") == "surface":
+            return False
+        traj = swp.get("trajectory")
+        if not isinstance(traj, str) or (
+            traj not in curves_by_label and traj not in sketches_by_label
+        ):
+            return False
+        pf = swp.get("profile_frame")
+        return (
+            isinstance(pf, dict)
+            and isinstance(pf.get("u_axis"), list)
+            and isinstance(pf.get("v_axis"), list)
+        )
+
+    def _can_same_plan_mirror_axis_pattern(pat: dict[str, Any]) -> bool:
+        if not pat.get("full_circle"):
+            return False
+        ldr = pat.get("leader")
+        if not isinstance(ldr, str):
+            return False
+        if ldr in extrudes_by_label or ldr in revolves_by_label:
+            return True
+        if ldr in sweeps_by_label and _can_same_plan_mirror_sweep(sweeps_by_label[ldr]):
+            return True
+        return False
 
     for op in operations:
         if not isinstance(op, dict):
@@ -755,6 +785,18 @@ def adapt_feature_mirrors(
             continue
         if kind == "revolve" and isinstance(label, str):
             revolves_by_label[label] = op
+            out.append(op)
+            continue
+        if kind == "curve_from_points" and isinstance(label, str):
+            curves_by_label[label] = op
+            out.append(op)
+            continue
+        if kind == "sweep" and isinstance(label, str):
+            sweeps_by_label[label] = op
+            out.append(op)
+            continue
+        if kind == "axis_pattern" and isinstance(label, str):
+            axis_patterns_by_label[label] = op
             out.append(op)
             continue
         if kind in ("round", "chamfer") and isinstance(label, str):
@@ -809,6 +851,16 @@ def adapt_feature_mirrors(
                     and (
                         r["label"] in extrudes_by_label
                         or r["label"] in revolves_by_label
+                        or (
+                            r["label"] in sweeps_by_label
+                            and _can_same_plan_mirror_sweep(sweeps_by_label[r["label"]])
+                        )
+                        or (
+                            r["label"] in axis_patterns_by_label
+                            and _can_same_plan_mirror_axis_pattern(
+                                axis_patterns_by_label[r["label"]]
+                            )
+                        )
                         or r["label"] in edge_ops_by_label
                         or same_plan_ops_by_label.get(r["label"]) in _SOLID_MIRROR_UNEXPANDABLE_OPS
                     )
@@ -1022,6 +1074,144 @@ def adapt_feature_mirrors(
                                     "flipped_offset": flip_offset,
                                     "flipped_direction": rev_dir in ("positive", "negative"),
                                     "flipped_thin_side": flipped_thin_side,
+                                }
+                            )
+                        elif ref_label in sweeps_by_label and _can_same_plan_mirror_sweep(
+                            sweeps_by_label[ref_label]
+                        ):
+                            src_swp = sweeps_by_label[ref_label]
+                            src_traj = str(src_swp["trajectory"])
+                            if src_traj in curves_by_label:
+                                src_crv = curves_by_label[src_traj]
+                                mir_traj_label = _unique_label(src_traj, "_mir", used_labels)
+                                mir_crv = copy.deepcopy(src_crv)
+                                mir_crv["label"] = mir_traj_label
+                                mir_crv["points"] = [
+                                    _reflect_vec3(pt, mirror_plane)
+                                    for pt in src_crv.get("points", [])
+                                ]
+                                curves_by_label[mir_traj_label] = mir_crv
+                                same_plan_ops_by_label[mir_traj_label] = "curve_from_points"
+                                expanded_extrudes.append(mir_crv)
+                            else:
+                                src_sketch = sketches_by_label[src_traj]
+                                sk_plane = src_sketch.get("plane", "XY")
+                                mir_dict_plane = None
+                                if isinstance(sk_plane, str) and sk_plane in ("XY", "XZ", "YZ"):
+                                    flip_offset, _flip_dir, flip_u, flip_v = _mirror_mapping(
+                                        sk_plane, mirror_plane
+                                    )
+                                elif isinstance(sk_plane, dict):
+                                    reflected = _mirror_dict_sketch_plane(sk_plane, mirror_plane)
+                                    if reflected is None:
+                                        raise ValueError(
+                                            f"mirror '{base_label}' cannot expand sweep "
+                                            f"'{ref_label}': trajectory sketch '{src_traj}' plane "
+                                            "is not reflectable"
+                                        )
+                                    mir_dict_plane, _flip_dir, flip_u, flip_v = reflected
+                                    flip_offset = False
+                                else:
+                                    raise ValueError(
+                                        f"mirror '{base_label}' cannot expand sweep '{ref_label}': "
+                                        f"trajectory sketch '{src_traj}' plane is not reflectable"
+                                    )
+                                mir_traj_label = _unique_label(src_traj, "_mir", used_labels)
+                                mir_sketch = copy.deepcopy(src_sketch)
+                                mir_sketch["label"] = mir_traj_label
+                                if mir_dict_plane is not None:
+                                    mir_sketch["plane"] = mir_dict_plane
+                                elif flip_offset:
+                                    mir_sketch["offset"] = -float(src_sketch.get("offset", 0.0))
+                                mir_sketch["entities"] = _mirrored_entities(
+                                    src_sketch, flip_u, flip_v
+                                )
+                                sketches_by_label[mir_traj_label] = mir_sketch
+                                same_plan_ops_by_label[mir_traj_label] = "sketch"
+                                expanded_extrudes.append(mir_sketch)
+
+                            mir_swp = copy.deepcopy(src_swp)
+                            mir_swp["label"] = target_label
+                            mir_swp["trajectory"] = mir_traj_label
+                            pf = src_swp["profile_frame"]
+                            m_u = _reflect_vec3(pf["u_axis"], mirror_plane)
+                            m_v = [-c for c in _reflect_vec3(pf["v_axis"], mirror_plane)]
+                            mir_swp["profile_frame"] = {"u_axis": m_u, "v_axis": m_v}
+                            mir_swp["profile"] = _mirrored_entities(
+                                {"entities": src_swp.get("profile", [])}, False, True
+                            )
+                            sweeps_by_label[target_label] = mir_swp
+                            same_plan_ops_by_label[target_label] = "sweep"
+                            expanded_extrudes.append(mir_swp)
+                            generated_labels.append(target_label)
+                            new_adaptations.append(
+                                {
+                                    "mirror_expanded": True,
+                                    "mirror_label": op.get("label"),
+                                    "mirror_plane": mirror_plane,
+                                    "source_feature": ref_label,
+                                    "source_op": "sweep",
+                                    "mirrored_trajectory": mir_traj_label,
+                                    "mirrored_sweep": target_label,
+                                }
+                            )
+                        elif (
+                            ref_label in axis_patterns_by_label
+                            and _can_same_plan_mirror_axis_pattern(
+                                axis_patterns_by_label[ref_label]
+                            )
+                        ):
+                            src_pat = axis_patterns_by_label[ref_label]
+                            src_ldr = str(src_pat["leader"])
+                            mir_ldr_label = _unique_label(src_ldr, "_mir", used_labels)
+                            # Recursively expand leader using a synthetic single-ref mirror op.
+                            sub_ops = []
+                            if src_ldr in extrudes_by_label:
+                                src_ext = extrudes_by_label[src_ldr]
+                                sub_ops = [sketches_by_label[src_ext["sketch"]], src_ext]
+                            elif src_ldr in revolves_by_label:
+                                src_rev = revolves_by_label[src_ldr]
+                                sub_ops = [sketches_by_label[src_rev["sketch"]], src_rev]
+                            elif src_ldr in sweeps_by_label:
+                                src_swp = sweeps_by_label[src_ldr]
+                                tr = str(src_swp["trajectory"])
+                                tr_op = (
+                                    curves_by_label[tr]
+                                    if tr in curves_by_label
+                                    else sketches_by_label[tr]
+                                )
+                                sub_ops = [tr_op, src_swp]
+                            sub_mirror = {
+                                "op": "mirror",
+                                "label": mir_ldr_label,
+                                "plane": copy.deepcopy(op.get("plane")),
+                                "references": [{"kind": "feature", "label": src_ldr}],
+                            }
+                            sub_expanded, sub_ad = adapt_feature_mirrors([*sub_ops, sub_mirror])
+                            # Keep only the newly generated ops (after len(sub_ops)).
+                            for gen_op in sub_expanded[len(sub_ops) :]:
+                                gen_lbl = gen_op.get("label")
+                                if isinstance(gen_lbl, str):
+                                    used_labels.add(gen_lbl)
+                                    same_plan_ops_by_label[gen_lbl] = str(gen_op.get("op", ""))
+                                expanded_extrudes.append(gen_op)
+                            mir_pat = copy.deepcopy(src_pat)
+                            mir_pat["label"] = target_label
+                            mir_pat["leader"] = mir_ldr_label
+                            axis_patterns_by_label[target_label] = mir_pat
+                            same_plan_ops_by_label[target_label] = "axis_pattern"
+                            expanded_extrudes.append(mir_pat)
+                            generated_labels.append(target_label)
+                            new_adaptations.append(
+                                {
+                                    "mirror_expanded": True,
+                                    "mirror_label": op.get("label"),
+                                    "mirror_plane": mirror_plane,
+                                    "source_feature": ref_label,
+                                    "source_op": "axis_pattern",
+                                    "mirrored_leader": mir_ldr_label,
+                                    "mirrored_pattern": target_label,
+                                    "leader_adaptations": sub_ad,
                                 }
                             )
                         elif ref_label in edge_ops_by_label:

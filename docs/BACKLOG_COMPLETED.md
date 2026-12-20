@@ -8,6 +8,13 @@
 
 | ID | 优先级 | 状态 | 目标版本 | 完成摘要与证据 |
 | --- | --- | --- | --- | --- |
+| BUG-323 | P1 | 已完成（0.94.0 交付） | 0.94.0 | 统一 `HelicalSweepOp` 与 `SweepOp` 参数 schema，接受 `constant_normal_direction`、`pivot_direction`、`profile_frame`（含互斥校验）并在 `expand_helical_sweep` 透传；单测与 Creo 10 实机 `test_v094_rover_p17_live.py` 通过。 |
+| BUG-324 | P1 | 已完成（0.94.0 交付） | 0.94.0 | `feature_state(action="delete")` 新增 `clean_orphan_bodies: bool = True`，删除特征并再生后自动调用 `ProSolidBodyDelete` 清理 `without_material` 孤立空体；Creo 10 实机 3 轮删特征重建 `cleaned_counts_per_cycle=[1,1,1]`、最终保持 2 体通过。 |
+| BUG-325 | P1 | 已完成（0.94.0 交付） | 0.94.0 | 修复 `creo_startup.py` 中 `force_new_session` 在 Windows 双进程（`parametric`+`xtop`）下丢失 `launched_process` 并补齐 `-36` 多会话恢复指引；单测通过。 |
+| FEAT-195 | P0 | 已完成（0.94.0 交付） | 0.94.0 | `mirror` 特征级镜像回放扩展支持 `sweep`（`curve_from_points`/草图轨迹）与 `axis_pattern`（递归镜像源特征 + 反射轴/手性），同计划（`plan_mirror.py`）与跨计划原生（`mirror_draft_sweep.cpp`/`spatial_curve.cpp`/`placement.cpp`）全打通；Creo 10 实机 P17 `n13` 跨计划直接镜像 `n12` 及同计划镜像全部通过。 |
+| FEAT-196 | P0 | 已完成（0.94.0 交付） | 0.94.0 | `sweep_geometry` 新增 `section_frame.origin_mm`/`u_world`/`v_world`/`normal_world` 与 `profile_point_to_world_mapping`（含公式、平行平移说明与样本 3D 世界坐标 `sample_points_world_mm`）；Creo 10 实机 P17 样本点与 TXT n10 精确吻合。 |
+| FEAT-197 | P2 | 已完成（0.94.0 交付） | 0.94.0 | 草图 preflight（`endpoint_welding.py`/`static_preflight.py`/`schemas/sketch.py`）新增 `repair_degenerate_segments` 与默认微段自动清理桥接，直接通过 TXT P17 `n5` 的 `0.000175 mm` 退化段 `l7`；单测与 Creo 10 实机通过。 |
+| FEAT-198 | P2 | 已完成（0.94.0 交付） | 0.94.0 | `capabilities._attach_usable_now` 对 `usable_now=false` 能力族补充 `unusable_reason`，并同步更新 `.agents/skills/creo-modeling/` 至 `0.94.0`；单测与文档门禁通过。 |
 | BUG-321 | P1 | 已完成（0.93.0 交付） | 0.93.0 | 修复 `native/round_preview.h::detect_duplicate_circle_pairs` 未校验端点相连（`arcs_share_endpoint`）导致断开同圆弧段在 `dry_run` 中被误报为 `duplicate_circle_pairs` 的缺陷；单测与 Creo 10 实机 `test_v093_round_edgefilter_live.py`（job `dd128b4f…`）通过。 |
 | BUG-322 | P1 | 已完成（0.93.0 交付） | 0.93.0 | `native/round_preview.h` 在 `classify_edge_convexity` 标注圆弧半径 `arc_radius_mm`，`collect_feasibility_warnings` 对凸圆弧 `size >= arc_radius_mm` 发出 `round_size_reaches_arc_radius` 警告与 `max_feasible_size_mm`；单测与 Creo 10 实机（job `56f5180d…`，4/4 告警）通过。 |
 | FEAT-193 | P1 | 已完成（0.93.0 交付） | 0.93.0 | `edge_filter` 新增 `convexity: "convex" | "concave"` 凹凸边过滤（`native/edge_dihedral.h` + `geometry_selectors.py`/`cpp` + `results/limits.py`），并允许 `exclude_tangent_edges=true`/`exclude_coplanar_edges=true` 单独作为合法过滤条件；单测与 Creo 10 实机（jobs `d7cfe651…`、`6d4d60e3…`）通过。 |

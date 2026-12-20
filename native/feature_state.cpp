@@ -317,6 +317,59 @@ J generic_feature_state(const J &op) {
                                        : "FeatureStateResume");
     CK(ProSolidRegenerate((ProSolid)board, PRO_REGEN_NO_FLAGS));
 
+    // BUG-324: Clean up orphan empty bodies (PRO_BODY_WITHOUT_MATERIAL) left
+    // behind after deleting features, while always preserving at least one body.
+    const bool clean_orphan_bodies = op.value("clean_orphan_bodies", true);
+    J cleaned_orphan_body_ids = J::array();
+    if (action == "delete" && clean_orphan_bodies) {
+        ProSolidBody *bodies = nullptr;
+        if (ProSolidBodiesCollect((ProSolid)board, &bodies) == PRO_TK_NO_ERROR && bodies) {
+            int body_count = 0;
+            if (ProArraySizeGet(bodies, &body_count) == PRO_TK_NO_ERROR && body_count > 1) {
+                std::vector<ProSolidBody> material_bodies;
+                std::vector<ProSolidBody> empty_bodies;
+                for (int bi = 0; bi < body_count; ++bi) {
+                    ProBoolean is_const = PRO_B_FALSE;
+                    if (ProSolidBodyIsConstruction(&bodies[bi], &is_const) == PRO_TK_NO_ERROR &&
+                        is_const == PRO_B_TRUE) {
+                        continue;
+                    }
+                    ProSolidBodyState bstate = PRO_BODY_STATE_ACTIVE;
+                    if (ProSolidBodyStateGet(&bodies[bi], &bstate) == PRO_TK_NO_ERROR) {
+                        if (bstate == PRO_BODY_STATE_NO_CONTR_FEAT ||
+                            bstate == PRO_BODY_STATE_NO_GEOMETRY)
+                            empty_bodies.push_back(bodies[bi]);
+                        else
+                            material_bodies.push_back(bodies[bi]);
+                    }
+                }
+                if (!empty_bodies.empty() && !material_bodies.empty()) {
+                    ProSolidBody def_body = {};
+                    bool has_def =
+                        (ProSolidDefaultBodyGet((ProSolid)board, &def_body) == PRO_TK_NO_ERROR);
+                    for (const auto &eb : empty_bodies) {
+                        if (has_def && def_body.id == eb.id) {
+                            ProSolidDefaultBodySet(&material_bodies[0]);
+                            def_body = material_bodies[0];
+                            break;
+                        }
+                    }
+                    for (auto &eb : empty_bodies) {
+                        if (ProSolidBodyDelete(&eb) == PRO_TK_NO_ERROR) {
+                            cleaned_orphan_body_ids.push_back((int)eb.id);
+                        }
+                    }
+                    if (!cleaned_orphan_body_ids.empty()) {
+                        log("FEATURE_STATE_CLEANED_ORPHAN_BODIES=%s\n",
+                            cleaned_orphan_body_ids.dump().c_str());
+                        ProSolidRegenerate((ProSolid)board, PRO_REGEN_NO_FLAGS);
+                    }
+                }
+            }
+            ProArrayFree((ProArray *)&bodies);
+        }
+    }
+
     J after_state = inspection(false);
     std::map<int, J> after_by_id;
     for (const auto &feature : after_state["features"])
@@ -455,11 +508,15 @@ J generic_feature_state(const J &op) {
                {"explicit_targets", requested},
                {"include_dependencies", include_dependencies},
                {"purge_label", purge_label},
+               {"clean_orphan_bodies", clean_orphan_bodies},
+               {"cleaned_orphan_body_count", (int)cleaned_orphan_body_ids.size()},
                {"tombstone_count", (int)feature_tombstones.size()},
                {"suppressed_count", (int)suppressed_features.size()}}},
              {"targets", details},
              {"feature_tombstones", feature_tombstones},
              {"suppressed_features", suppressed_features}};
+    if (!cleaned_orphan_body_ids.empty())
+        out["cleaned_orphan_body_ids"] = cleaned_orphan_body_ids;
     if (!purged_labels.empty())
         out["purged_labels"] = purged_labels;
     if (!auto_included.empty())

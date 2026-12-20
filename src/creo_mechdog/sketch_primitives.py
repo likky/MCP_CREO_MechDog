@@ -693,6 +693,10 @@ def expand_helical_sweep(op: dict[str, Any]) -> list[dict[str, Any]]:
     frame_mode = str(op.get("frame_mode", "constant_axis"))
     auto_chunk = bool(op.get("auto_chunk", True))
     explicit_profile_frame = op.get("profile_frame")
+    explicit_pivot_dir = op.get("pivot_direction")
+    explicit_const_normal_dir = op.get("constant_normal_direction")
+    if explicit_const_normal_dir is not None and frame_mode == "constant_axis":
+        frame_mode = "constant_normal"
     external_trajectory = op.get("trajectory")
 
     profile = op.get("profile") or []
@@ -757,8 +761,12 @@ def expand_helical_sweep(op: dict[str, Any]) -> list[dict[str, Any]]:
                 "truncated": False,
             },
         }
-        if frame_mode == "constant_axis" and pivot_ref is not None:
-            sweep_op["pivot_direction"] = pivot_ref
+        if frame_mode == "constant_axis" and (
+            explicit_pivot_dir is not None or pivot_ref is not None
+        ):
+            sweep_op["pivot_direction"] = (
+                explicit_pivot_dir if explicit_pivot_dir is not None else pivot_ref
+            )
             if isinstance(explicit_profile_frame, dict):
                 sweep_op["profile_frame"] = explicit_profile_frame
             else:
@@ -771,8 +779,12 @@ def expand_helical_sweep(op: dict[str, Any]) -> list[dict[str, Any]]:
                     cos0 * u[2] + sin0 * v[2],
                 ]
                 sweep_op["profile_frame"] = {"u_axis": radial_out, "v_axis": list(w)}
-        elif frame_mode == "constant_normal" and pivot_ref is not None:
-            sweep_op["constant_normal_direction"] = pivot_ref
+        elif frame_mode == "constant_normal" and (
+            explicit_const_normal_dir is not None or pivot_ref is not None
+        ):
+            sweep_op["constant_normal_direction"] = (
+                explicit_const_normal_dir if explicit_const_normal_dir is not None else pivot_ref
+            )
             if isinstance(explicit_profile_frame, dict):
                 sweep_op["profile_frame"] = explicit_profile_frame
             else:
@@ -876,7 +888,9 @@ def expand_helical_sweep(op: dict[str, Any]) -> list[dict[str, Any]]:
                 "estimated_max_chord_error_mm": estimated_max_chord_error_mm,
             },
         }
-        if frame_mode == "constant_axis" and pivot_ref is not None:
+        if frame_mode == "constant_axis" and (
+            explicit_pivot_dir is not None or pivot_ref is not None
+        ):
             cos0 = math.cos(c_start_rad)
             sin0 = math.sin(c_start_rad)
             radial_out = [
@@ -884,7 +898,9 @@ def expand_helical_sweep(op: dict[str, Any]) -> list[dict[str, Any]]:
                 cos0 * u[1] + sin0 * v[1],
                 cos0 * u[2] + sin0 * v[2],
             ]
-            sweep_op["pivot_direction"] = pivot_ref
+            sweep_op["pivot_direction"] = (
+                explicit_pivot_dir if explicit_pivot_dir is not None else pivot_ref
+            )
             sweep_op["profile_frame"] = (
                 explicit_profile_frame
                 if isinstance(explicit_profile_frame, dict)
@@ -893,8 +909,12 @@ def expand_helical_sweep(op: dict[str, Any]) -> list[dict[str, Any]]:
                     "v_axis": list(w),
                 }
             )
-        elif frame_mode == "constant_normal" and pivot_ref is not None:
-            sweep_op["constant_normal_direction"] = pivot_ref
+        elif frame_mode == "constant_normal" and (
+            explicit_const_normal_dir is not None or pivot_ref is not None
+        ):
+            sweep_op["constant_normal_direction"] = (
+                explicit_const_normal_dir if explicit_const_normal_dir is not None else pivot_ref
+            )
             if isinstance(explicit_profile_frame, dict):
                 sweep_op["profile_frame"] = explicit_profile_frame
             else:

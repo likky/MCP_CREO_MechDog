@@ -201,6 +201,7 @@ class SketchOp(_SketchWeldInput):
     # submission (rectangles/polylines and two arcs are refused). The receipt
     # publishes entity A/B, gap and shift for every snapped pair.
     snap_endpoints: bool = False
+    repair_degenerate_segments: bool | None = None
 
     dimensions: list[SketchDimension] = []
     constraints: list[SketchConstraint] = []
@@ -406,6 +407,7 @@ class SketchGeometryOp(_SketchWeldInput):
 
     # Same rewrite contract as SketchOp; both entries share one definition.
     snap_endpoints: bool = False
+    repair_degenerate_segments: bool | None = None
 
     dimensioning: Literal["auto", "autodim", "coordinates"] = Field(
         default="auto", description=SKETCH_DIMENSIONING_DESCRIPTION

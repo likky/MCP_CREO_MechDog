@@ -1358,6 +1358,8 @@ class HelicalSweepOp(StrictModel):
     frame_mode: Literal["constant_axis", "constant_normal", "normal_to_trajectory"] = (
         "constant_axis"
     )
+    pivot_direction: dict[str, Any] | None = None
+    constant_normal_direction: dict[str, Any] | None = None
     profile_frame: dict[str, Any] | None = None
     auto_chunk: bool = True
     profile: Annotated[list[Entity], Field(min_length=1, max_length=200)]
@@ -1368,6 +1370,11 @@ class HelicalSweepOp(StrictModel):
 
     @model_validator(mode="after")
     def valid_helix(self):
+        if self.pivot_direction is not None and self.constant_normal_direction is not None:
+            raise ValueError(
+                "Provide either pivot_direction or constant_normal_direction for helical_sweep, "
+                "not both"
+            )
         if self.trajectory is None:
             if self.radius is None or self.pitch is None:
                 raise ValueError(

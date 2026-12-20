@@ -66,6 +66,17 @@ class FeatureStateOp(StrictModel):
             ),
         ),
     ] = False
+    clean_orphan_bodies: Annotated[
+        bool,
+        Field(
+            default=True,
+            description=(
+                "BUG-324: when true with action='delete', automatically delete orphan empty "
+                "solid bodies (without_material) left behind after feature deletion while "
+                "preserving at least one body."
+            ),
+        ),
+    ] = True
 
     @field_validator("include_dependencies", "purge_label", mode="before")
     @classmethod

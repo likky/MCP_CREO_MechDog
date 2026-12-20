@@ -223,7 +223,7 @@ void generic_curve_from_points(const J &op) {
                  {"max_point_error_mm", errors_ok ? J(max_err_mm) : J(nullptr)},
                  {"point_errors_mm", errors_mm},
                  {"parametric_point_edit_supported", false}};
-    remember(op, feat);
+    remember(op, feat, {{"curve_points_spec", {{"points", op["points"]}, {"closed", closed}}}});
     stage_operation_result(details);
 }
 

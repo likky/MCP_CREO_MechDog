@@ -373,7 +373,8 @@ void generic_axis_pattern(const J &op) {
               {"axis_direction", axis_direction},
               {"leader_has_cut", leader_has_cut},
               {"axis_auto_reordered", !auto_reordered_ids.empty()},
-              {"auto_reordered_feature_ids", auto_reordered_ids}});
+              {"auto_reordered_feature_ids", auto_reordered_ids},
+              {"axis_pattern_spec", op}});
 }
 
 static ProFeature axis_on_csys(const J &coordinate_system, int axis, const std::string &name) {

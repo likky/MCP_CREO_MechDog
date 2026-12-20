@@ -94,9 +94,12 @@ def _stale_session_diagnosis(native: dict | None, observed: dict | None) -> dict
         ),
         "next_steps": [
             "Close the existing Creo window(s) and call creo_startup_status(retry=true) "
-            "(existing Creo processes are never killed automatically).",
-            "Or call creo_startup_status(retry=true, force_new_session=true) to launch "
-            "a fresh Creo session alongside the unreachable process without closing it.",
+            "(preferred; existing Creo processes are never killed automatically).",
+            "Alternative: call creo_startup_status(retry=true, force_new_session=true) to launch "
+            "a fresh Creo session alongside the unreachable process. Note: if the old process is "
+            "still registered with nmsd, Toolkit may then report -36 (selection_required), in "
+            "which case either close the older PID(s) listed in session_candidates or pass the "
+            "new session_id from Creo Session Info.",
         ],
     }
 
@@ -1899,10 +1902,24 @@ class CreoStartup:
                         for p in (after or {}).get("processes") or []
                         if isinstance(p, dict) and p.get("pid") not in pre_launch_pids
                     ]
-                    if len(fresh) == 1:
+                    if fresh:
+                        # BUG-325: On Windows a single Creo launch spawns both
+                        # parametric.exe and xtop.exe (2 processes), so requiring
+                        # len(fresh) == 1 dropped launched_process to None. Prefer
+                        # the xtop process when present and list all fresh PIDs.
+                        fresh_sorted = sorted(
+                            fresh,
+                            key=lambda p: (
+                                0 if "xtop" in str(p.get("name", "")).lower() else 1,
+                                int(p.get("pid") or 0),
+                            ),
+                        )
+                        primary = fresh_sorted[0]
                         launched_process = {
-                            "pid": fresh[0].get("pid"),
-                            "created_filetime": fresh[0].get("created"),
+                            "pid": primary.get("pid"),
+                            "created_filetime": primary.get("created"),
+                            "fresh_pids": [p.get("pid") for p in fresh_sorted],
+                            "preexisting_pids": sorted(pre_launch_pids),
                             "source": "process_appeared_during_force_new_session_launch",
                         }
                 fresh_note = ""

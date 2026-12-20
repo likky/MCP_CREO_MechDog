@@ -33,7 +33,9 @@
 
 ## 版本约定
 
-当前版本为 0.93.0（2026-12-20 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。交付 `BUG-321`、`BUG-322`、`FEAT-193`、`FEAT-194`：基于简易单级齿轮泵实机复建反馈，修复 `round(dry_run=true)` 断开同圆弧段误报 `duplicate_circle_pairs`，新增凸圆弧等径圆角退化预警 `round_size_reaches_arc_radius`，`edge_filter` 新增 `convexity: "convex" | "concave"` 并支持 `exclude_tangent_edges`/`exclude_coplanar_edges` 独立准入，并同步更新 `creo-modeling` 手册。[版本说明](../release-notes/RELEASE_NOTES_0.93.0.md) · [发布记录](../validation/RELEASE-0.93.0.md)
+当前版本为 0.94.0（2026-12-20 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。交付 `BUG-323`–`BUG-325`、`FEAT-195`–`FEAT-198`：基于火星车结构原型（TXT v1.5，P17 轮胎）0.93.0 实机验收反馈，扩展 `mirror` 支持 `sweep`/`axis_pattern` 同计划与跨计划特征级镜像回放，显式输出 `sweep_geometry.profile_point_to_world_mapping` 与样本 3D 顶点，统一 `helical_sweep` 与 `sweep` schema，`feature_state(delete)` 默认自动清理 `without_material` 孤立空体，修复 `force_new_session` 双进程识别与 `-36` 指引，草图自动清理近零长度退化线段，并补充 `unusable_reason` 与更新 `creo-modeling` 手册。[版本说明](../release-notes/RELEASE_NOTES_0.94.0.md) · [发布记录](../validation/RELEASE-0.94.0.md)
+
+此前的 0.93.0（2026-12-20 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。交付 `BUG-321`、`BUG-322`、`FEAT-193`、`FEAT-194`：基于简易单级齿轮泵实机复建反馈，修复 `round(dry_run=true)` 断开同圆弧段误报 `duplicate_circle_pairs`，新增凸圆弧等径圆角退化预警 `round_size_reaches_arc_radius`，`edge_filter` 新增 `convexity: "convex" | "concave"` 并支持 `exclude_tangent_edges`/`exclude_coplanar_edges` 独立准入，并同步更新 `creo-modeling` 手册。[版本说明](../release-notes/RELEASE_NOTES_0.93.0.md) · [发布记录](../validation/RELEASE-0.93.0.md)
 
 此前的 0.92.0（2026-12-19 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。交付 `BUG-317`–`BUG-320`、`FEAT-190`–`FEAT-192`：基于火星车结构原型与简易单级齿轮泵 0.90.0 实机反馈，新增 `sweep.constant_normal_direction`（`PRO_FRAME_CONST_Z_DIR`）与 `helical_sweep(frame_mode="constant_normal", trajectory=...)`，修复 `Arc` 二次校验误报与 `transform_entity_2d`/`reflect_entity_v` 圆弧角旋转缺陷，增强 `hole point_on_face` 候选平面与反向外法向诊断、会话能力验证升级与 `submittable_family_count`、`startup_status` 检查期准入提示，支持 `Rectangle(center/width/height)`、`arc_reseat` 推荐 `three_points` 中点与跨计划 `revolve` 镜像回放。[版本说明](../release-notes/RELEASE_NOTES_0.92.0.md) · [发布记录](../validation/RELEASE-0.92.0.md)
 

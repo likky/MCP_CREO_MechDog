@@ -5,7 +5,7 @@ description: 调用 MCP_CREO_MechDog 工具在 Creo 中建模、改模、装配�
 
 # Creo 调用端建模
 
-面向**调用方**：只通过 MCP 工具建模，不读、不改 MCP 源码。基线版本 **0.93.0**（含 `BUG-321` 断开同圆弧段不再误报 `duplicate_circle_pairs`、`BUG-322` 凸圆弧等径圆角退化预警 `round_size_reaches_arc_radius`、`FEAT-193` `edge_filter.convexity` 凸/凹边过滤与 `exclude_tangent_edges` 独立准入、`FEAT-194` 手册修正；此前 0.92.0 含 `BUG-317`–`BUG-320`、`FEAT-190`–`FEAT-192`，0.91.0 含 `BUG-313`–`BUG-316`、`FEAT-187`–`FEAT-189`）；版本不同时先 `creo_server_info` 核对（若运行服务低于 0.91.0，则 `fields` 投影、`auto_planar_neighbor` 与精简回执尚未生效，应按旧版路径调用），参数以工具 schema、`creo_capabilities` 与 `creo_get_recipe` 为准，本 skill 只给决策顺序与经验。
+面向**调用方**：只通过 MCP 工具建模，不读、不改 MCP 源码。基线版本 **0.94.0**（含 `FEAT-195` `mirror` 支持 `sweep`/`axis_pattern` 同计划与跨计划特征级镜像回放、`FEAT-196` `sweep_geometry.profile_point_to_world_mapping` 与 `sample_points_world_mm` 显式坐标映射、`BUG-323` `helical_sweep` 统一支持 `constant_normal_direction`/`pivot_direction`/`profile_frame`、`BUG-324` `feature_state(delete)` 默认 `clean_orphan_bodies=true` 自动清理残留空 body、`BUG-325` `force_new_session` 成对进程识别与 `-36` 诊断、`FEAT-197` 草图近零长度退化线段自动清理桥接、`FEAT-198` `unusable_reason` 与手册更新；此前 0.93.0 含 `BUG-321`–`BUG-322`/`FEAT-193`–`FEAT-194`，0.92.0 含 `BUG-317`–`BUG-320`/`FEAT-190`–`FEAT-192`，0.91.0 含 `BUG-313`–`BUG-316`/`FEAT-187`–`FEAT-189`）；版本不同时先 `creo_server_info` 核对（若运行服务低于 0.91.0，则 `fields` 投影、`auto_planar_neighbor` 与精简回执尚未生效，应按旧版路径调用），参数以工具 schema、`creo_capabilities` 与 `creo_get_recipe` 为准，本 skill 只给决策顺序与经验。
 
 ## 先分模式
 

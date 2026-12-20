@@ -261,6 +261,25 @@ J generic_mirror(const J &op) {
     J kinds = J::array();
     J resolved_refs = J::array();
     std::vector<std::string> replay_extrude_labels;
+    auto is_replayable_solid_alias = [&](const std::string &lbl, auto &self_ref) -> bool {
+        if (lbl.empty() || !aliases.contains(lbl) || !aliases[lbl].is_object())
+            return false;
+        const J &entry = aliases[lbl];
+        if (entry.contains("extrude_spec") &&
+            entry["extrude_spec"].value("mode", "add") != "surface")
+            return true;
+        if (entry.contains("revolve_spec") &&
+            entry["revolve_spec"].value("mode", "add") != "surface")
+            return true;
+        if (entry.contains("sweep_spec") && entry["sweep_spec"].value("mode", "add") != "surface")
+            return true;
+        if (entry.contains("axis_pattern_spec") && entry["axis_pattern_spec"].is_object() &&
+            entry["axis_pattern_spec"].contains("leader") &&
+            entry["axis_pattern_spec"]["leader"].is_string()) {
+            return self_ref(entry["axis_pattern_spec"]["leader"].get<std::string>(), self_ref);
+        }
+        return false;
+    };
     for (auto r : refs) {
         std::string kind = r.at("kind");
         if (kind == "part")
@@ -269,21 +288,16 @@ J generic_mirror(const J &op) {
             // Feedback 2026-12-03 S4: PRO_E_MIRROR_REF_ITEMS never accepts a raw
             // PRO_FEATURE (it hangs Creo 10's main thread), so resolve a surface/quilt
             // or curve feature to its owned PRO_QUILT / PRO_CURVE geometry items.
-            // FEAT-158 (P2-3): for an existing solid extrude feature (even from an
-            // earlier job, on any plane, across any planar mirror plane), replay
-            // the exact 3D-reflected sketch + extrude using the analytic sketch plane.
+            // FEAT-158 / FEAT-195: for an existing solid extrude, revolve, sweep, or
+            // axis_pattern feature (even from an earlier job, across any planar mirror
+            // plane), replay the exact 3D-reflected geometry.
             feature_references++;
             std::string feat_label = r.contains("label") && r["label"].is_string()
                                          ? r["label"].get<std::string>()
                                          : std::string();
             ProFeature target = feature(r.contains("label") ? r.at("label") : r.at("id"));
             const bool has_solid_replay_spec =
-                !feat_label.empty() && aliases.contains(feat_label) &&
-                aliases[feat_label].is_object() &&
-                ((aliases[feat_label].contains("extrude_spec") &&
-                  aliases[feat_label]["extrude_spec"].value("mode", "add") != "surface") ||
-                 (aliases[feat_label].contains("revolve_spec") &&
-                  aliases[feat_label]["revolve_spec"].value("mode", "add") != "surface"));
+                is_replayable_solid_alias(feat_label, is_replayable_solid_alias);
             if (has_solid_replay_spec) {
                 replay_extrude_labels.push_back(feat_label);
             } else {
@@ -307,11 +321,10 @@ J generic_mirror(const J &op) {
                         throw std::runtime_error(
                             "mirror could not resolve solid feature '" +
                             r.value("label", std::to_string(target.id)) +
-                            "' to a mirrorable quilt, curve, or replayable extrude/revolve feature "
-                            "(ProMirror.h forbids raw PRO_FEATURE). For sweep or pattern features, "
-                            "mirror the trajectory curve (curve_from_points/sketch) and recreate "
-                            "the sweep/pattern on the opposite side, or mirror the whole part with "
-                            "{kind:'part'}." +
+                            "' to a mirrorable quilt, curve, or replayable "
+                            "extrude/revolve/sweep/axis_pattern feature "
+                            "(ProMirror.h forbids raw PRO_FEATURE). Mirror the source feature by "
+                            "label or mirror the whole part with {kind:'part'}." +
                             tail);
                     }
                 }
@@ -363,28 +376,22 @@ J generic_mirror(const J &op) {
 
         const std::string base_label = op.at("label").get<std::string>();
         J created_features = J::array();
-        for (size_t idx = 0; idx < replay_extrude_labels.size(); ++idx) {
-            const std::string &src_label = replay_extrude_labels[idx];
-            const bool is_revolve = aliases.at(src_label).contains("revolve_spec");
-            const J &ext_spec =
-                aliases.at(src_label).at(is_revolve ? "revolve_spec" : "extrude_spec");
-            const std::string src_sk_label = ext_spec.at("sketch").get<std::string>();
+
+        auto mirror_sketch_by_label = [&](const std::string &src_sk_label,
+                                          const std::string &ctx_desc) -> std::string {
             if (!aliases.contains(src_sk_label) || !aliases[src_sk_label].is_object() ||
                 !aliases[src_sk_label].contains("geometry") ||
                 !aliases[src_sk_label].contains("origin") ||
                 !aliases[src_sk_label].contains("u_axis") ||
                 !aliases[src_sk_label].contains("v_axis") ||
                 !aliases[src_sk_label].contains("normal")) {
-                throw std::runtime_error(std::string("mirror cannot replay ") +
-                                         (is_revolve ? "revolve '" : "extrude '") + src_label +
-                                         "': source sketch '" + src_sk_label +
-                                         "' lacks saved frame/geometry metadata");
+                throw std::runtime_error("mirror cannot replay " + ctx_desc + ": source sketch '" +
+                                         src_sk_label + "' lacks saved frame/geometry metadata");
             }
             const J &sk_meta = aliases.at(src_sk_label);
             V orig = vec(sk_meta.at("origin"));
             V u_ax = normalized(vec(sk_meta.at("u_axis")));
             V v_ax = normalized(vec(sk_meta.at("v_axis")));
-            V n_ax = normalized(vec(sk_meta.at("normal")));
 
             V m_orig = reflect_pt(orig);
             V m_u = normalized(reflect_vec(u_ax));
@@ -399,11 +406,6 @@ J generic_mirror(const J &op) {
                 mir_entities.push_back(reflect_entity_v(ent));
 
             const std::string mir_sk_label = unique_mirror_label(src_sk_label, "_mir");
-            const std::string target_label =
-                replay_extrude_labels.size() == 1
-                    ? base_label
-                    : unique_mirror_label(base_label, "_" + std::to_string(idx + 1));
-
             J mir_sk_op = {
                 {"op", "sketch"},
                 {"label", mir_sk_label},
@@ -415,33 +417,222 @@ J generic_mirror(const J &op) {
                 {"dimensioning", sk_meta.value("last_dimensioning", std::string("auto"))},
                 {"entities", std::move(mir_entities)}};
             sketch(mir_sk_op);
+            return mir_sk_label;
+        };
 
-            J mir_ext_op = ext_spec;
-            mir_ext_op["label"] = target_label;
-            mir_ext_op["sketch"] = mir_sk_label;
-            if (is_revolve && mir_ext_op.contains("direction") &&
-                mir_ext_op["direction"].is_string()) {
-                std::string d = mir_ext_op["direction"].get<std::string>();
-                if (d == "positive")
-                    mir_ext_op["direction"] = "negative";
-                else if (d == "negative")
-                    mir_ext_op["direction"] = "positive";
+        auto replay_one = [&](const std::string &src_label, const std::string &target_label,
+                              auto &self_ref) -> std::string {
+            const J &src_entry = aliases.at(src_label);
+            if (src_entry.contains("extrude_spec") || src_entry.contains("revolve_spec")) {
+                const bool is_revolve = src_entry.contains("revolve_spec");
+                const J &ext_spec = src_entry.at(is_revolve ? "revolve_spec" : "extrude_spec");
+                const std::string src_sk_label = ext_spec.at("sketch").get<std::string>();
+                const std::string mir_sk_label = mirror_sketch_by_label(
+                    src_sk_label, (is_revolve ? "revolve '" : "extrude '") + src_label + "'");
+
+                J mir_ext_op = ext_spec;
+                mir_ext_op["label"] = target_label;
+                mir_ext_op["sketch"] = mir_sk_label;
+                if (is_revolve && mir_ext_op.contains("direction") &&
+                    mir_ext_op["direction"].is_string()) {
+                    std::string d = mir_ext_op["direction"].get<std::string>();
+                    if (d == "positive")
+                        mir_ext_op["direction"] = "negative";
+                    else if (d == "negative")
+                        mir_ext_op["direction"] = "positive";
+                }
+                if (mir_ext_op.contains("thin") && !mir_ext_op["thin"].is_null() &&
+                    mir_ext_op.contains("thin_side") && mir_ext_op["thin_side"].is_string()) {
+                    std::string ts = mir_ext_op["thin_side"].get<std::string>();
+                    if (ts == "side_one")
+                        mir_ext_op["thin_side"] = "side_two";
+                    else if (ts == "side_two")
+                        mir_ext_op["thin_side"] = "side_one";
+                }
+                J ext_res = extrude_or_revolve(mir_ext_op, is_revolve);
+                created_features.push_back(
+                    {{"source_feature", src_label},
+                     {"source_op", is_revolve ? "revolve" : "extrude"},
+                     {"mirrored_sketch", mir_sk_label},
+                     {is_revolve ? "mirrored_revolve" : "mirrored_extrude", target_label},
+                     {"feature_id", ext_res.value("feature_id", -1)}});
+                return target_label;
             }
-            if (mir_ext_op.contains("thin") && !mir_ext_op["thin"].is_null() &&
-                mir_ext_op.contains("thin_side") && mir_ext_op["thin_side"].is_string()) {
-                std::string ts = mir_ext_op["thin_side"].get<std::string>();
-                if (ts == "side_one")
-                    mir_ext_op["thin_side"] = "side_two";
-                else if (ts == "side_two")
-                    mir_ext_op["thin_side"] = "side_one";
+            if (src_entry.contains("sweep_spec")) {
+                const J &swp_spec = src_entry.at("sweep_spec");
+                if (!swp_spec.contains("trajectory") || !swp_spec["trajectory"].is_string()) {
+                    throw std::runtime_error(
+                        "mirror cannot replay sweep '" + src_label +
+                        "': trajectory must be a labeled curve_from_points or sketch feature");
+                }
+                const std::string src_traj = swp_spec["trajectory"].get<std::string>();
+                if (!aliases.contains(src_traj) || !aliases[src_traj].is_object()) {
+                    throw std::runtime_error("mirror cannot replay sweep '" + src_label +
+                                             "': trajectory '" + src_traj +
+                                             "' lacks saved replay metadata");
+                }
+                std::string mir_traj_label;
+                const J &traj_meta = aliases.at(src_traj);
+                if (traj_meta.contains("curve_points_spec") &&
+                    traj_meta["curve_points_spec"].is_object()) {
+                    mir_traj_label = unique_mirror_label(src_traj, "_mir");
+                    J mir_pts = J::array();
+                    for (const auto &pt : traj_meta["curve_points_spec"].at("points")) {
+                        V rp = reflect_pt(vec(pt));
+                        mir_pts.push_back(xyz(rp.data()));
+                    }
+                    J mir_crv_op = {
+                        {"op", "curve_from_points"},
+                        {"label", mir_traj_label},
+                        {"points", std::move(mir_pts)},
+                        {"closed", traj_meta["curve_points_spec"].value("closed", false)}};
+                    generic_curve_from_points(mir_crv_op);
+                } else if (traj_meta.contains("geometry") && traj_meta.contains("origin")) {
+                    mir_traj_label =
+                        mirror_sketch_by_label(src_traj, "sweep trajectory '" + src_traj + "'");
+                } else {
+                    throw std::runtime_error("mirror cannot replay sweep '" + src_label +
+                                             "': trajectory '" + src_traj +
+                                             "' is neither a saved curve_from_points nor sketch");
+                }
+
+                J mir_swp = swp_spec;
+                mir_swp["label"] = target_label;
+                mir_swp["trajectory"] = mir_traj_label;
+
+                V u_ax = {1.0, 0.0, 0.0}, v_ax = {0.0, 1.0, 0.0};
+                bool has_frame = false;
+                if (swp_spec.contains("profile_frame") && swp_spec["profile_frame"].is_object() &&
+                    swp_spec["profile_frame"].contains("u_axis") &&
+                    swp_spec["profile_frame"].contains("v_axis")) {
+                    u_ax = normalized(vec(swp_spec["profile_frame"]["u_axis"]));
+                    v_ax = normalized(vec(swp_spec["profile_frame"]["v_axis"]));
+                    has_frame = true;
+                } else if (src_entry.contains("sweep_geometry") &&
+                           src_entry["sweep_geometry"].is_object() &&
+                           src_entry["sweep_geometry"].contains("section_frame") &&
+                           src_entry["sweep_geometry"]["section_frame"].is_object() &&
+                           src_entry["sweep_geometry"]["section_frame"].contains("u_axis") &&
+                           src_entry["sweep_geometry"]["section_frame"].contains("v_axis")) {
+                    const J &sf = src_entry["sweep_geometry"]["section_frame"];
+                    u_ax = normalized(vec(sf["u_axis"]));
+                    v_ax = normalized(vec(sf["v_axis"]));
+                    has_frame = true;
+                }
+                if (has_frame) {
+                    V m_u = normalized(reflect_vec(u_ax));
+                    V m_v = scale(normalized(reflect_vec(v_ax)), -1.0);
+                    mir_swp["profile_frame"] = {{"u_axis", xyz(m_u.data())},
+                                                {"v_axis", xyz(m_v.data())}};
+                }
+                if (swp_spec.contains("profile") && swp_spec["profile"].is_array()) {
+                    J mir_prof = J::array();
+                    for (const auto &ent : swp_spec["profile"])
+                        mir_prof.push_back(reflect_entity_v(ent));
+                    mir_swp["profile"] = std::move(mir_prof);
+                }
+                J swp_res = generic_sweep(mir_swp);
+                int fid = aliases.contains(target_label)
+                              ? aliases[target_label].value("feature_id", -1)
+                              : -1;
+                created_features.push_back({{"source_feature", src_label},
+                                            {"source_op", "sweep"},
+                                            {"mirrored_trajectory", mir_traj_label},
+                                            {"mirrored_sweep", target_label},
+                                            {"feature_id", fid}});
+                return target_label;
             }
-            J ext_res = extrude_or_revolve(mir_ext_op, is_revolve);
-            created_features.push_back(
-                {{"source_feature", src_label},
-                 {"source_op", is_revolve ? "revolve" : "extrude"},
-                 {"mirrored_sketch", mir_sk_label},
-                 {is_revolve ? "mirrored_revolve" : "mirrored_extrude", target_label},
-                 {"feature_id", ext_res.value("feature_id", -1)}});
+            if (src_entry.contains("axis_pattern_spec")) {
+                const J &pat_spec = src_entry.at("axis_pattern_spec");
+                const std::string src_leader = pat_spec.at("leader").get<std::string>();
+                const std::string mir_leader_label = unique_mirror_label(src_leader, "_mir");
+                self_ref(src_leader, mir_leader_label, self_ref);
+
+                J mir_pat = pat_spec;
+                mir_pat["label"] = target_label;
+                mir_pat["leader"] = mir_leader_label;
+
+                // Determine whether the pattern axis maps onto itself under reflection.
+                bool flip_angle = true;
+                if (src_entry.contains("axis_origin_mm") &&
+                    src_entry["axis_origin_mm"].is_array() &&
+                    src_entry["axis_origin_mm"].size() == 3 &&
+                    src_entry.contains("axis_direction") &&
+                    src_entry["axis_direction"].is_array() &&
+                    src_entry["axis_direction"].size() == 3) {
+                    V ax_o = vec(src_entry["axis_origin_mm"]);
+                    V ax_d = normalized(vec(src_entry["axis_direction"]));
+                    V ref_o = reflect_pt(ax_o);
+                    V ref_d = normalized(reflect_vec(ax_d));
+                    double d_dot = dot(ax_d, ref_d);
+                    V diff_o = add(ref_o, scale(ax_o, -1.0));
+                    V perp = cross(diff_o, ax_d);
+                    double perp_len = std::sqrt(dot(perp, perp));
+                    if (std::fabs(d_dot) > 0.9999 && perp_len < 1e-3) {
+                        // Axis line is invariant under reflection: reuse original axis.
+                        // If axis direction itself inverted (d_dot < 0), that cancels the
+                        // reflection chirality flip, so angle sign stays unchanged.
+                        flip_angle = (d_dot > 0.0);
+                    } else {
+                        // Create a mirrored datum axis through ref_o and ref_o + 10*ref_d.
+                        const std::string pts_lbl = unique_mirror_label(target_label, "_ap");
+                        const std::string ax_lbl = unique_mirror_label(target_label, "_ax");
+                        V ref_p2 = add(ref_o, scale(ref_d, 10.0));
+                        generic_points(
+                            {{"op", "datum_points"},
+                             {"label", pts_lbl},
+                             {"points",
+                              J::array(
+                                  {{{"name", pts_lbl + "_0"}, {"point", xyz(ref_o.data())}},
+                                   {{"name", pts_lbl + "_1"}, {"point", xyz(ref_p2.data())}}})}});
+                        ProElement ax_root = node(nullptr, PRO_E_FEATURE_TREE);
+                        integer(ax_root, PRO_E_FEATURE_TYPE, PRO_FEAT_DATUM_AXIS);
+                        text(ax_root, PRO_E_STD_FEATURE_NAME, wide(ax_lbl).c_str());
+                        ProElement ax_cs = node(ax_root, PRO_E_DTMAXIS_CONSTRAINTS);
+                        for (const std::string &pt_name : {pts_lbl + "_0", pts_lbl + "_1"}) {
+                            ProElement ax_c = node(ax_cs, PRO_E_DTMAXIS_CONSTRAINT);
+                            integer(ax_c, PRO_E_DTMAXIS_CONSTR_TYPE, PRO_DTMAXIS_CONSTR_TYPE_THRU);
+                            ProSelection ps =
+                                resolve({{"kind", "datum_point"}, {"label", pt_name}});
+                            ref(ax_c, PRO_E_DTMAXIS_CONSTR_REF, ps);
+                            ProSelectionFree(&ps);
+                        }
+                        ProFeature ax_feat = create(ax_root);
+                        ProElementFree(&ax_root);
+                        remember({{"op", "datum_axis"}, {"label", ax_lbl}}, ax_feat);
+                        mir_pat["axis"] = {{"kind", "datum_axis_feature"}, {"label", ax_lbl}};
+                        flip_angle = true;
+                    }
+                }
+                const bool is_full = mir_pat.value("full_circle", false);
+                if (!is_full && flip_angle) {
+                    if (mir_pat.contains("angle") && mir_pat["angle"].is_number())
+                        mir_pat["angle"] = -mir_pat["angle"].get<double>();
+                    if (mir_pat.contains("total_angle_deg") &&
+                        mir_pat["total_angle_deg"].is_number())
+                        mir_pat["total_angle_deg"] = -mir_pat["total_angle_deg"].get<double>();
+                }
+                generic_axis_pattern(mir_pat);
+                int fid = aliases.contains(target_label)
+                              ? aliases[target_label].value("feature_id", -1)
+                              : -1;
+                created_features.push_back({{"source_feature", src_label},
+                                            {"source_op", "axis_pattern"},
+                                            {"mirrored_leader", mir_leader_label},
+                                            {"mirrored_pattern", target_label},
+                                            {"feature_id", fid}});
+                return target_label;
+            }
+            throw std::runtime_error("mirror cannot replay feature '" + src_label + "'");
+        };
+
+        for (size_t idx = 0; idx < replay_extrude_labels.size(); ++idx) {
+            const std::string &src_label = replay_extrude_labels[idx];
+            const std::string target_label =
+                replay_extrude_labels.size() == 1
+                    ? base_label
+                    : unique_mirror_label(base_label, "_" + std::to_string(idx + 1));
+            replay_one(src_label, target_label, replay_one);
         }
         return J{{"implementation", "solid_extrude_mirror_replay"},
                  {"feature_level_mirror", false},
@@ -911,11 +1102,74 @@ J generic_sweep(const J &op) {
     if (solved_sec) {
         ProMatrix sloc;
         if (ProSectionLocationGet(solved_sec, sloc) == PRO_TK_NO_ERROR) {
+            V sf_orig = {sloc[3][0], sloc[3][1], sloc[3][2]};
+            V sf_u = {sloc[0][0], sloc[0][1], sloc[0][2]};
+            V sf_v = {sloc[1][0], sloc[1][1], sloc[1][2]};
+            V sf_n = {sloc[2][0], sloc[2][1], sloc[2][2]};
             sweep_geometry["section_frame"] = {
-                {"u_axis", J::array({sloc[0][0], sloc[0][1], sloc[0][2]})},
-                {"v_axis", J::array({sloc[1][0], sloc[1][1], sloc[1][2]})},
-                {"normal", J::array({sloc[2][0], sloc[2][1], sloc[2][2]})},
-                {"origin", J::array({sloc[3][0], sloc[3][1], sloc[3][2]})}};
+                {"u_axis", J::array({sf_u[0], sf_u[1], sf_u[2]})},
+                {"v_axis", J::array({sf_v[0], sf_v[1], sf_v[2]})},
+                {"normal", J::array({sf_n[0], sf_n[1], sf_n[2]})},
+                {"origin", J::array({sf_orig[0], sf_orig[1], sf_orig[2]})},
+                {"origin_mm", J::array({sf_orig[0], sf_orig[1], sf_orig[2]})},
+                {"u_world", J::array({sf_u[0], sf_u[1], sf_u[2]})},
+                {"v_world", J::array({sf_v[0], sf_v[1], sf_v[2]})},
+                {"normal_world", J::array({sf_n[0], sf_n[1], sf_n[2]})}};
+
+            // FEAT-196: Explicit profile-2D -> 3D world mapping and sample world vertices
+            const bool pf_applied = profile_frame_alignment.is_object() &&
+                                    profile_frame_alignment.value("applied", false);
+            V eff_u = pf_applied ? normalized(vec(profile_frame_alignment["requested_u_axis"]))
+                                 : normalized(sf_u);
+            V eff_v = pf_applied ? normalized(vec(profile_frame_alignment["requested_v_axis"]))
+                                 : normalized(sf_v);
+            J sample_world = J::array();
+            if (op.contains("profile") && op["profile"].is_array()) {
+                auto push_sample = [&](double u_val, double v_val) {
+                    if (sample_world.size() >= 3)
+                        return;
+                    V pw = {sf_orig[0] + u_val * eff_u[0] + v_val * eff_v[0],
+                            sf_orig[1] + u_val * eff_u[1] + v_val * eff_v[1],
+                            sf_orig[2] + u_val * eff_u[2] + v_val * eff_v[2]};
+                    sample_world.push_back({{"profile_uv_mm", J::array({u_val, v_val})},
+                                            {"world_xyz_mm", J::array({pw[0], pw[1], pw[2]})}});
+                };
+                for (const auto &ent : op["profile"]) {
+                    if (sample_world.size() >= 3)
+                        break;
+                    if (!ent.is_object() || ent.value("construction", false))
+                        continue;
+                    std::string etype = ent.value("type", "");
+                    if (etype == "line" && ent.contains("start") && ent.contains("end")) {
+                        push_sample(ent["start"][0].get<double>(), ent["start"][1].get<double>());
+                        push_sample(ent["end"][0].get<double>(), ent["end"][1].get<double>());
+                    } else if (etype == "circle" && ent.contains("center")) {
+                        push_sample(ent["center"][0].get<double>(), ent["center"][1].get<double>());
+                    } else if ((etype == "rectangle" || etype == "rounded_rectangle") &&
+                               ent.contains("min") && ent.contains("max")) {
+                        push_sample(ent["min"][0].get<double>(), ent["min"][1].get<double>());
+                        push_sample(ent["max"][0].get<double>(), ent["max"][1].get<double>());
+                    } else if (etype == "polyline" && ent.contains("points") &&
+                               !ent["points"].empty()) {
+                        push_sample(ent["points"][0][0].get<double>(),
+                                    ent["points"][0][1].get<double>());
+                    }
+                }
+            }
+            sweep_geometry["profile_point_to_world_mapping"] = {
+                {"formula", "P_world = origin_mm + u * effective_u_world + v * effective_v_world"},
+                {"origin_mm", J::array({sf_orig[0], sf_orig[1], sf_orig[2]})},
+                {"effective_u_world", J::array({eff_u[0], eff_u[1], eff_u[2]})},
+                {"effective_v_world", J::array({eff_v[0], eff_v[1], eff_v[2]})},
+                {"profile_frame_applied", pf_applied},
+                {"frame_rotation_along_path",
+                 has_const_normal
+                     ? "none_parallel_translation (PRO_FRAME_CONST_Z_DIR + PRO_FRAME_MIN keeps "
+                       "section normal constant without rotating around normal)"
+                 : has_pivot
+                     ? "pivot_around_axis (PRO_FRAME_PIVOT_DIR + PRO_FRAME_CONSTANT)"
+                     : "frenet_normal_to_trajectory (PRO_FRAME_NORM_ORIGIN + PRO_FRAME_MIN)"},
+                {"sample_points_world_mm", std::move(sample_world)}};
         }
         std::vector<std::array<double, 2>> solved_pts;
         ProIntlist sids = nullptr;
@@ -1010,6 +1264,7 @@ J generic_sweep(const J &op) {
 
     extra["section_path"] = path;
     extra["sweep_geometry"] = sweep_geometry;
+    extra["sweep_spec"] = op;
     remember(op, f, extra);
     J ret = J{{"sweep_geometry", sweep_geometry}};
     if (op.contains("helical_sweep") && op["helical_sweep"].is_object())
