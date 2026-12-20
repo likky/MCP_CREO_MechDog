@@ -8,6 +8,14 @@
 
 | ID | 优先级 | 状态 | 目标版本 | 完成摘要与证据 |
 | --- | --- | --- | --- | --- |
+| BUG-326 | P1 | 已完成（0.95.0 交付） | 0.95.0 | `native/mirror_draft_sweep.cpp` 中 `sweep_geometry.profile_point_to_world_mapping.sample_points_world_mm` 补齐对 `arc`/`spline`/`b_spline` 顶点世界坐标采样，并在 `helical_spring_and_fastener.md` 补充 Front 平面截面螺旋扫掠官方示例；单测与 Creo 10 实机 `test_v095_acceptance_live.py` 通过。 |
+| BUG-327 | P2 | 已完成（0.95.0 交付） | 0.95.0 | 将草图退化微段默认自动清理容差提升至 `0.005 mm`（保留 `endpoint_policy="reject"` 拒绝语义），扩展 `_repair_degenerate_segments` 桥接 `polyline`/`spline`/`b_spline` 端点，并统一 `schema.py`/`static_preflight.py` 预检路径；单测与 Creo 10 实机 3 μm 微段草图通过。 |
+| FEAT-199 | P0 | 已完成（0.95.0 交付） | 0.95.0 | `session_candidates` 新增 `session_groups`（`parametric.exe`+`xtop.exe` 配对）与 `Not Responding` 告警；`creo_startup_status` 新增受控参数 `close_unresponsive_sessions=true`（须配 `retry=true`）仅终止可见窗口无响应会话组并重连；单测与 Creo 10 实机通过。 |
+| FEAT-200 | P0 | 已完成（0.95.0 交付） | 0.95.0 | `mirror` 跨计划原生（`native/mirror_draft_sweep.cpp`）与同计划展开（`results/annotations.py`）回执完整输出 `expansion_map` 并在 compact 视图保留；`plan_mirror.py` 兼容归一化后的 `increment_deg` 整圆阵列；单测与 Creo 10 实机通过。 |
+| FEAT-201 | P1 | 已完成（0.95.0 交付） | 0.95.0 | `creo_callback_status(enable_autostart=true)` 受控写入 `config.json` 并重发 `protk.dat`（`delay_start false`）；`loft`/`surface_loft` 未加载拦截附完整原因、恢复步骤与免回调替代路线；单测通过。 |
+| FEAT-202 | P1 | 已完成（0.95.0 交付） | 0.95.0 | `creo_capabilities` 新增 `detail="full", section="operations_index"`，动态输出全部 `creo_execute_plan` 操作的紧凑速查索引（必填/可选字段与最小示例）；单测通过。 |
+| FEAT-203 | P1 | 已完成（0.95.0 交付） | 0.95.0 | 新增 `model_replay.py` 与 `creo_execute_plan(replay_from_model_id=...)`，沿 `last_job` 链确定性提取历史成功建模计划重建新模型并输出体积/面积差值；单测与 Creo 10 实机（`diff=0.000000 mm³`）通过。 |
+| FEAT-204 | P2 | 已完成（0.95.0 交付） | 0.95.0 | `creo_inspect_model` 新增 `cross_cad_surface_summary` 与 `surface_type_aliases`，将 Creo `tabulated_cylinder`/`fillet`/`b_spline` 等面型映射归并至跨 CAD/SolidWorks `bspline` 类别；单测与 Creo 10 实机通过。 |
 | BUG-323 | P1 | 已完成（0.94.0 交付） | 0.94.0 | 统一 `HelicalSweepOp` 与 `SweepOp` 参数 schema，接受 `constant_normal_direction`、`pivot_direction`、`profile_frame`（含互斥校验）并在 `expand_helical_sweep` 透传；单测与 Creo 10 实机 `test_v094_rover_p17_live.py` 通过。 |
 | BUG-324 | P1 | 已完成（0.94.0 交付） | 0.94.0 | `feature_state(action="delete")` 新增 `clean_orphan_bodies: bool = True`，删除特征并再生后自动调用 `ProSolidBodyDelete` 清理 `without_material` 孤立空体；Creo 10 实机 3 轮删特征重建 `cleaned_counts_per_cycle=[1,1,1]`、最终保持 2 体通过。 |
 | BUG-325 | P1 | 已完成（0.94.0 交付） | 0.94.0 | 修复 `creo_startup.py` 中 `force_new_session` 在 Windows 双进程（`parametric`+`xtop`）下丢失 `launched_process` 并补齐 `-36` 多会话恢复指引；单测通过。 |

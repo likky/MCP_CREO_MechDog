@@ -15,7 +15,7 @@ from pydantic import Field
 
 import creo_mechdog.server as _facade
 from creo_mechdog import generic_bridge as general
-from creo_mechdog import plan_files, seeds
+from creo_mechdog import model_replay, plan_files, seeds
 from creo_mechdog.ir_compiler import IRValidationError, compile_ir
 from creo_mechdog.schema import (
     AirfoilProfile,
@@ -145,6 +145,7 @@ async def creo_execute_plan(
     model_type: Literal["part", "sheetmetal", "assembly", "drawing"] = "part",
     timeout_seconds: int | None = None,
     plan_file: str | None = None,
+    replay_from_model_id: str | None = None,
     response_detail: Literal["full", "compact", "poll", "summary"] = "full",
     wait_seconds: float | None = None,
     verify_mode: VerifyMode = "final_reload",
@@ -276,12 +277,40 @@ async def creo_execute_plan(
     revision, status and operation results from creo_get_job with this job_id.
     """
     plan_file_record: dict[str, Any] | None = None
+    replay_record: dict[str, Any] | None = None
     try:
-        if plan_file is not None:
-            if operations:
+        source_modes = sum(
+            [bool(operations), plan_file is not None, replay_from_model_id is not None]
+        )
+        if source_modes > 1:
+            raise ValueError(
+                "creo_execute_plan accepts only one of operations, plan_file, or "
+                "replay_from_model_id"
+            )
+        if replay_from_model_id is not None:
+            if model_id is not None:
                 raise ValueError(
-                    "creo_execute_plan accepts either operations or plan_file, not both"
+                    "replay_from_model_id creates a fresh rebuilt model and cannot be combined "
+                    "with model_id (omit model_id so the original model is preserved)"
                 )
+            extracted = model_replay.extract_model_replay_plan(replay_from_model_id)
+            if not extracted.get("replayable"):
+                raise ValueError(
+                    f"Cannot replay model {replay_from_model_id!r}: "
+                    f"{extracted.get('reason') or 'plan not replayable'}"
+                )
+            payload = extracted["operations"]
+            if extracted.get("source_model_type") in ("part", "assembly", "sheetmetal", "drawing"):
+                model_type = extracted["source_model_type"]
+            replay_record = {
+                "source_model_id": extracted["source_model_id"],
+                "source_model_name": extracted.get("source_model_name"),
+                "source_revision": extracted.get("source_revision"),
+                "source_job_ids": extracted.get("source_job_ids", []),
+                "replayed_operation_count": extracted["operation_count"],
+                "source_metrics": extracted.get("source_metrics"),
+            }
+        elif plan_file is not None:
             operations, plan_file_record = plan_files.load_plan_operations(plan_file)
             payload = operations
         else:
@@ -292,8 +321,8 @@ async def creo_execute_plan(
                     "drawing": "creo_new_drawing",
                 }.get(model_type, "creo_new_part")
                 raise ValueError(
-                    "creo_execute_plan requires a non-empty operations list or plan_file; "
-                    f"to create an empty {model_type} model use {hint_tool}"
+                    "creo_execute_plan requires a non-empty operations list, plan_file, or "
+                    f"replay_from_model_id; to create an empty {model_type} model use {hint_tool}"
                 )
             payload = dump_plan_operations(operations)
     except (ValueError, OSError) as exc:
@@ -317,6 +346,19 @@ async def creo_execute_plan(
     )
     if plan_file_record is not None and isinstance(result, dict):
         result["plan_file"] = plan_file_record
+    if replay_record is not None and isinstance(result, dict):
+        src_metrics = replay_record.get("source_metrics") or {}
+        res_block = result.get("result") if isinstance(result.get("result"), dict) else None
+        if res_block is not None:
+            new_vol = res_block.get("volume_mm3")
+            src_vol = src_metrics.get("volume_mm3")
+            if isinstance(new_vol, (int, float)) and isinstance(src_vol, (int, float)):
+                replay_record["volume_delta_mm3"] = round(float(new_vol) - float(src_vol), 6)
+            new_area = res_block.get("total_surface_area_mm2")
+            src_area = src_metrics.get("total_surface_area_mm2")
+            if isinstance(new_area, (int, float)) and isinstance(src_area, (int, float)):
+                replay_record["area_delta_mm2"] = round(float(new_area) - float(src_area), 6)
+        result["replay_source"] = replay_record
     if (
         isinstance(result, dict)
         and response_detail in ("summary", "poll")

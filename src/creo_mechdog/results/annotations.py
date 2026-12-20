@@ -2005,57 +2005,110 @@ def surface_quality_readout(receipt: dict[str, Any], include_samples: bool = Fal
 def annotate_mirror_expansion(
     result: dict[str, Any], mirror_adaptation: list[dict[str, Any]] | None
 ) -> None:
-    """FEAT-170: mark operations expanded from a plan-level mirror op and add job summary."""
-    if not isinstance(mirror_adaptation, list) or not mirror_adaptation:
-        return
+    """FEAT-170 / FEAT-200: mark expanded mirror ops and aggregate expansion_map."""
     operations = result.get("operations")
     if not isinstance(operations, list):
         return
     by_label: dict[str, dict[str, Any]] = {}
-    for entry in mirror_adaptation:
-        if not isinstance(entry, dict) or not entry.get("mirror_expanded"):
-            continue
-        mirror_label = entry.get("mirror_label")
-        mirror_plane = entry.get("mirror_plane")
-        mir_sk = entry.get("mirrored_sketch")
-        if isinstance(mir_sk, str) and mir_sk:
-            by_label[mir_sk] = {
-                "mirror_source_label": entry.get("source_sketch") or entry.get("source_feature"),
-                "mirror_label": mirror_label,
-                "mirror_plane": mirror_plane,
-            }
-        for target_key in ("mirrored_extrude", "mirrored_feature"):
-            mir_feat = entry.get(target_key)
-            if isinstance(mir_feat, str) and mir_feat:
-                by_label[mir_feat] = {
-                    "mirror_source_label": entry.get("source_feature"),
+    mirror_entries: list[dict[str, Any]] = []
+    if isinstance(mirror_adaptation, list) and mirror_adaptation:
+        for entry in mirror_adaptation:
+            if not isinstance(entry, dict) or not entry.get("mirror_expanded"):
+                continue
+            mirror_label = entry.get("mirror_label")
+            mirror_plane = entry.get("mirror_plane")
+            expanded_feats: list[dict[str, Any]] = []
+            mir_sk = entry.get("mirrored_sketch")
+            if isinstance(mir_sk, str) and mir_sk:
+                by_label[mir_sk] = {
+                    "mirror_source_label": entry.get("source_sketch")
+                    or entry.get("source_feature"),
                     "mirror_label": mirror_label,
                     "mirror_plane": mirror_plane,
                 }
-    if not by_label:
-        return
+                expanded_feats.append({"role": "sketch", "label": mir_sk})
+            for target_key in (
+                "mirrored_trajectory",
+                "mirrored_extrude",
+                "mirrored_revolve",
+                "mirrored_sweep",
+                "mirrored_leader",
+                "mirrored_pattern",
+                "mirrored_feature",
+            ):
+                mir_feat = entry.get(target_key)
+                if isinstance(mir_feat, str) and mir_feat:
+                    by_label[mir_feat] = {
+                        "mirror_source_label": entry.get("source_feature"),
+                        "mirror_label": mirror_label,
+                        "mirror_plane": mirror_plane,
+                    }
+                    expanded_feats.append(
+                        {"role": target_key.removeprefix("mirrored_"), "label": mir_feat}
+                    )
+            if expanded_feats:
+                mirror_entries.append(
+                    {
+                        "kind": "mirror_expansion",
+                        "mirror_label": mirror_label,
+                        "source_feature": entry.get("source_feature"),
+                        "source_op": entry.get("source_op"),
+                        "expanded_features": expanded_feats,
+                    }
+                )
+
     expanded_count = 0
+    op_fid_by_label: dict[str, int] = {}
+    for op in operations:
+        if not isinstance(op, dict):
+            continue
+        label = op.get("label")
+        fid = op.get("feature_id")
+        if isinstance(label, str) and isinstance(fid, int):
+            op_fid_by_label[label] = fid
+
+    for entry in mirror_entries:
+        for item in entry.get("expanded_features") or []:
+            lbl = item.get("label")
+            if isinstance(lbl, str) and lbl in op_fid_by_label:
+                item["feature_id"] = op_fid_by_label[lbl]
+
+    cross_plan_entries: list[dict[str, Any]] = []
     for op in operations:
         if not isinstance(op, dict):
             continue
         label = op.get("label")
         info = by_label.get(label) if isinstance(label, str) else None
-        if info is None:
-            continue
-        op["mirror_expanded"] = True
-        op["feature_level_mirror"] = False
-        if isinstance(info.get("mirror_source_label"), str):
-            op["mirror_source_label"] = info["mirror_source_label"]
-        if isinstance(info.get("mirror_label"), str):
-            op["mirror_label"] = info["mirror_label"]
-        expanded_count += 1
+        if info is not None:
+            op["mirror_expanded"] = True
+            op["feature_level_mirror"] = False
+            if isinstance(info.get("mirror_source_label"), str):
+                op["mirror_source_label"] = info["mirror_source_label"]
+            if isinstance(info.get("mirror_label"), str):
+                op["mirror_label"] = info["mirror_label"]
+            expanded_count += 1
+        elif op.get("op") == "mirror" and op.get("mirror_expanded"):
+            op["feature_level_mirror"] = False
+            expanded_count += 1
+            op_map = op.get("expansion_map")
+            if isinstance(op_map, list) and op_map:
+                cross_plan_entries.extend(item for item in op_map if isinstance(item, dict))
+
+    all_entries = [*mirror_entries, *cross_plan_entries]
+    if all_entries:
+        existing_map = result.get("expansion_map")
+        if isinstance(existing_map, list):
+            result["expansion_map"] = [*existing_map, *all_entries]
+        else:
+            result["expansion_map"] = all_entries
+
     if expanded_count > 0:
         result["mirror_expanded_count"] = expanded_count
         result["feature_level_mirror"] = False
         result["mirror_expansion_note"] = (
             f"{expanded_count} operation(s) were expanded from mirror op(s) into explicit "
-            "sketch/extrude/dressup operations; no native Creo Mirror feature exists in the "
-            "model tree (feature_level_mirror=false)."
+            "equivalent features (see expansion_map for source -> expanded feature mapping); "
+            "no native Creo Mirror feature exists in the model tree (feature_level_mirror=false)."
         )
 
 

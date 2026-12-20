@@ -145,6 +145,17 @@
 
 发布提交 `dc986c12212d593b691cbce0583a15db614fcc83` 上运行 `tools/test_unit.py`（run_id `5cf29023dee14a4fa04d1dacb8a422ef`）共登记 5663 项，其中 14 项跳过，失败与错误均为 0；DEV-130 解压冒烟在 `tools/package.py` 内实跑（4 个 golden 快照套件从源码 ZIP 解压后通过）。`tools/check_release_records.py --version 0.86.0` 与 `--post-release` 均通过。
 
+## v0.95.0（2026-12-20，打包时点）
+
+交付 8 个条目（`BUG-326`、`BUG-327`、`FEAT-199`、`FEAT-200`、`FEAT-201`、`FEAT-202`、`FEAT-203`、`FEAT-204`；公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）：基于 `0.94.0` 验收报告反馈，新增多会话 `session_groups` 分组与 `Not Responding` 告警及 `close_unresponsive_sessions=true` 受控收敛、`mirror` 同计划/跨计划完整 `expansion_map` 回执、`creo_callback_status(enable_autostart=true)` 一键配置 autostart 与 `loft` 不可用替代提示、`creo_capabilities(section="operations_index")` 全量 op 速查、`creo_execute_plan(replay_from_model_id=...)` 历史 plan 跨版本重放重建、`cross_cad_surface_summary` 跨 CAD 面型别名映射、`sweep_geometry` 圆弧/样条世界坐标采样与 Front 平面示例，以及 5 微米草图退化微段自动清理与多实体桥接。[版本说明](../release-notes/RELEASE_NOTES_0.95.0.md) · [发布记录](../validation/RELEASE-0.95.0.md)
+
+- `MCP_CREO_MechDog-0.95.0-source.zip`
+- `MCP_CREO_MechDog-0.95.0-source.zip.sha256`
+- `MCP_CREO_MechDog-0.95.0-seed-library.zip`
+- `MCP_CREO_MechDog-0.95.0-seed-library.zip.sha256`
+
+种子包 SHA256 为 `f97884cedfa2b1da35f2d5c2aa029cf1f7c9a2b3e442bab8b05b77d77511f481`（种子库内容未变更，仅种子清单版本随 0.95.0 对齐），12 枚种子共 30 个文件，两次独立构包一致。源码包与种子包的摘要分别位于同名 sidecar。发布后执行，当前未验证。[GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.95.0)
+
 ## v0.94.0（2026-12-20，打包时点）
 
 交付 7 个条目（`BUG-323`、`BUG-324`、`BUG-325`、`FEAT-195`、`FEAT-196`、`FEAT-197`、`FEAT-198`；公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）：基于火星车结构原型（TXT v1.5，P17 轮胎）0.93.0 实机验收反馈，扩展 `mirror` 支持 `sweep`/`axis_pattern` 同计划与跨计划特征级镜像回放、在 `sweep_geometry` 输出 `profile_point_to_world_mapping` 与样本世界坐标、统一 `helical_sweep` 与 `sweep` schema、`feature_state(delete)` 默认自动清理 `without_material` 孤立空体、修复 `force_new_session` 双进程识别与 `-36` 指引、草图自动清理近零长度退化线段，并补充 `unusable_reason` 与 `creo-modeling` 手册。[版本说明](../release-notes/RELEASE_NOTES_0.94.0.md) · [发布记录](../validation/RELEASE-0.94.0.md)

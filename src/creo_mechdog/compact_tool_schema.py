@@ -22,7 +22,8 @@ _COMPACT_DESCRIPTIONS: dict[str, str] = {
         "drawing_*) run inside operations[]; query exact op syntax via "
         "creo_capabilities(category=..., keyword=...). wait_seconds (default 12, max 25, 0=async) "
         "waits inline and returns a job_id for creo_get_job(detail='poll', wait_seconds=60). "
-        "Pass plan_file for large plans, replace_if_exists=true to overwrite, verify_mode='memory'|'final_reload'|'every_step_reload'."
+        "Pass plan_file for large plans, replay_from_model_id to rebuild a fresh model from a "
+        "previous model's recorded plan, replace_if_exists=true to overwrite, verify_mode='memory'|'final_reload'|'every_step_reload'."
     ),
     "creo_new_loft_part": (
         "Create a NEW metric part with a native solid Blend from 2-20 parallel XY/YZ/XZ sections "
@@ -51,7 +52,9 @@ _COMPACT_DESCRIPTIONS: dict[str, str] = {
     "creo_startup_status": (
         "Check Creo/Toolkit startup readiness and auto-start or select a unique running Creo "
         "session. Pass retry=true after resolving recheck_required or launching Creo; pass "
-        "detail='compact' for concise status. Never closes Creo automatically."
+        "retry=true, close_unresponsive_sessions=true to terminate only visible Not Responding "
+        "session groups before reconnecting; pass detail='compact' for concise status. Never "
+        "closes Creo automatically."
     ),
     "creo_export_model": (
         "Export a verified saved model to STEP, STL, IGES, JPEG, PDF, or native_bundle. "

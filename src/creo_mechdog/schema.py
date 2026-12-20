@@ -669,7 +669,10 @@ def validate_operations(operations: list[dict]) -> list[dict]:
         if bspline_fairness_list:
             operation["bspline_fairness"] = bspline_fairness_list
         try:
-            analysis = analyze_profile(operation.get("entities") or [])
+            from creo_mechdog.static_preflight import select_profile_check_entities
+
+            check_entities, _ = select_profile_check_entities(operation)
+            analysis = analyze_profile(check_entities)
             si_bucket = (analysis.get("categories") or {}).get("self_intersecting") or {}
             si_items = si_bucket.get("items") if isinstance(si_bucket, dict) else si_bucket
             si_count = (
@@ -1185,8 +1188,11 @@ def validate_operations(operations: list[dict]) -> list[dict]:
         ):
             source = sketches.get(operation["sketch"])
             if source and not source.get("dimensions") and not source.get("constraints"):
+                from creo_mechdog.static_preflight import select_profile_check_entities
+
+                thin_entities, _ = select_profile_check_entities(source)
                 thin_report = analyze_profile(
-                    source["entities"],
+                    thin_entities,
                     source.get("closure_tolerance_mm") or CLOSURE_TOLERANCE_MM,
                 )
                 if (

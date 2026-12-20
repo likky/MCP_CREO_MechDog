@@ -634,12 +634,46 @@ J generic_mirror(const J &op) {
                     : unique_mirror_label(base_label, "_" + std::to_string(idx + 1));
             replay_one(src_label, target_label, replay_one);
         }
+        // FEAT-200: Build a structured expansion_map so callers can reconstruct
+        // IR/feature-tree mappings from the expanded equivalent features.
+        J expansion_map = J::array();
+        for (const auto &entry : created_features) {
+            J exp_feats = J::array();
+            auto push_feat = [&](const std::string &role, const std::string &lbl) {
+                if (lbl.empty())
+                    return;
+                int fid = aliases.contains(lbl) && aliases[lbl].is_object()
+                              ? aliases[lbl].value("feature_id", -1)
+                              : -1;
+                exp_feats.push_back({{"role", role}, {"label", lbl}, {"feature_id", fid}});
+            };
+            if (entry.contains("mirrored_sketch") && entry["mirrored_sketch"].is_string())
+                push_feat("sketch", entry["mirrored_sketch"].get<std::string>());
+            if (entry.contains("mirrored_trajectory") && entry["mirrored_trajectory"].is_string())
+                push_feat("trajectory", entry["mirrored_trajectory"].get<std::string>());
+            if (entry.contains("mirrored_extrude") && entry["mirrored_extrude"].is_string())
+                push_feat("extrude", entry["mirrored_extrude"].get<std::string>());
+            if (entry.contains("mirrored_revolve") && entry["mirrored_revolve"].is_string())
+                push_feat("revolve", entry["mirrored_revolve"].get<std::string>());
+            if (entry.contains("mirrored_sweep") && entry["mirrored_sweep"].is_string())
+                push_feat("sweep", entry["mirrored_sweep"].get<std::string>());
+            if (entry.contains("mirrored_leader") && entry["mirrored_leader"].is_string())
+                push_feat("pattern_leader", entry["mirrored_leader"].get<std::string>());
+            if (entry.contains("mirrored_pattern") && entry["mirrored_pattern"].is_string())
+                push_feat("axis_pattern", entry["mirrored_pattern"].get<std::string>());
+            expansion_map.push_back({{"kind", "mirror_expansion"},
+                                     {"mirror_label", base_label},
+                                     {"source_feature", entry.value("source_feature", "")},
+                                     {"source_op", entry.value("source_op", "")},
+                                     {"expanded_features", std::move(exp_feats)}});
+        }
         return J{{"implementation", "solid_extrude_mirror_replay"},
                  {"feature_level_mirror", false},
                  {"mirror_expanded", true},
                  {"reference_count", (int)refs.size()},
                  {"feature_reference_count", feature_references},
                  {"mirrored_features", std::move(created_features)},
+                 {"expansion_map", std::move(expansion_map)},
                  {"mirror_plane_origin_mm", xyz(p0.data())},
                  {"mirror_plane_normal", xyz(m_n.data())},
                  {"reference_kinds", kinds}};
@@ -1143,6 +1177,20 @@ J generic_sweep(const J &op) {
                     if (etype == "line" && ent.contains("start") && ent.contains("end")) {
                         push_sample(ent["start"][0].get<double>(), ent["start"][1].get<double>());
                         push_sample(ent["end"][0].get<double>(), ent["end"][1].get<double>());
+                    } else if (etype == "arc") {
+                        if (ent.contains("start") && ent["start"].is_array() &&
+                            ent["start"].size() >= 2)
+                            push_sample(ent["start"][0].get<double>(),
+                                        ent["start"][1].get<double>());
+                        if (ent.contains("end") && ent["end"].is_array() && ent["end"].size() >= 2)
+                            push_sample(ent["end"][0].get<double>(), ent["end"][1].get<double>());
+                        else if (ent.contains("three_points") && ent["three_points"].is_array() &&
+                                 !ent["three_points"].empty()) {
+                            const auto &tp = ent["three_points"];
+                            push_sample(tp[0][0].get<double>(), tp[0][1].get<double>());
+                            if (tp.size() >= 3)
+                                push_sample(tp[2][0].get<double>(), tp[2][1].get<double>());
+                        }
                     } else if (etype == "circle" && ent.contains("center")) {
                         push_sample(ent["center"][0].get<double>(), ent["center"][1].get<double>());
                     } else if ((etype == "rectangle" || etype == "rounded_rectangle") &&
@@ -1153,6 +1201,19 @@ J generic_sweep(const J &op) {
                                !ent["points"].empty()) {
                         push_sample(ent["points"][0][0].get<double>(),
                                     ent["points"][0][1].get<double>());
+                    } else if ((etype == "spline" || etype == "b_spline") &&
+                               ent.contains("points") && ent["points"].is_array() &&
+                               !ent["points"].empty()) {
+                        const auto &sp = ent["points"];
+                        push_sample(sp[0][0].get<double>(), sp[0][1].get<double>());
+                        if (sp.size() > 1)
+                            push_sample(sp.back()[0].get<double>(), sp.back()[1].get<double>());
+                    } else if (etype == "b_spline" && ent.contains("control_points") &&
+                               ent["control_points"].is_array() && !ent["control_points"].empty()) {
+                        const auto &cp = ent["control_points"];
+                        push_sample(cp[0][0].get<double>(), cp[0][1].get<double>());
+                        if (cp.size() > 1)
+                            push_sample(cp.back()[0].get<double>(), cp.back()[1].get<double>());
                     }
                 }
             }

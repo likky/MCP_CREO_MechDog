@@ -55,6 +55,10 @@ CLUSTER_TOLERANCE_MM = 1e-4
 # never asked for snapping. Report mode now snaps joins up to this bound on its
 # own; anything larger keeps the old report-only behaviour.
 AUTO_MICRO_GAP_SNAP_MM = 1e-3
+#: FEAT-197 / BUG-327: Non-construction line segments shorter than 5 micrometres
+#: (0.005 mm) in CAD export sketches are degenerate rounding slivers; auto-repair
+#: collapses them and bridges neighboring endpoints unless endpoint_policy='reject'.
+AUTO_DEGENERATE_SEGMENT_MM = 0.005
 # The weld plan handed to the native side is bounded like every other receipt field.
 WELD_PLAN_LIMIT = 200
 # The 2026-10-31 feedback: the kernel welded an 8.215e-7 mm gap on Creo 12.4,
@@ -1187,15 +1191,35 @@ def _repair_degenerate_segments(
 
         bridged: list[str] = []
         for ent in repaired:
-            if not isinstance(ent, dict) or ent.get("construction") or ent.get("type") != "line":
+            if not isinstance(ent, dict) or ent.get("construction"):
                 continue
-            for key in ("start", "end"):
-                pt = ent.get(key)
-                if isinstance(pt, (list, tuple)) and len(pt) == 2:
-                    lp = (float(pt[0]), float(pt[1]))
-                    if _distance(lp, p0) <= tolerance_mm or _distance(lp, p1) <= tolerance_mm:
-                        ent[key] = [target[0], target[1]]
-                        bridged.append(f"{ent.get('name', '?')}.{key}")
+            etype = ent.get("type")
+            if etype == "line":
+                for key in ("start", "end"):
+                    pt = ent.get(key)
+                    if isinstance(pt, (list, tuple)) and len(pt) == 2:
+                        lp = (float(pt[0]), float(pt[1]))
+                        if _distance(lp, p0) <= tolerance_mm or _distance(lp, p1) <= tolerance_mm:
+                            ent[key] = [target[0], target[1]]
+                            bridged.append(f"{ent.get('name', '?')}.{key}")
+            elif etype in ("polyline", "spline", "b_spline"):
+                pts_key = (
+                    "control_points"
+                    if etype == "b_spline" and isinstance(ent.get("control_points"), list)
+                    else "points"
+                )
+                pts = ent.get(pts_key)
+                if isinstance(pts, list) and len(pts) >= 2:
+                    for end_idx, end_tag in ((0, "start"), (len(pts) - 1, "end")):
+                        pt = pts[end_idx]
+                        if isinstance(pt, (list, tuple)) and len(pt) == 2:
+                            lp = (float(pt[0]), float(pt[1]))
+                            if (
+                                _distance(lp, p0) <= tolerance_mm
+                                or _distance(lp, p1) <= tolerance_mm
+                            ):
+                                pts[end_idx] = [target[0], target[1]]
+                                bridged.append(f"{ent.get('name', '?')}.{end_tag}")
 
         removed.append(
             {
@@ -1248,9 +1272,9 @@ def prepare_operations(operations: list[dict[str, Any]]) -> list[dict[str, Any]]
                     0.01,
                 )
             elif snap and max_move is not None:
-                degen_tol = max(float(max_move), AUTO_MICRO_GAP_SNAP_MM)
+                degen_tol = max(float(max_move), AUTO_DEGENERATE_SEGMENT_MM)
             else:
-                degen_tol = AUTO_MICRO_GAP_SNAP_MM
+                degen_tol = AUTO_DEGENERATE_SEGMENT_MM
             repaired_entities, removed_degen = _repair_degenerate_segments(entities, degen_tol)
             if removed_degen:
                 operation["entities"] = entities = repaired_entities

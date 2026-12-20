@@ -142,10 +142,53 @@ When a specification defines a section in a plane **perpendicular** to the helix
 }
 ```
 
+## Front-Plane (XY/XZ) Section to Helical Sweep Coordinate Mapping (v0.94.0+)
+
+When transferring a 2D section drawn on a world datum plane (such as Front / XY or XZ) into `helical_sweep(constant_normal_direction=[0, 0, 1])`:
+
+1. Set `profile_frame` explicitly to avoid frame guesswork:
+   - `u_axis`: desired world unit vector for profile `+u` (e.g., radial outward `[cos(theta0), sin(theta0), 0]` or world `+X` `[1, 0, 0]`).
+   - `v_axis`: desired world unit vector for profile `+v` (orthogonal to `u_axis` and the constant normal, e.g., tangential `[-sin(theta0), cos(theta0), 0]` or world `+Y` `[0, 1, 0]`).
+2. Inspect `sweep_geometry.profile_point_to_world_mapping` directly in the compact job receipt:
+   - `origin_mm`: 3D world start point of the trajectory (where profile `(0, 0)` sits).
+   - `effective_u_world` / `effective_v_world`: exact world axes used for profile `(u, v)`.
+   - `formula`: `P_world = origin_mm + u * effective_u_world + v * effective_v_world`.
+   - `frame_rotation_along_path`: for `constant_normal_direction`, Creo keeps the section parallel (translation only, no twist around the normal).
+   - `sample_points_world_mm`: first 3 profile vertices (lines, arcs, circles, splines) already transformed to 3D world coordinates so you can verify orientation in one shot without trial-and-error.
+
+```json
+{
+  "operations": [
+    {
+      "op": "helical_sweep",
+      "label": "front_plane_tread",
+      "origin": [0.0, 0.0, 0.0],
+      "axis": [0.0, 0.0, 1.0],
+      "radius": 24.0,
+      "pitch": 100.0,
+      "turns": 0.125,
+      "start_angle_deg": 0.0,
+      "handedness": "right",
+      "constant_normal_direction": {"kind": "datum_plane", "axis": "z", "offset": 0.0},
+      "profile_frame": {
+        "u_axis": [1.0, 0.0, 0.0],
+        "v_axis": [0.0, 1.0, 0.0]
+      },
+      "profile": [
+        {"type": "line", "name": "l1", "start": [-1.5, -2.0], "end": [1.5, -2.0]},
+        {"type": "line", "name": "l2", "start": [1.5, -2.0], "end": [1.5, 2.0]},
+        {"type": "line", "name": "l3", "start": [1.5, 2.0], "end": [-1.5, 2.0]},
+        {"type": "line", "name": "l4", "start": [-1.5, 2.0], "end": [-1.5, -2.0]}
+      ]
+    }
+  ]
+}
+```
+
 ## Verification Checklist
 
 - Confirm `saved_file_reloaded_and_verified=true`.
-- Inspect `sweep_geometry.section_frame` (verify `normal` matches the constant-normal axis when using `constant_normal`) and `sweep_geometry.profile_frame_alignment.applied=true`.
+- Inspect `sweep_geometry.section_frame` (verify `normal` matches the constant-normal axis when using `constant_normal`) and `sweep_geometry.profile_point_to_world_mapping.sample_points_world_mm`.
 - Inspect `helical_sweep.estimated_max_chord_error_mm` (should be much smaller than thread depth).
-- Check `surface_type_summary` from `creo_inspect_model` to verify cylinder/plane counts and areas match expectations.
+- Check `surface_type_summary` and `cross_cad_surface_summary` from `creo_inspect_model` to verify cylinder/plane/bspline counts and areas match expectations.
 - For compression springs, pass `mode="add"` with a `circle` profile and verify `native_outline_mm` matches outer coil diameter `2*(R + r_wire)`.

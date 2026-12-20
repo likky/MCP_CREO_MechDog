@@ -9,6 +9,7 @@ import re
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 PROTOCOL = 3
 LOADER_ABI = 1
@@ -746,8 +747,81 @@ def callback_advisory(admission: dict | None, *, source_changed: bool = False) -
             ) or "query creo_callback_status"
             advisory["note"] = (
                 "The selected session has no active callback from this deployment. Start the application "
-                "in Creo Auxiliary Applications and confirm readiness with creo_callback_status."
+                "in Creo Auxiliary Applications (or call creo_callback_status(enable_autostart=true) and "
+                "restart Creo) and confirm readiness with creo_callback_status."
                 if readiness == "not_loaded"
                 else "Verify the callback in the selected session with creo_callback_status."
             )
     return advisory
+
+
+def configure_callback_autostart(
+    root: Path,
+    build: Path,
+    *,
+    enabled: bool = True,
+) -> dict[str, Any]:
+    """FEAT-201: Controlled opt-in helper to toggle allow_resident_callback_autostart.
+
+    Updates ``config.json`` atomically and re-publishes ``protk.dat`` (switching
+    ``delay_start`` between ``false`` and ``true``) without recompiling DLLs or
+    restarting Creo automatically.
+    """
+    config_path = root / "config.json"
+    cfg: dict[str, Any] = {}
+    if config_path.is_file():
+        try:
+            loaded = json.loads(config_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                cfg = loaded
+        except (OSError, ValueError) as exc:
+            raise ValueError(f"Cannot read {config_path}: {exc}") from exc
+    previous = bool(cfg.get("allow_resident_callback_autostart", False))
+    cfg["allow_resident_callback_autostart"] = bool(enabled)
+    _publish(config_path, json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+
+    setup = callback_setup_status(build)
+    republished = False
+    registry_file = setup.get("registry_file")
+    if isinstance(setup, dict) and setup.get("artifact_status") == "prepared":
+        dll_sha = setup.get("dll_sha256")
+        loader_gen = setup.get("loader_fingerprint")
+        gen = setup.get("generation")
+        if (
+            isinstance(dll_sha, str)
+            and dll_sha
+            and isinstance(loader_gen, str)
+            and loader_gen
+            and isinstance(gen, str)
+            and gen
+        ):
+            prepare_callback(
+                build,
+                dll_sha,
+                loader_gen,
+                generation=gen,
+                autostart=bool(enabled),
+            )
+            republished = True
+
+    return {
+        "configured": True,
+        "previous_autostart": previous,
+        "allow_resident_callback_autostart": bool(enabled),
+        "delay_start": not bool(enabled),
+        "config_file": str(config_path.resolve()),
+        "registry_file": registry_file,
+        "protk_dat_republished": republished,
+        "restart_creo_required": True,
+        "next_steps": [
+            (
+                "Ensure your Creo config.pro includes the protkdat line from "
+                f"{(build / 'blend_callback.config.pro').resolve()}."
+            ),
+            (
+                "Restart Creo so it loads the registered Blend callback automatically "
+                "(delay_start false), or Start it manually once in Creo Auxiliary Applications."
+            ),
+            "Call creo_callback_status() to confirm readiness='ready' before submitting loft.",
+        ],
+    }

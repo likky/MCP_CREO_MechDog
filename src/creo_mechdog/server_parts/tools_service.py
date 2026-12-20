@@ -96,8 +96,18 @@ async def creo_session_status(detail: Literal["full", "compact"] = "full") -> di
     )
 
 
-async def creo_callback_status(detail: Literal["full", "compact"] = "full") -> dict[str, Any]:
+async def creo_callback_status(
+    detail: Literal["full", "compact"] = "full",
+    enable_autostart: bool = False,
+) -> dict[str, Any]:
     """Read resident Blend readiness without building, loading a DLL, launching Creo or changing models. Each native probe launch has a 9-second budget (a direct worker answering toolkit_code=-4 is retried once through the desktop, like creo_session_status) and verifies a fresh nonce, module/loader hashes, protocol, command and resource root. Returns ready/not_loaded/version_mismatch/unknown with identities, checked_at, affected_operations, unaffected_alternatives and recovery_steps. not_loaded is provable (never loaded, or registered but not running) and its instruction leads with the one-time registration entry; unknown means the loaded state cannot be confirmed. GUI registration stays unknown; busy, unreachable and timeout never imply unregistered. Old protocol-2 registration requires a one-time migration; stable loader upgrades normally require a Creo restart and starting the same registration. A failed probe never changes channel health or startup readiness: it returns unknown with modeling_admission_affected=false and an observation (source, launches, times), so creo_new_part and creo_execute_plan need no retry afterwards. Do not replay unknown_outcome. Pass detail='compact' for a bounded summary."""
+    autostart_configuration: dict[str, Any] | None = None
+    if enable_autostart:
+        from creo_mechdog.blend_callback import configure_callback_autostart
+
+        autostart_configuration = await _facade.invoke(
+            configure_callback_autostart, bridge.ROOT, bridge.ROOT / "build", enabled=True
+        )
     state = _facade.startup.status()
     if state.get("coordinator_running"):
         payload = unknown_readiness(
@@ -155,6 +165,8 @@ async def creo_callback_status(detail: Literal["full", "compact"] = "full") -> d
             ),
         )
     result = {**result, **callback_guidance(result)}
+    if autostart_configuration is not None:
+        result["autostart_configuration"] = autostart_configuration
     return (
         compact_status_response(result, tool_name="creo_callback_status")
         if detail == "compact"
@@ -180,15 +192,39 @@ async def creo_startup_status(
     session_id: str | None = None,
     clear_session_id: bool = False,
     force_new_session: bool = False,
+    close_unresponsive_sessions: bool = False,
     detail: Literal["full", "compact"] = "full",
 ) -> dict[str, Any]:
     """Read a background snapshot with verified_at, verification_age_seconds and stale. retry=true rechecks the channel within 180s preparation plus configured startup budget; overlapping retries share coordination. In automatic discovery, a running Creo process with toolkit_code=-4 (PRO_TK_E_NOT_FOUND) stays waiting_for_connection with diagnosis='session_not_ready' while the coordinator retries within the connection deadline. Repeated lookup failures for an existing session at the deadline report timeout and diagnosis='stale_session_needs_restart'. probe_attempts counts completed connection probes within that startup attempt. For persistent failure, next_steps include retry=true with force_new_session=true to explicitly launch a fresh session while preserving existing processes. session_id with retry=true selects the Creo session to connect to for this process (FEAT-072): it is validated by that connection, applies to every following worker, is never written to config.json, never survives a restart and is never replaced by another session when it is absent; clear_session_id=true with retry=true drops the selection and falls back to config.json. session_selection reports which source applies and its fingerprint (the raw id is never echoed); session_candidates lists the observed Creo processes as diagnostic_only (selectable_by_pid=false), because a Toolkit session id cannot be derived from a Windows PID. force_ready=true is an operator override that opens modeling admission despite a non-ready snapshot (sets force_ready/force_ready_at; verify Toolkit connectivity before modeling); force_ready=false clears it. Unreadable startup history can be archived/rebuilt only when it predates a verified Windows reboot, both recovery locks are held and no Creo session exists; startup_recovery identifies the backup. Same-boot/unverified history requires manual reconciliation. waiting_for_channel includes busy details. startup_owner names who owns the startup build or channel in this snapshot: this_connection, other_client (another live MCP client; this connection is waiting, not hung), stale_owner (the recorded pid is not running), unknown or none, with the evidence it used. Never closes Creo, clears unknown job/model reservations or replays jobs. Poll until ready; inspect recovery guidance otherwise. session_health is a read-only evidence summary (unknown/suspected_damage/no_failure_observed) built from recorded save/connection results; it opens no connection, saves nothing and is not a health guarantee. Pass detail='compact' for a bounded summary keeping state, blockers, panel guard, callback advisory and next steps."""
-    if force_ready and (session_id is not None or clear_session_id or force_new_session):
+    if force_ready and (
+        session_id is not None
+        or clear_session_id
+        or force_new_session
+        or close_unresponsive_sessions
+    ):
         raise ValueError(
-            "session_id, clear_session_id and force_new_session control connection/launch "
-            "behavior and cannot be combined with force_ready, which only overrides admission"
+            "session_id, clear_session_id, force_new_session and close_unresponsive_sessions "
+            "control connection/launch behavior and cannot be combined with force_ready, which "
+            "only overrides admission"
         )
-    if force_new_session:
+    if close_unresponsive_sessions:
+        if not retry:
+            raise ValueError(
+                "close_unresponsive_sessions=true requires retry=true to clean up Not Responding "
+                "Creo sessions and immediately re-verify the connection"
+            )
+        if session_id is not None or clear_session_id or force_new_session:
+            raise ValueError(
+                "close_unresponsive_sessions=true cannot be combined with session_id, "
+                "clear_session_id or force_new_session"
+            )
+    unresponsive_cleanup: dict[str, Any] | None = None
+    if close_unresponsive_sessions:
+        from creo_mechdog import creo_startup
+
+        unresponsive_cleanup = await _facade.invoke(creo_startup.close_unresponsive_sessions)
+        result = await _facade.invoke(_facade.startup.start, retry=True)
+    elif force_new_session:
         result = await _facade.invoke(_facade.startup.start, retry, None, force_new_session=True)
     elif session_id is not None or clear_session_id:
         # Both knobs re-verify one target; a read-only snapshot must not change
@@ -208,6 +244,8 @@ async def creo_startup_status(
         "update": _facade.updates.snapshot(),
         "session_health": _facade.session_health(),
     }
+    if unresponsive_cleanup is not None:
+        payload["unresponsive_cleanup"] = unresponsive_cleanup
     return (
         compact_status_response(payload, tool_name="creo_startup_status")
         if detail == "compact"

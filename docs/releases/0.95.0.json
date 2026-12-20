@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "version": "0.95.0",
+  "previous_version": "0.94.0",
+  "previous_release_tag": "v0.94.0",
+  "previous_release_commit": "ec6d8c8c457767f77c4651c32063bcf5a4f5bdcd",
+  "remote_verification": "pending",
+  "delivery_ids": [
+    "BUG-326",
+    "BUG-327",
+    "FEAT-199",
+    "FEAT-200",
+    "FEAT-201",
+    "FEAT-202",
+    "FEAT-203",
+    "FEAT-204"
+  ],
+  "frozen_on": "2026-12-20"
+}

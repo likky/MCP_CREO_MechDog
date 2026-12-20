@@ -210,6 +210,8 @@ EXPECTED_OUTCOME_OPERATION_KEYS = frozenset(
         "mirror_source_label",
         "mirror_label",
         "feature_level_mirror",
+        "mirrored_features",
+        "expansion_map",
         "plane_reused",
         "reused_principal_plane",
         "origin_normal_offset_mm",

@@ -35,12 +35,13 @@
       "description_sha256": "731cd46a8ae56782d3f35de81eb90099afbfe3de63f67a3aba75e11c585bc2e1",
       "name": "creo_callback_status",
       "property_names": [
-        "detail"
+        "detail",
+        "enable_autostart"
       ],
-      "schema_sha256": "0c61a94e993d5af92f24a8b0a96224cfbef5d2d07deab0bb31abcd87843ea0fc"
+      "schema_sha256": "a5b68ef122be943dd9be617b5cb306ab4f170f0276253ec4984f4e0814617282"
     },
     {
-      "description_sha256": "bfc596f082519995612a1f791c167db94cbc726bd07892679609a2052211ce4d",
+      "description_sha256": "6b80ab9155f3799a517e076036323b7eacd12f8892df369fd277d7982c51e31f",
       "name": "creo_startup_status",
       "property_names": [
         "retry",
@@ -48,9 +49,10 @@
         "session_id",
         "clear_session_id",
         "force_new_session",
+        "close_unresponsive_sessions",
         "detail"
       ],
-      "schema_sha256": "be52f553e98461793ba9b69fd38aac1171bcf9179ca986786662970946ea13e5"
+      "schema_sha256": "551c249e889db116b80203ef2c0951411c60d595ae2e438a3907ad9af72e2892"
     },
     {
       "description_sha256": "604ddaaf9a44734f0928126f9d859e3f488714f834ec7d84265bed806e8aa457",
@@ -139,7 +141,7 @@
       "schema_sha256": "30a0f2160608fa5c7b8b6b96e474e686e9e3a4186a8856632e4ba410d8562c18"
     },
     {
-      "description_sha256": "6c01fc5c82d0a485314d2ad22f47a43d0ee3c8c3cc0e529e92781a3716d89516",
+      "description_sha256": "dce4695e32425a1c5a434940998630ef81176ba6176104201b157806b0dc28a0",
       "name": "creo_execute_plan",
       "property_names": [
         "operations",
@@ -150,13 +152,14 @@
         "model_type",
         "timeout_seconds",
         "plan_file",
+        "replay_from_model_id",
         "response_detail",
         "wait_seconds",
         "verify_mode",
         "replace_if_exists",
         "skip_preview"
       ],
-      "schema_sha256": "c198af78275742c61f3c6a797c5925ca13cee3b0bdf4496fcb898b25f13fe066"
+      "schema_sha256": "eca556c8b7893c949bdf8a21e89a602591559c9af3d63739a76ddae516dfbaa5"
     },
     {
       "description_sha256": "6a1bf824269f1aeb882f6ddc8bc3037b2d6f51a0af3b8fe0c305a324729c2102",

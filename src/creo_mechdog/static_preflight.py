@@ -583,9 +583,9 @@ def select_profile_check_entities(source: dict[str, Any]) -> tuple[list[dict], A
                 0.01,
             )
         elif want_snap and max_move is not None:
-            degen_tol = max(float(max_move), endpoint_welding.AUTO_MICRO_GAP_SNAP_MM)
+            degen_tol = max(float(max_move), endpoint_welding.AUTO_DEGENERATE_SEGMENT_MM)
         else:
-            degen_tol = endpoint_welding.AUTO_MICRO_GAP_SNAP_MM
+            degen_tol = endpoint_welding.AUTO_DEGENERATE_SEGMENT_MM
         entities_to_check, _ = endpoint_welding._repair_degenerate_segments(
             entities_to_check, degen_tol
         )
@@ -697,8 +697,9 @@ def collect_profile_issues(operations: list[dict[str, Any]]) -> list[dict[str, A
             and op.get("thin") is not None
         ):
             if not source.get("dimensions") and not source.get("constraints"):
+                thin_entities, _ = select_profile_check_entities(source)
                 thin_report = analyze_profile(
-                    source.get("entities") or [],
+                    thin_entities,
                     source.get("closure_tolerance_mm") or CLOSURE_TOLERANCE_MM,
                 )
                 if (

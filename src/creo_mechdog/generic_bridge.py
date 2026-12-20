@@ -1705,7 +1705,15 @@ def submit(
                 "BLEND_CALLBACK_SETUP_REQUIRED (before-job preflight): "
                 f"readiness={cb.get('readiness')!r}, reason={cb.get('reason')!r}, "
                 f"next_action={cb.get('next_action') or cb.get('instruction')!r}, "
-                f"registry_file={cb.get('registry_file')!r}.{stale_hint}{route_hint}"
+                f"registry_file={cb.get('registry_file')!r}. "
+                "To enable automatic callback startup for future Creo sessions, call "
+                "creo_callback_status(enable_autostart=true) and restart Creo (or Start the "
+                "registered app manually in Creo Auxiliary Applications). "
+                "Callback-free alternatives available immediately: "
+                "(1) creo_new_loft_part for a new multi-section solid loft part (subsequent "
+                "features can append directly to that part), or "
+                "(2) revolve / extrude(draft_angle=...) / sweep on an existing part."
+                f"{stale_hint}{route_hint}"
             )
     assertions = Assertions.model_validate(assertions or {}).model_dump(exclude_none=True)
     if loft_seed and (model_id is not None or readonly or model_type != "part"):

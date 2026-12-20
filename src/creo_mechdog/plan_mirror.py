@@ -756,7 +756,23 @@ def adapt_feature_mirrors(
         )
 
     def _can_same_plan_mirror_axis_pattern(pat: dict[str, Any]) -> bool:
-        if not pat.get("full_circle"):
+        is_full_circle = bool(pat.get("full_circle"))
+        if not is_full_circle:
+            cnt = pat.get("count")
+            ang = (
+                pat.get("increment_deg")
+                if pat.get("increment_deg") is not None
+                else pat.get("angle")
+            )
+            if (
+                isinstance(cnt, int)
+                and cnt >= 2
+                and isinstance(ang, (int, float))
+                and not isinstance(ang, bool)
+                and abs(abs(float(ang)) * cnt - 360.0) < 1e-3
+            ):
+                is_full_circle = True
+        if not is_full_circle:
             return False
         ldr = pat.get("leader")
         if not isinstance(ldr, str):

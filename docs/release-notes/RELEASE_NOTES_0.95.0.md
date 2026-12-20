@@ -1,0 +1,18 @@
+# MCP_CREO_MechDog 0.95.0 发布说明
+
+上一版本：0.94.0（`v0.94.0`，提交 `ec6d8c8c`）。
+
+- **适用场景**：基于 2026-12-20 `0.94.0` 核心问题与验收报告（火星车结构原型 TXT v1.5 / P17 轮胎），系统补齐多会话 `Not Responding` 分组诊断与受控恢复、`mirror` 自动展开完整 `expansion_map`、Blend 回调一键配置 `autostart` 与结构化不可用提示、`compact` 档位全量 `operations_index` 速查、基于历史 plan 的模型重放升级 `replay_from_model_id`、跨 CAD 面型别名映射 `cross_cad_surface_summary`、`sweep_geometry` 圆弧/样条采样与 Front 平面示例，以及草图 5 微米退化微段自动清理与多实体桥接。
+- **功能增强**：
+  - `FEAT-199`：多会话歧义治理升级——`session_candidates` 自动按创建时间配对 `parametric.exe` + `xtop.exe` 输出 `session_groups`、`responsive_session_count`、`unresponsive_session_count` 与 `unresponsive_session_warning`；`creo_startup_status` 新增受控参数 `close_unresponsive_sessions: bool = False`（须配 `retry=true`），仅终止经 `IsHungAppWindow` 确认为可见窗口 `Not Responding` 的无响应会话组（带 PID 创建时间防复用校验）并立即重连，默认绝不自动关闭 Creo。
+  - `FEAT-200`：`mirror` 自动展开回执补全 `expansion_map`——跨计划原生镜像（`native/mirror_draft_sweep.cpp`）与同计划展开（`results/annotations.py`）均输出结构化 `expansion_map`（含 `source_feature`、`source_op` 及每个展开特征的 `role`/`label`/`feature_id`），并纳入 `compact_sections.py` / `results/field_tiers.py` compact 白名单；同时修复 `plan_mirror.py` 识别归一化后的整圆 `axis_pattern`（`increment_deg * count == 360`）。
+  - `FEAT-201`：`creo_callback_status` 新增受控参数 `enable_autostart: bool = False`，显式开启后原子写入 `config.json` 的 `allow_resident_callback_autostart=true` 并同步重发 `protk.dat`（`delay_start false`）且不静默重启 Creo；`loft`/`surface_loft(resident_panel)` 在 `not_loaded` 拦截时直接给出不可用原因、`creo_callback_status(enable_autostart=true)` 恢复步骤与免回调替代路线（`creo_new_loft_part` / `revolve` / `extrude(draft_angle)`）。
+  - `FEAT-202`：`creo_capabilities` 新增 `detail="full", section="operations_index"`，动态从 Pydantic 操作模型生成全部 `creo_execute_plan` 操作的紧凑速查索引（`op`、`status`、`required_fields`、`optional_fields`、`minimal_example`），在保持 `compact` 20 工具低 token 预算的同时显著改善操作可发现性。
+  - `FEAT-203`：新增 `model_replay.py` 与 `creo_execute_plan(replay_from_model_id=...)`，沿模型 `last_job -> request.json` 链确定性提取历史成功建模操作（自动剔除检测/保存与内部派生键），在新版本中重建全新模型（绝不覆盖旧模型）并回执 `replay_source` 与体积/面积差值。
+  - `FEAT-204`：`creo_inspect_model` 在保持 `surface_type_summary` 向后兼容的基础上，新增 `cross_cad_surface_summary` 与 `surface_type_aliases`（将 Creo `tabulated_cylinder`/`fillet`/`b_spline`/`spline`/`coons`/`ruled` 等映射归并至跨 CAD/SolidWorks `bspline` 类别并保留 `creo_types` 来源）。
+- **缺陷修复**：
+  - `BUG-326`：`native/mirror_draft_sweep.cpp` 中 `sweep_geometry.profile_point_to_world_mapping.sample_points_world_mm` 补齐对 `arc`（含 `three_points`）、`spline` 与 `b_spline` 轮廓顶点的世界坐标采样，并在 `helical_spring_and_fastener.md` 补充官方「Front 平面截面 → `helical_sweep(constant_normal_direction)`」完整示例与坐标公式。
+  - `BUG-327`：加固草图近零长度退化微段自动清理——将默认自动退化段容差 `AUTO_DEGENERATE_SEGMENT_MM` 提升至 `0.005 mm`（5 微米，保留 `endpoint_policy="reject"` 拒绝语义），扩展 `_repair_degenerate_segments` 同步桥接邻接 `polyline`/`spline`/`b_spline` 首尾端点，并统一 `schema.py` 与 `static_preflight.py` 薄壁/自交预检路径走 `select_profile_check_entities`。
+- **验证证据**：重编 `creo_worker.exe`（详见[发布记录](../validation/RELEASE-0.95.0.md)）；`ruff check` / `ruff format --check` 与 `clang-format` 0 回归；`tools/dev_check.py --skip-unit` 通过；全量单元测试 0 失败（报告绑定 `tools/package.py`）；5 套件干净树解压冒烟通过；Creo 10.0.0.0 实机 `tools/live_tests/test_v095_acceptance_live.py` 4/4 通过（`session_groups=1`、3 μm 退化微段自动清理 + 圆弧轮廓 `helical_sweep` 3 样本点世界坐标、跨计划 `mirror(lug_pat)` compact 回执完整输出 `expansion_map`、`cross_cad_surface_summary` 将 `fillet`/`tabulated_cylinder` 正确归并为 `bspline`、`model_replay` 重放重建新零件体积差 `0.000000 mm³`，全流程 `saved_file_reloaded_and_verified=true`）。
+- **兼容性与升级说明**：含 C++ 原生变更，升级后须重新运行 `bridge.py build`（或安装脚本）更新 `creo_worker.exe` 并重启 MCP 服务；公开工具仍为 130（默认 `compact` 暴露 20，同步更新 `compact_tool_surface.json` 快照以纳入 3 个新增受控参数）。
+- **未测范围**：未重跑 `tools/blackbox` 全量 56 场景与 Creo 9/12.4 实机对照；`close_unresponsive_sessions=true` 真实杀进程分支仅在单测模拟验证（本机实机仅测单正常会话无误杀）。

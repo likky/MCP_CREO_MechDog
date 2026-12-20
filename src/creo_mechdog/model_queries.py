@@ -556,6 +556,59 @@ def _surface_type_summary(surfaces: Any) -> dict[str, dict[str, Any]] | None:
     return summary
 
 
+_CREO_TO_CROSS_CAD_SURFACE_TYPE: dict[str, str] = {
+    "plane": "plane",
+    "cylinder": "cylinder",
+    "cone": "cone",
+    "torus": "torus",
+    "tabulated_cylinder": "bspline",
+    "b_spline": "bspline",
+    "spline": "bspline",
+    "coons": "bspline",
+    "ruled": "bspline",
+    "fillet": "bspline",
+    "revolved": "bspline",
+    "cylindrical_spline": "bspline",
+    "spline_2der": "bspline",
+    "foreign": "bspline",
+}
+
+
+def _cross_cad_surface_summary(
+    surface_summary: dict[str, dict[str, Any]] | None,
+) -> tuple[dict[str, dict[str, Any]], dict[str, str]] | None:
+    """FEAT-204: Map Creo native ProSrftype buckets onto cross-CAD (SolidWorks/STEP) groups."""
+    if not isinstance(surface_summary, dict) or not surface_summary:
+        return None
+    grouped: dict[str, dict[str, Any]] = {}
+    aliases_used: dict[str, str] = {}
+    for creo_type, item in surface_summary.items():
+        if not isinstance(item, dict):
+            continue
+        canonical = _CREO_TO_CROSS_CAD_SURFACE_TYPE.get(creo_type, creo_type)
+        if canonical != creo_type:
+            aliases_used[creo_type] = canonical
+        bucket = grouped.setdefault(
+            canonical, {"count": 0, "area_sum": 0.0, "has_area": False, "creo_types": []}
+        )
+        bucket["count"] += int(item.get("count") or 0)
+        area = item.get("area_mm2")
+        if isinstance(area, (int, float)) and not isinstance(area, bool) and math.isfinite(area):
+            bucket["area_sum"] += float(area)
+            bucket["has_area"] = True
+        if creo_type not in bucket["creo_types"]:
+            bucket["creo_types"].append(creo_type)
+    out: dict[str, dict[str, Any]] = {}
+    for key in sorted(grouped):
+        b = grouped[key]
+        out[key] = {
+            "count": b["count"],
+            "area_mm2": round(b["area_sum"], 6) if b["has_area"] else None,
+            "creo_types": sorted(b["creo_types"]),
+        }
+    return out, aliases_used
+
+
 def _surface_area_state(
     state: dict[str, Any], counts: dict[str, Any], is_assembly: bool
 ) -> tuple[bool | None, str]:
@@ -1962,6 +2015,7 @@ def inspect_page(
             )
     response.update(detail=detail, sections_available=list(SECTIONS), complete=detail == "compact")
     surface_summary: dict[str, dict[str, Any]] | None = None
+    cross_cad_surfaces: tuple[dict[str, dict[str, Any]], dict[str, str]] | None = None
     _insp_block = response.get("inspection")
     _model_type = model.get("model_type") or (
         _insp_block.get("model_type") if isinstance(_insp_block, dict) else None
@@ -1970,6 +2024,11 @@ def inspect_page(
         surface_summary = _surface_type_summary(section_records(model, "surfaces"))
         if surface_summary is not None:
             response["surface_type_summary"] = surface_summary
+            cross_cad_surfaces = _cross_cad_surface_summary(surface_summary)
+            if cross_cad_surfaces is not None:
+                response["cross_cad_surface_summary"] = cross_cad_surfaces[0]
+                if cross_cad_surfaces[1]:
+                    response["surface_type_aliases"] = cross_cad_surfaces[1]
     if detail == "compact":
         return enforce_model_summary_budget(response, budget=RESPONSE_BUDGET)
     token = decode_cursor(cursor)
@@ -2045,6 +2104,10 @@ def inspect_page(
         whole["inspection_summary"] = response["inspection"]
         if surface_summary is not None:
             whole["surface_type_summary"] = surface_summary
+        if cross_cad_surfaces is not None:
+            whole["cross_cad_surface_summary"] = cross_cad_surfaces[0]
+            if cross_cad_surfaces[1]:
+                whole["surface_type_aliases"] = cross_cad_surfaces[1]
         if isinstance(payload, dict) and isinstance(payload.get("bodies"), list):
             payload = {**payload, "bodies": _body_records(payload["bodies"])}
             whole["inspection"] = payload

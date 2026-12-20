@@ -17,6 +17,7 @@ import threading
 import time
 import uuid
 from pathlib import Path
+from typing import Any
 
 from creo_mechdog.model_queries import decode_cursor, encode_cursor, fingerprint
 
@@ -47,6 +48,7 @@ SECTIONS = (
     "runtime",
     "known_limitations",
     "plan_examples",
+    "operations_index",
 )
 _CURSOR_KIND = "capabilities"
 # DEV-081/F05: compact clients otherwise cannot see a family's limits before
@@ -237,6 +239,7 @@ _SECTION_DESCRIPTIONS = {
     "runtime": "runtime identity and source fingerprints",
     "known_limitations": "structured limitation entries with condition, release, evidence and configurability",
     "plan_examples": "small validated operation lists for common plans",
+    "operations_index": "compact execute_plan operation catalog with required/optional fields and minimal examples",
 }
 
 _lock = threading.Lock()
@@ -263,6 +266,60 @@ def _snapshot_age(snapshot: dict) -> float:
     return max(0.0, SNAPSHOT_SECONDS - (time.monotonic() - snapshot["created"]))
 
 
+def _build_operations_index(payload: dict) -> list[tuple[str, object]]:
+    """FEAT-202: Compact operation -> fields/example index for compact-profile discoverability."""
+    from typing import get_args
+
+    from creo_mechdog.schema import Operation
+
+    union_type = get_args(Operation)[0] if get_args(Operation) else Operation
+    op_models: dict[str, Any] = {}
+    for op_cls in get_args(union_type):
+        op_field = getattr(op_cls, "model_fields", {}).get("op")
+        if op_field is None:
+            continue
+        op_args = get_args(op_field.annotation)
+        op_name = str(op_args[0]) if op_args else op_cls.__name__
+        op_models[op_name] = op_cls
+
+    callable_ops = set(payload.get("operations") or ())
+    unavailable_ops = set(payload.get("registered_but_unavailable_operations") or ())
+    entries: list[tuple[str, object]] = []
+    for op_name in sorted(op_models):
+        model_cls = op_models[op_name]
+        req_fields: list[str] = []
+        opt_fields: list[str] = []
+        example: dict[str, object] = {"op": op_name}
+        for fname, field in model_cls.model_fields.items():
+            if fname == "op":
+                continue
+            if field.is_required():
+                req_fields.append(fname)
+                example[fname] = f"<{fname}>"
+            else:
+                opt_fields.append(fname)
+        status = (
+            "unavailable"
+            if op_name in unavailable_ops
+            else ("callable" if (not callable_ops or op_name in callable_ops) else "registered")
+        )
+        entries.append(
+            (
+                op_name,
+                {
+                    "op": op_name,
+                    "status": status,
+                    "route": "creo_execute_plan",
+                    "required_fields": req_fields,
+                    "optional_fields": opt_fields[:12],
+                    "optional_field_count": len(opt_fields),
+                    "minimal_example": example,
+                },
+            )
+        )
+    return entries
+
+
 def _section_entries(payload: dict, section: str) -> list[tuple[str, object]]:
     if section == "overview":
         return [
@@ -270,6 +327,8 @@ def _section_entries(payload: dict, section: str) -> list[tuple[str, object]]:
             for key, value in payload.items()
             if key not in _SECTION_BY_KEY and not key.startswith("pagination_")
         ]
+    if section == "operations_index":
+        return _build_operations_index(payload)
     key = next(k for k, v in _SECTION_BY_KEY.items() if v == section)
     value = payload.get(key)
     if isinstance(value, dict):

@@ -369,6 +369,7 @@ _session = _api(
 _times = _api(
     "GetProcessTimes", (wintypes.HANDLE, *([ctypes.POINTER(wintypes.FILETIME)] * 4)), wintypes.BOOL
 )
+_terminate = _api("TerminateProcess", (wintypes.HANDLE, wintypes.UINT), wintypes.BOOL)
 
 
 def _user_sid(handle: int) -> str:
@@ -521,6 +522,106 @@ def process_snapshot(settings: Settings, observed: dict | None = None) -> dict:
         "observed_at": bridge.now(),
         "uncertain": observed["uncertain"],
         "processes": processes,
+    }
+
+
+def close_unresponsive_sessions(
+    settings: Settings | None = None,
+    *,
+    wait_seconds: float = 3.0,
+) -> dict:
+    """FEAT-199: Explicitly terminate only Creo session groups observed Not Responding.
+
+    Never called automatically; requires explicit caller opt-in via
+    ``creo_startup_status(retry=true, close_unresponsive_sessions=true)``.
+    Only groups with ``responsive_status == "not_responding"`` (a visible
+    top-level window reported hung by ``IsHungAppWindow``) are targeted, and
+    each PID's creation timestamp is re-checked immediately before termination
+    to guard against PID reuse.
+    """
+    cfg = settings if settings is not None else Settings.load()
+    snap = process_snapshot(cfg)
+    if not snap.get("available"):
+        return {
+            "requested": True,
+            "terminated_groups": [],
+            "terminated_pids": [],
+            "skipped_reason": snap.get("reason") or "process_snapshot_unavailable",
+            "errors": [],
+        }
+    selection = session_choice.describe(bridge.config())
+    candidates_payload = session_candidates.build(snap, selection)
+    groups = candidates_payload.get("session_groups") or []
+    unresponsive = [g for g in groups if g.get("responsive_status") == "not_responding"]
+    if not unresponsive:
+        return {
+            "requested": True,
+            "terminated_groups": [],
+            "terminated_pids": [],
+            "skipped_reason": "no_visible_unresponsive_session_observed",
+            "session_group_count": len(groups),
+            "errors": [],
+        }
+
+    created_by_pid = {
+        int(row["pid"]): row.get("created_filetime")
+        for row in snap.get("processes", [])
+        if isinstance(row, dict) and isinstance(row.get("pid"), int)
+    }
+    terminated_pids: list[int] = []
+    terminated_groups: list[dict] = []
+    errors: list[dict] = []
+    for grp in unresponsive:
+        grp_terminated: list[int] = []
+        for pid in grp.get("pids") or []:
+            try:
+                ident = process_identity(pid)
+                if ident is None:
+                    continue
+                expected_created = created_by_pid.get(pid)
+                if expected_created is not None and ident.get("created") != expected_created:
+                    errors.append({"pid": pid, "reason": "pid_reused_before_terminate"})
+                    continue
+                handle = _open(0x0001, False, pid)  # PROCESS_TERMINATE
+                if not handle:
+                    err = ctypes.get_last_error()
+                    if err not in (87, 1168):
+                        errors.append({"pid": pid, "reason": f"open_failed_winerror_{err}"})
+                    continue
+                try:
+                    if _terminate(handle, 1):
+                        terminated_pids.append(pid)
+                        grp_terminated.append(pid)
+                    else:
+                        err = ctypes.get_last_error()
+                        errors.append({"pid": pid, "reason": f"terminate_failed_winerror_{err}"})
+                finally:
+                    _close(handle)
+            except OSError as exc:
+                errors.append({"pid": pid, "reason": f"os_error_{type(exc).__name__}: {exc}"})
+        if grp_terminated:
+            terminated_groups.append(
+                {
+                    "group_id": grp.get("group_id"),
+                    "started_at": grp.get("started_at"),
+                    "terminated_pids": grp_terminated,
+                }
+            )
+
+    if terminated_pids and wait_seconds > 0:
+        deadline = time.monotonic() + min(float(wait_seconds), 5.0)
+        while time.monotonic() < deadline:
+            still_alive = [p for p in terminated_pids if _pid_alive(p) is True]
+            if not still_alive:
+                break
+            time.sleep(0.15)
+
+    return {
+        "requested": True,
+        "terminated_groups": terminated_groups,
+        "terminated_pids": terminated_pids,
+        "skipped_reason": None if terminated_pids else "no_matching_unresponsive_pid_terminated",
+        "errors": errors,
     }
 
 
