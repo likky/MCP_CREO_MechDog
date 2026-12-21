@@ -2,6 +2,19 @@
 
 本文件补记 DEV-075 指出的缺口：`RELEASING.md` 第 7 步要求「发布后用 `gh release view` 或 `tools/check_release_assets.py --tag <tag>` 核对远端恰有四个附件、两个 sidecar 与对应远端 ZIP 摘要一致，核对结果写入发布记录」，但此前只在各版 `RELEASE-*.md` 里记结论，没有可复核的发布后留存。原有小节记录**发布之后**对远端实际对象的重新下载与重算结果；2026-11-08新增小节另标历史索引、外部元数据和未核验事实；发布前的本地打包、CI 与验收结论仍以各版版本说明和发布记录为准。
 
+### v0.96.1 发布后核对
+
+2026-12-21（发布时间 `2026-12-21T02:18:10Z` / 北京时间 `2026-12-21T10:18:10+08:00`；核对时间 `2026-12-21T02:19:15Z` / `2026-12-21T10:19:15+08:00`）核对 GitHub Release（Release `490614096`，非草稿、非 Pre-release；附注标签 `v0.96.1` 解引用为目标提交 `0ad6a3513bee936e7c2eacb81ac5090b7067c696`）：四附件与 Release 正文均已通过 `tools/check_release_assets.py --tag v0.96.1` 从远端逐个下载复核并退出码 0，输出 `v0.96.1: four assets downloaded and verified; both sidecars match; release body self-proof verified`。
+
+| 附件 | 字节数 | 远端 API SHA256 |
+| --- | ---: | --- |
+| `MCP_CREO_MechDog-0.96.1-source.zip` | 5,989,195 | `342fb16baa4206c5f26bb1aebd9ba4cd9f2ff6eca05db751e94efe62f4d1b109` |
+| `MCP_CREO_MechDog-0.96.1-source.zip.sha256` | 101 | `072fe76ed068cabd51637c1a60103739a030cde420535713e5806454149ef79e` |
+| `MCP_CREO_MechDog-0.96.1-seed-library.zip` | 672,494 | `57f70cef4b69b7eaead4da46260a9a207bf3426ea22c9905d460bbc3ca049507` |
+| `MCP_CREO_MechDog-0.96.1-seed-library.zip.sha256` | 107 | `86f959255db8b192ec1d77a26ff800bb61f8aee3ccf95d25896d16da6b6bfce8` |
+
+发布提交 `0ad6a3513bee936e7c2eacb81ac5090b7067c696` 上运行 `tools/test_unit.py`（run_id `a4ec338534c64d8f82388dd53306da8b`）共登记 5827 项，其中 14 项跳过，失败与错误均为 0；`CLEAN_TREE_SMOKE_MODULES` 5 套件解压冒烟在 `tools/package.py` 内实跑通过（4 个 golden 快照套件 + `tests.unit.test_feat113_query_index`）。`tools/check_release_records.py --version 0.96.1` 与 `--post-release` 均通过。
+
 ### v0.96.0 发布后核对
 
 2026-12-20（发布时间 `2026-12-20T15:20:43Z` / 北京时间 `2026-12-20T23:20:43+08:00`；核对时间 `2026-12-20T15:21:37Z` / `2026-12-20T23:21:37+08:00`）核对 GitHub Release（Release `490139029`，非草稿、非 Pre-release；附注标签 `v0.96.0` 解引用为目标提交 `e2af9dfb05e3f8ff75bcbb700540d296243272e3`）：四附件与 Release 正文均已通过 `tools/check_release_assets.py --tag v0.96.0` 从远端逐个下载复核并退出码 0，输出 `v0.96.0: four assets downloaded and verified; both sidecars match; release body self-proof verified`。

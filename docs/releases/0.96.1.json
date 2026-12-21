@@ -4,7 +4,7 @@
   "previous_version": "0.96.0",
   "previous_release_tag": "v0.96.0",
   "previous_release_commit": "e2af9dfb05e3f8ff75bcbb700540d296243272e3",
-  "remote_verification": "pending",
+  "remote_verification": "verified",
   "delivery_ids": [
     "BUG-330",
     "FEAT-208",
