@@ -17,7 +17,11 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class TestBug287NativeContracts(unittest.TestCase):
     def test_material_interval_along_normal_uses_column_basis(self) -> None:
-        src = (ROOT / "native" / "generic_solid.cpp").read_text(encoding="utf-8")
+        src = (
+            (ROOT / "native" / "generic_solid.cpp").read_text(encoding="utf-8")
+            + "\n"
+            + (ROOT / "native" / "generic_revolve_centerline.cpp").read_text(encoding="utf-8")
+        )
         self.assertIn(
             "{u[0], v[0], n[0], 0}, {u[1], v[1], n[1], 0}, {u[2], v[2], n[2], 0}",
             src,

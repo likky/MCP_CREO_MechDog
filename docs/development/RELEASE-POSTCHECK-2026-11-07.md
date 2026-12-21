@@ -1,8 +1,10 @@
 # 发布后附件核对记录（2026-11-07）
 
-本文件补记 DEV-075 指出的缺口：`RELEASING.md` 第 7 步要求「发布后用 `gh release view` 或 `tools/check_release_assets.py --tag <tag>` 核对远端恰有四个附件、两个 sidecar 与对应远端 ZIP 摘要一致，核对结果写入发布记录」。本文件仅保留当前版本及上一版本的发布后核对段落，`v0.95.0` 及更早历史核对记录永久归档在 Git 标签 `archive/pre-docs-cleanup-v0.96.1`。
+本文件补记 DEV-075 指出的缺口：`RELEASING.md` 第 7 步要求「发布后用 `gh release view` 或 `tools/check_release_assets.py --tag <tag>` 核对远端恰有四个附件、两个 sidecar 与对应远端 ZIP 摘要一致」。本文件仅保留当前版本及上一版本的发布后核对段落，`v0.95.0` 及更早历史核对记录永久归档在 Git 标签 `archive/pre-docs-cleanup-v0.96.1`。
 
-### v0.96.1 发布后核对
+## v0.96.1 发布后核对
+
+- Release: https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.96.1
 
 2026-12-21（发布时间 `2026-12-21T02:18:10Z` / 北京时间 `2026-12-21T10:18:10+08:00`；核对时间 `2026-12-21T02:19:15Z` / `2026-12-21T10:19:15+08:00`）核对 GitHub Release（Release `490614096`，非草稿、非 Pre-release；附注标签 `v0.96.1` 解引用为目标提交 `0ad6a3513bee936e7c2eacb81ac5090b7067c696`）：四附件与 Release 正文均已通过 `tools/check_release_assets.py --tag v0.96.1` 从远端逐个下载复核并退出码 0，输出 `v0.96.1: four assets downloaded and verified; both sidecars match; release body self-proof verified`。
 
@@ -17,6 +19,8 @@
 
 ### v0.96.0 发布后核对
 
+- Release: https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.96.0
+
 2026-12-20（发布时间 `2026-12-20T15:20:43Z` / 北京时间 `2026-12-20T23:20:43+08:00`；核对时间 `2026-12-20T15:21:37Z` / `2026-12-20T23:21:37+08:00`）核对 GitHub Release（Release `490139029`，非草稿、非 Pre-release；附注标签 `v0.96.0` 解引用为目标提交 `e2af9dfb05e3f8ff75bcbb700540d296243272e3`）：四附件与 Release 正文均已通过 `tools/check_release_assets.py --tag v0.96.0` 从远端逐个下载复核并退出码 0，输出 `v0.96.0: four assets downloaded and verified; both sidecars match; release body self-proof verified`。
 
 | 附件 | 字节数 | 远端 API SHA256 |
@@ -27,3 +31,5 @@
 | `MCP_CREO_MechDog-0.96.0-seed-library.zip.sha256` | 107 | `ee378374ea2a47702ad7c43cad88c37fde39efe1b30448c81404133adacb73b9` |
 
 发布提交 `e2af9dfb05e3f8ff75bcbb700540d296243272e3` 上运行 `tools/test_unit.py`（run_id `f9db5468583f4991b50d159efb86c9ba`）共登记 5821 项，其中 14 项跳过，失败与错误均为 0；`CLEAN_TREE_SMOKE_MODULES` 5 套件解压冒烟在 `tools/package.py` 内实跑通过（4 个 golden 快照套件 + `tests.unit.test_feat113_query_index`）。`tools/check_release_records.py --version 0.96.0` 与 `--post-release` 均通过。
+
+#

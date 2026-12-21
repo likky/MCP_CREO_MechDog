@@ -105,7 +105,7 @@ class AmbiguousSessionMessageTests(unittest.TestCase):
         text = (
             (ROOT / "src/creo_mechdog/creo_startup.py").read_text(encoding="utf-8")
             + "\n"
-            + (ROOT / "src/creo_mechdog/startup_parts/runner_mixin.py").read_text(encoding="utf-8")
+            + (ROOT / "src/creo_mechdog/bridge_parts/startup_runner_mixin.py").read_text(encoding="utf-8")
         )
         start = text.index('native.get("connection_state") == "ambiguous"')
         # Drop the seam between adjacent literals so a sentence that wraps in
@@ -135,7 +135,7 @@ class AmbiguousSessionMessageTests(unittest.TestCase):
         source = (
             (ROOT / "src/creo_mechdog/creo_startup.py").read_text(encoding="utf-8")
             + "\n"
-            + (ROOT / "src/creo_mechdog/startup_parts/runner_mixin.py").read_text(encoding="utf-8")
+            + (ROOT / "src/creo_mechdog/bridge_parts/startup_runner_mixin.py").read_text(encoding="utf-8")
         )
         self.assertIn("value = bridge.config()", source)
         self.assertTrue(hasattr(creo_startup.Settings, "load"))

@@ -203,11 +203,11 @@ class ToolProfileCompactTests(unittest.TestCase):
 
 class SurfaceRecipesTests(unittest.TestCase):
     def test_template_recipes_exist_with_ir_and_semantic_ref(self):
-        recipes_dir = REPO_ROOT / "templates" / "recipes"
+        recipes_dir = REPO_ROOT / "src" / "creo_mechdog" / "recipes"
         for filename in (
             "boundary_blend.md",
             "variable_section_sweep.md",
-            "surface_merge_solidify.md",
+            "surface_trim_merge.md",
         ):
             path = recipes_dir / filename
             self.assertTrue(path.is_file(), f"Missing {path}")

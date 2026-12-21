@@ -108,7 +108,11 @@ class WiringTests(unittest.TestCase):
         self.assertIn("timeout_seconds=timeout_seconds", text)
 
     def test_runner_and_watchdog_read_the_frozen_request_value(self):
-        runner = (ROOT / "src/creo_mechdog/generic_bridge.py").read_text(encoding="utf-8")
+        runner = (
+            (ROOT / "src/creo_mechdog/generic_bridge.py").read_text(encoding="utf-8")
+            + "\n"
+            + (ROOT / "src/creo_mechdog/generic_parts/job_runner.py").read_text(encoding="utf-8")
+        )
         # BUG-131 moved the worker launch into the watchdog wrapper; the budget
         # still comes from the frozen request value, not from a fresh read.
         self.assertIn("budget = job_timeout_seconds(request)", runner)
@@ -119,7 +123,11 @@ class WiringTests(unittest.TestCase):
         self.assertIn("expected_lifetime_seconds(manifest)", watchdog)
 
     def test_timeout_message_names_the_budget(self):
-        text = (ROOT / "src/creo_mechdog/generic_bridge.py").read_text(encoding="utf-8")
+        text = (
+            (ROOT / "src/creo_mechdog/generic_bridge.py").read_text(encoding="utf-8")
+            + "\n"
+            + (ROOT / "src/creo_mechdog/generic_parts/job_runner.py").read_text(encoding="utf-8")
+        )
         self.assertIn("Native worker exceeded its {budget}s budget", text)
         self.assertIn("not a completion", " ".join(text.split()))
 

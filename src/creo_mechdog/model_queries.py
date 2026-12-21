@@ -10,7 +10,7 @@ from collections.abc import Callable
 from typing import Any
 
 from creo_mechdog.f08_contract import is_cut_scope_body_id
-from creo_mechdog.queries.summary import (  # noqa: F401
+from creo_mechdog.results.model_summary import (  # noqa: F401
     _CREO_TO_CROSS_CAD_SURFACE_TYPE,
     _DIM_TYPE_ANGLE,
     _DIM_TYPE_DIAMETER,

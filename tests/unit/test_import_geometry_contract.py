@@ -19,7 +19,7 @@ from unittest.mock import patch
 from creo_mechdog import capabilities
 from creo_mechdog.capabilities import REGISTERED_OPERATIONS, require_available
 from creo_mechdog.schema import validate_operations
-from tools.native_code import read_native, read_server
+from tools.native_code import read_native
 
 ROOT = Path(__file__).resolve().parents[2]
 IMPORT_NATIVE = ROOT / "native" / "import_geometry.cpp"
@@ -233,7 +233,9 @@ class ImportGeometryNativeContract(unittest.TestCase):
         self.assertLess(create_at, copy_at)
 
     def test_the_new_source_file_is_part_of_the_runtime_identity(self):
-        self.assertIn("native/import_geometry.cpp", read_server())
+        from creo_mechdog import server as _server
+
+        self.assertIn("native/import_geometry.cpp", _server._SOURCE_NAMES)
 
 
 if __name__ == "__main__":

@@ -27,8 +27,8 @@ import win32security
 
 from creo_mechdog import bridge, panel_session_guard, session_candidates, session_choice
 from creo_mechdog.blend_callback import callback_advisory, callback_setup_status
+from creo_mechdog.bridge_parts.startup_runner_mixin import CreoStartupRunnerMixin
 from creo_mechdog.lock_files import open_lock_file
-from creo_mechdog.startup_parts.runner_mixin import CreoStartupRunnerMixin
 from creo_mechdog.startup_state import (  # noqa: F401
     StartupStateError,
     archive_preboot_state,

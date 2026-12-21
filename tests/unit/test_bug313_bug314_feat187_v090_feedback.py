@@ -177,7 +177,11 @@ class TestNativeSourceContracts(unittest.TestCase):
         internal = (ROOT / "native" / "generic_internal.h").read_text(encoding="utf-8")
         preview = (ROOT / "native" / "round_preview.h").read_text(encoding="utf-8")
         per_edge = (ROOT / "native" / "round_per_edge.h").read_text(encoding="utf-8")
-        rnd = (ROOT / "native" / "generic_round.cpp").read_text(encoding="utf-8")
+        rnd = (
+            (ROOT / "native" / "generic_round.cpp").read_text(encoding="utf-8")
+            + "\n"
+            + (ROOT / "native" / "generic_round_diagnostics.cpp").read_text(encoding="utf-8")
+        )
         self.assertIn("size_t max_edges = 10", internal)
         self.assertIn("classify_edge_convexity", preview)
         self.assertIn("append_dedup_per_edge", preview)

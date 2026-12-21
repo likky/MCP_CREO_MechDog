@@ -86,20 +86,10 @@ def read_capabilities() -> str:
     return "\n".join((ROOT / item).read_text(encoding="utf-8") for item in CAPABILITIES_SPLIT)
 
 
-#: generic.cpp itself and every split domain TU of the generic job.
+#: generic.cpp itself and every split domain TU of the generic job (auto-discovered, DEV-142).
 GENERIC_SPLIT = [
     "generic.cpp",
-    "generic_inspection.cpp",
-    "generic_refs.cpp",
-    "generic_sketch.cpp",
-    "generic_solid.cpp",
-    "generic_hole.cpp",
-    "generic_round.cpp",
-    "generic_pattern.cpp",
-    "generic_dispatch.cpp",
-    "generic_verify.cpp",
-    "generic_session.cpp",
-    "generic_run.cpp",
+    *sorted(path.name for path in NATIVE.glob("generic_*.cpp") if path.is_file()),
 ]
 
 #: advanced.cpp is split into these domain TUs; reading "advanced.cpp" returns

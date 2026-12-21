@@ -198,7 +198,9 @@ class NativeTreeContractTests(unittest.TestCase):
         cls.full_source = read_native("generic.cpp")
         source = cls.full_source
         start = source.index("J generic_round(")
-        end = source.index("J generic_shell(", start)
+        end = source.find("J generic_shell(", start)
+        if end == -1:
+            end = len(source)
         cls.source = source[start:end]
 
     def test_each_set_writes_its_own_reference_surface_with_operation_fallback(self):

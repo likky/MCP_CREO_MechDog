@@ -564,7 +564,7 @@ class Feat186RecipesAndSkillTests(unittest.TestCase):
                 for block in blocks:
                     ops = block["operations"] if isinstance(block, dict) else block
                     schema.validate_operations(ops)
-                mirror_path = ROOT / "templates" / "recipes" / f"{topic}.md"
+                mirror_path = ROOT / "src" / "creo_mechdog" / "recipes" / f"{topic}.md"
                 self.assertTrue(mirror_path.is_file(), str(mirror_path))
 
     def test_skill_docs_exist_and_linked(self) -> None:

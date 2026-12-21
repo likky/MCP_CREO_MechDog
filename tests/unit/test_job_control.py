@@ -276,7 +276,13 @@ class StallWatchdogTests(unittest.TestCase):
         self.assertEqual(self.manifest["stall_watchdog"]["budget_seconds"], 2)
 
     def test_the_runner_uses_the_watchdog(self):
-        source = Path(general.__file__).read_text(encoding="utf-8")
+        source = (
+            Path(general.__file__).read_text(encoding="utf-8")
+            + "\n"
+            + (Path(general.__file__).parent / "generic_parts" / "job_runner.py").read_text(
+                encoding="utf-8"
+            )
+        )
         self.assertIn("returncode = _run_worker_with_watchdog(", source)
         self.assertIn("except WorkerStalled as exc:", source)
 

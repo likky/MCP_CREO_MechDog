@@ -191,7 +191,9 @@ class NativeTreeContractTests(unittest.TestCase):
     def setUpClass(cls):
         source = read_native("generic.cpp")
         start = source.index("J generic_round(")
-        end = source.index("J generic_shell(", start)
+        end = source.find("J generic_shell(", start)
+        if end == -1:
+            end = len(source)
         cls.source = source[start:end]
 
     def test_d1_d2_uses_the_verified_enum_reference_and_two_legs(self):

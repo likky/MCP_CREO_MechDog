@@ -74,6 +74,23 @@ _ROOT_SHIM_SOURCES = (
     "capabilities.py",
     "tools/generate_constants.py",
     "examples/product_rules/box_frame.json",
+    "native/inspection_units.h",
+    "native/assembly_pose.h",
+    "native/constraint_placement.h",
+    "native/planar_wall.h",
+)
+
+_NON_RUNTIME_MODULES = frozenset(
+    {
+        "backlog_counts.py",
+        "doc_links.py",
+        "release_download.py",
+        "release_integrity.py",
+        "source_provenance.py",
+        "unit_evidence.py",
+        "unit_report.py",
+        "__init__.py",
+    }
 )
 
 
@@ -85,22 +102,17 @@ def _discover_source_names(root: Path) -> tuple[str, ...]:
             found.add(rel)
     pkg_root = root / "src/creo_mechdog"
     if pkg_root.is_dir():
-        for path in pkg_root.rglob("*"):
+        for path in pkg_root.rglob("*.py"):
             if (
                 path.is_file()
                 and "__pycache__" not in path.parts
-                and path.suffix in {".py", ".json", ".md"}
+                and path.name not in _NON_RUNTIME_MODULES
             ):
                 found.add(path.relative_to(root).as_posix())
     native_root = root / "native"
     if native_root.is_dir():
-        for path in native_root.rglob("*"):
-            if not path.is_file():
-                continue
-            rel_parts = path.relative_to(native_root).parts
-            if "third_party" in rel_parts or path.name == "constants.inc":
-                continue
-            if path.suffix in {".cpp", ".h", ".hpp"}:
+        for path in native_root.glob("*.cpp"):
+            if path.is_file():
                 found.add(path.relative_to(root).as_posix())
     return tuple(sorted(found))
 

@@ -787,7 +787,11 @@ class ResultProjectionGoldenTests(unittest.TestCase):
             with self.subTest(file="native/round_per_edge.h", token=token):
                 self.assertIn(token, round_h)
 
-        selectors_cpp = _read("native/geometry_selectors.cpp")
+        selectors_cpp = (
+            _read("native/geometry_selectors.cpp")
+            + "\n"
+            + _read("native/geometry_selectors_filter.cpp")
+        )
         for token in (
             '"edge_filter"',
             '"scanned_edges"',
@@ -803,7 +807,13 @@ class ResultProjectionGoldenTests(unittest.TestCase):
             with self.subTest(file="native/geometry_selectors.cpp", token=token):
                 self.assertIn(token, selectors_cpp)
 
-        solid_cpp = _read("native/generic_solid.cpp")
+        solid_cpp = (
+            _read("native/generic_solid.cpp")
+            + "\n"
+            + _read("native/generic_redefine_body.cpp")
+            + "\n"
+            + _read("native/generic_revolve_centerline.cpp")
+        )
         for token in (
             '"material_removed_mm3"',
             '"cut_interval_mm"',
