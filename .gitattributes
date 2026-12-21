@@ -139,3 +139,9 @@ references/creo9.0.0.0-sdk/README.md text eol=lf
 references/creo10.0.0.0-sdk/README.md text eol=lf
 
 docs/validation/feedback-0.48.3-2026-11-28/originals/** -text
+
+# DEV-142: normalize Markdown and JSON to LF across checkouts while keeping
+# archived feedback originals byte-exact.
+*.md text eol=lf
+*.json text eol=lf
+docs/validation/**/originals/** -text
