@@ -4,7 +4,7 @@
   "previous_version": "0.98.0",
   "previous_release_tag": "v0.98.0",
   "previous_release_commit": "4113ce67cd385918ae66cbf37f3cf57f50ffbf6b",
-  "remote_verification": "pending",
+  "remote_verification": "verified",
   "delivery_ids": [
     "BUG-332",
     "FEAT-212",

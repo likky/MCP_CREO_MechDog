@@ -4,21 +4,39 @@
 
 ## v0.99.0
 
-### v0.99.0 发布前打包快照
+### v0.99.0 发布后核对
 
 - Release: https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.99.0
-- 远端核对状态：发布后执行，当前未验证（`remote_verification="pending"`）。
-- 计划上传四附件：`MCP_CREO_MechDog-0.99.0-source.zip`、`MCP_CREO_MechDog-0.99.0-source.zip.sha256`、`MCP_CREO_MechDog-0.99.0-seed-library.zip`、`MCP_CREO_MechDog-0.99.0-seed-library.zip.sha256`（两份 sidecar 分别为对应 ZIP 的完整 SHA256；种子包确定性 SHA256 为 `6c51ece8acaee4b60b26d70c0ef2fdb4e5e06e387a8fd47487619b81fb2cc67b`）。
+
+2026-12-21（发布时间 `2026-12-21T11:58:47Z` / 北京时间 `2026-12-21T19:58:47+08:00`；核对时间 `2026-12-21T12:00:01Z` / `2026-12-21T20:00:01+08:00`）核对 GitHub Release（Release `491140289`，非草稿、非 Pre-release；附注标签 `v0.99.0` 解引用为目标提交 `62a331685d3d6d227373c6afa4b84ff7ee7a9fdc`）：四附件与 Release 正文均已通过 `tools/check_release_assets.py --tag v0.99.0` 从远端逐个下载复核并退出码 0，输出 `v0.99.0: four assets downloaded and verified; both sidecars match; release body self-proof verified`。
+
+| 附件 | 字节数 | 远端 API SHA256 |
+| --- | ---: | --- |
+| `MCP_CREO_MechDog-0.99.0-source.zip` | 5,349,614 | `116d27961606755f4947f3c0d83dff5990dad2b2116e35fbfec1a751498a8b69` |
+| `MCP_CREO_MechDog-0.99.0-source.zip.sha256` | 101 | `5fb6ae977c9b2870e24a195fe603823103b4d929c0e3ea4d89b3b220e03e47ce` |
+| `MCP_CREO_MechDog-0.99.0-seed-library.zip` | 672,494 | `6c51ece8acaee4b60b26d70c0ef2fdb4e5e06e387a8fd47487619b81fb2cc67b` |
+| `MCP_CREO_MechDog-0.99.0-seed-library.zip.sha256` | 107 | `f5de12ed21b86ae438d3958c1f9d93843b16df5d5605d5bf5888d608f592bf89` |
+
+发布提交 `62a331685d3d6d227373c6afa4b84ff7ee7a9fdc` 上运行 `tools/dev_check.py` / `tools/test_unit.py`（单测报告 `run_id=b9b3d61b4c224168b19d1369335c3371`）共登记 5849 项，其中 14 项跳过，失败与错误均为 0；`CLEAN_TREE_SMOKE_MODULES` 5 套件解压冒烟在 `tools/package.py` 内实跑通过；Creo 10 实机 `tools/live_tests/test_v099_rover_feedback_live.py` 3/3 通过。`tools/check_release_records.py --version 0.99.0` 与 `--post-release` 均通过。
 
 ## v0.98.0
 
 ### v0.99.0
 
-### v0.99.0 发布前打包快照
+### v0.99.0 发布后核对
 
 - Release: https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.99.0
-- 远端核对状态：发布后执行，当前未验证（`remote_verification="pending"`）。
-- 计划上传四附件：`MCP_CREO_MechDog-0.99.0-source.zip`、`MCP_CREO_MechDog-0.99.0-source.zip.sha256`、`MCP_CREO_MechDog-0.99.0-seed-library.zip`、`MCP_CREO_MechDog-0.99.0-seed-library.zip.sha256`（两份 sidecar 分别为对应 ZIP 的完整 SHA256；种子包确定性 SHA256 为 `6c51ece8acaee4b60b26d70c0ef2fdb4e5e06e387a8fd47487619b81fb2cc67b`）。
+
+2026-12-21（发布时间 `2026-12-21T11:58:47Z` / 北京时间 `2026-12-21T19:58:47+08:00`；核对时间 `2026-12-21T12:00:01Z` / `2026-12-21T20:00:01+08:00`）核对 GitHub Release（Release `491140289`，非草稿、非 Pre-release；附注标签 `v0.99.0` 解引用为目标提交 `62a331685d3d6d227373c6afa4b84ff7ee7a9fdc`）：四附件与 Release 正文均已通过 `tools/check_release_assets.py --tag v0.99.0` 从远端逐个下载复核并退出码 0，输出 `v0.99.0: four assets downloaded and verified; both sidecars match; release body self-proof verified`。
+
+| 附件 | 字节数 | 远端 API SHA256 |
+| --- | ---: | --- |
+| `MCP_CREO_MechDog-0.99.0-source.zip` | 5,349,614 | `116d27961606755f4947f3c0d83dff5990dad2b2116e35fbfec1a751498a8b69` |
+| `MCP_CREO_MechDog-0.99.0-source.zip.sha256` | 101 | `5fb6ae977c9b2870e24a195fe603823103b4d929c0e3ea4d89b3b220e03e47ce` |
+| `MCP_CREO_MechDog-0.99.0-seed-library.zip` | 672,494 | `6c51ece8acaee4b60b26d70c0ef2fdb4e5e06e387a8fd47487619b81fb2cc67b` |
+| `MCP_CREO_MechDog-0.99.0-seed-library.zip.sha256` | 107 | `f5de12ed21b86ae438d3958c1f9d93843b16df5d5605d5bf5888d608f592bf89` |
+
+发布提交 `62a331685d3d6d227373c6afa4b84ff7ee7a9fdc` 上运行 `tools/dev_check.py` / `tools/test_unit.py`（单测报告 `run_id=b9b3d61b4c224168b19d1369335c3371`）共登记 5849 项，其中 14 项跳过，失败与错误均为 0；`CLEAN_TREE_SMOKE_MODULES` 5 套件解压冒烟在 `tools/package.py` 内实跑通过；Creo 10 实机 `tools/live_tests/test_v099_rover_feedback_live.py` 3/3 通过。`tools/check_release_records.py --version 0.99.0` 与 `--post-release` 均通过。
 
 ## v0.98.0 发布后核对
 
