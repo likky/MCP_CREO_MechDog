@@ -1,8 +1,8 @@
 // Zero-material cut diagnostics and failure summary builder (extracted from generic_solid.cpp).
 #pragma once
 
-static bool material_interval_along_normal(const V &origin, const V &normal, double &lo, double &hi,
-                                           ProError &outline_code);
+bool material_interval_along_normal(const V &origin, const V &normal, double &lo, double &hi,
+                                    ProError &outline_code);
 
 static J cut_geometry_context(const J &op, bool revolve, int direction_sign, double before_volume,
                               double after_volume, double removed, double threshold,

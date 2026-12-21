@@ -23,7 +23,7 @@
 #include "constraint_compare.h"
 #include "preview.h"
 #include "inspection_sidecar.h"
-#include "stl_export.h"
+struct StlExportOptions;
 #include "component_transform.h"
 #include <ProSelbuffer.h>
 #include <ProMenu.h>
@@ -371,3 +371,21 @@ bool bend_line_edge_geometry(const J &curve_ref, double tolerance, J &edge_geome
                              std::string &problem);
 void bend_height_route_to_flange(const J &op, const J &bend_curves, double angle, double radius);
 J reload_assembly_components(const J &op);
+
+// DEV-142 split cross-TU declarations
+const char *round_surface_type_name(ProSrftype t);
+const char *round_feat_status_name(ProFeatStatus st);
+J diagnose_full_round_reference(const J &ref_obj, double mm_scale);
+J collect_created_surface_metrics(ProFeature &f, double mm_scale, bool is_chamfer);
+J measure_g2_round_verification(ProFeature &f, double mm_scale);
+double ensure_revolve_sketch_centerline(const J &op, ProFeature &sketch_f);
+bool selector_edge_on_faces(const J &selector, const J &edge);
+double selector_edge_length(const J &edge, double mm_scale);
+double selector_vector_norm(const V &value);
+V selector_cross(const V &first, const V &second);
+double selector_axis_distance(const V &point, const V &origin, const V &axis);
+double selector_component_error(const V &actual, const V &expected);
+std::string selector_id_list(const std::vector<int> &ids);
+double selector_arc_distance(const J &arc, const V &point, double mm_scale);
+bool material_interval_along_normal(const V &origin, const V &normal, double &lo, double &hi,
+                                    ProError &code);

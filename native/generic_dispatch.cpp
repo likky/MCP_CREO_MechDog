@@ -3,6 +3,7 @@
 #include "pch.h"
 #include "generic_api.h"
 #include "generic_internal.h"
+#include "stl_export.h"
 #include "appearance.h"
 #include "surface_loft_panel.h"
 #include "panel_references_sdk.h"
