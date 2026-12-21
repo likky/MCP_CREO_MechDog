@@ -40,6 +40,16 @@ from creo_mechdog.operation_results import (
 )
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def _read_reference_syntax(root: Path) -> str:
+    parts = [(root / "docs" / "REFERENCE_SYNTAX.md").read_text(encoding="utf-8")]
+    ref_dir = root / "docs" / "reference"
+    if ref_dir.is_dir():
+        parts.extend(p.read_text(encoding="utf-8") for p in sorted(ref_dir.glob("*.md")))
+    return "\n\n".join(parts)
+
+
 NATIVE = ROOT / "native" / "surface_group.cpp"
 HARNESS = ROOT / "tests" / "native" / "test_surface_group_open_edges.cpp"
 
@@ -343,7 +353,7 @@ class OpenEdgeRecordPublicTextTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("not live-verified", limits)
 
     def test_reference_syntax_points_quilt_edges_at_the_measurement(self):
-        text = (ROOT / "docs" / "REFERENCE_SYNTAX.md").read_text(encoding="utf-8")
+        text = _read_reference_syntax(ROOT)
         self.assertIn("creo_measure_surface_group", text)
         self.assertIn("group.open_edge_records", text)
         self.assertNotIn("quilt 边目前没有公开的 ID 发现通道", text)

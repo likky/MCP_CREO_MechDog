@@ -13,6 +13,16 @@ from creo_mechdog.schema import validate_operations
 from tools.native_code import read_native, read_server
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def _read_reference_syntax(root: Path) -> str:
+    parts = [(root / "docs" / "REFERENCE_SYNTAX.md").read_text(encoding="utf-8")]
+    ref_dir = root / "docs" / "reference"
+    if ref_dir.is_dir():
+        parts.extend(p.read_text(encoding="utf-8") for p in sorted(ref_dir.glob("*.md")))
+    return "\n\n".join(parts)
+
+
 NATIVE = ROOT / "native" / "edge_nearest.cpp"
 GENERIC = ROOT / "native" / "generic.cpp"
 SERVER = ROOT / "src" / "creo_mechdog" / "server.py"
@@ -280,7 +290,7 @@ class EdgeNearestRegistrationTests(unittest.TestCase):
 
     def test_reference_syntax_names_the_point_parameter(self):
         # Reported on review: the signature line said point_mm; the tool takes point.
-        text = (ROOT / "docs" / "REFERENCE_SYNTAX.md").read_text(encoding="utf-8")
+        text = _read_reference_syntax(ROOT)
         self.assertIn("creo_measure_edge_nearest(model_id, point, edges=None", text)
         self.assertNotIn("creo_measure_edge_nearest(model_id, point_mm", text)
 

@@ -22,6 +22,16 @@ from creo_mechdog.capabilities import families
 from tools.native_code import read_server
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def _read_reference_syntax(root: Path) -> str:
+    parts = [(root / "docs" / "REFERENCE_SYNTAX.md").read_text(encoding="utf-8")]
+    ref_dir = root / "docs" / "reference"
+    if ref_dir.is_dir():
+        parts.extend(p.read_text(encoding="utf-8") for p in sorted(ref_dir.glob("*.md")))
+    return "\n\n".join(parts)
+
+
 NATIVE = ROOT / "native"
 
 RETIRED_ADVICE = (
@@ -64,7 +74,7 @@ class PublicBoundaryWording(unittest.TestCase):
 
     def setUp(self):
         self.server = read_server()
-        self.syntax = (ROOT / "docs" / "REFERENCE_SYNTAX.md").read_text(encoding="utf-8")
+        self.syntax = _read_reference_syntax(ROOT)
         self.compatibility = (ROOT / "docs" / "COMPATIBILITY.md").read_text(encoding="utf-8")
 
     def test_capability_limits_withdraw_the_batch_advice(self):

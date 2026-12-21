@@ -21,6 +21,14 @@ from tools.native_code import read_capabilities, read_native
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def _read_reference_syntax(root: Path) -> str:
+    parts = [(root / "docs" / "REFERENCE_SYNTAX.md").read_text(encoding="utf-8")]
+    ref_dir = root / "docs" / "reference"
+    if ref_dir.is_dir():
+        parts.extend(p.read_text(encoding="utf-8") for p in sorted(ref_dir.glob("*.md")))
+    return "\n\n".join(parts)
+
+
 def cap_entity(name: str, left: bool) -> dict:
     points = [[0, -460], [60, -460], [181, -469], [54, -660], [0, -660]]
     if not left:
@@ -178,7 +186,7 @@ class ClosureVolumeStateTests(unittest.TestCase):
 
 class DocumentationContractTests(unittest.TestCase):
     def test_reference_syntax_documents_all_five_items(self):
-        text = (ROOT / "docs" / "REFERENCE_SYNTAX.md").read_text(encoding="utf-8")
+        text = _read_reference_syntax(ROOT)
         for phrase in (
             "零匹配边选择器的诊断范围（DEV-098）",
             "quilt closure 的三种含义（DEV-098）",
@@ -250,7 +258,7 @@ class NearestEdgeDiagnosticTests(unittest.TestCase):
         self.assertIn("geometry_selector_diagnostic", OPERATION_KEYS)
         caps = read_capabilities()
         self.assertIn("geometry_selector_diagnostic.nearest_edges", caps)
-        text = (ROOT / "docs" / "REFERENCE_SYNTAX.md").read_text(encoding="utf-8")
+        text = _read_reference_syntax(ROOT)
         self.assertIn("geometry_selector_diagnostic.nearest_edges", text)
         self.assertIn("geometry_selector_diagnostic.nearest_surfaces", text)
 

@@ -23,37 +23,37 @@ def _support_status() -> dict[str, Any]:
 
 def _capabilities_payload(tool_entries: list[dict[str, Any]]) -> dict[str, Any]:
     local_evidence = bridge.ROOT / "build/capability_evidence.json"
-    evidence = (
-        local_evidence
+    summary_path = bridge.ROOT / "src/creo_mechdog/contracts/evidence_summary.json"
+    summary_doc = bridge.read_json(summary_path) if summary_path.is_file() else {}
+    suites = summary_doc.get("suites") if isinstance(summary_doc, dict) else {}
+    if not isinstance(suites, dict):
+        suites = {}
+    historical = (
+        bridge.read_json(local_evidence)
         if local_evidence.is_file()
-        else bridge.ROOT / "docs/validation_development.json"
+        else suites.get(
+            "historical_features", {"status": "No historical feature summary installed"}
+        )
     )
-    verified = bridge.read_json(evidence) if evidence.is_file() else {}
-    if not verified:
-        verified = {"status": "No historical feature summary installed"}
-    loft_evidence = bridge.ROOT / "docs/validation_loft_seed.json"
-    smooth_evidence = bridge.ROOT / "docs/validation_loft_smooth.json"
-    multisection_evidence = bridge.ROOT / "docs/validation_multisection.json"
-    portable_evidence = bridge.ROOT / "docs/validation_portable_modeling.json"
-    increment_evidence = bridge.ROOT / "docs/validation_increment_025.json"
     verified = {
-        "scope": "v0.2.5 selected-item acceptance is separate from historical feature suites; full Creo coverage is not claimed",
-        "portable_modeling": bridge.read_json(portable_evidence)
-        if portable_evidence.is_file()
-        else {"status": "No portable modeling summary yet"},
-        "development_025": bridge.read_json(increment_evidence)
-        if increment_evidence.is_file()
-        else {"status": "No v0.2.5 acceptance summary installed"},
-        "historical_features": verified,
-        "loft_seed": bridge.read_json(loft_evidence)
-        if loft_evidence.is_file()
-        else {"status": "No loft integration summary yet"},
-        "loft_smooth": bridge.read_json(smooth_evidence)
-        if smooth_evidence.is_file()
-        else {"status": "No smooth Blend integration summary yet"},
-        "loft_multisection": bridge.read_json(multisection_evidence)
-        if multisection_evidence.is_file()
-        else {"status": "No multisection Blend integration summary yet"},
+        "scope": summary_doc.get(
+            "scope",
+            "v0.2.5 selected-item acceptance is separate from historical feature suites; full Creo coverage is not claimed",
+        ),
+        "portable_modeling": suites.get(
+            "portable_modeling", {"status": "No portable modeling summary yet"}
+        ),
+        "development_025": suites.get(
+            "development_025", {"status": "No v0.2.5 acceptance summary installed"}
+        ),
+        "historical_features": historical,
+        "loft_seed": suites.get("loft_seed", {"status": "No loft integration summary yet"}),
+        "loft_smooth": suites.get(
+            "loft_smooth", {"status": "No smooth Blend integration summary yet"}
+        ),
+        "loft_multisection": suites.get(
+            "loft_multisection", {"status": "No multisection Blend integration summary yet"}
+        ),
     }
     artifacts = _facade.callback_setup_status(bridge.ROOT / "build")
     tool_profile, tool_profile_source = (

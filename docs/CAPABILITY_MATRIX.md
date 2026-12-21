@@ -62,7 +62,7 @@
 
 ## 5. 曲面、放样与种子库
 
-- **核心能力与代表工具**：12 枚免常驻回调混合种子库（`creo_list_seeds`、`creo_new_loft_part`：直线 2–6 截面 / 平滑 2–8 截面，支持 XZ/YZ/XY 平面新建并追加实体特征）；常驻回调就绪时支持 `creo_loft`、`creo_surface_loft`、`creo_quilt_merge`、`creo_surface_round`、`creo_solidify`、`creo_new_airfoil_blade`、`creo_measure_surface_curvature` 及[配方索引](../templates/recipes/)。
+- **核心能力与代表工具**：12 枚免常驻回调混合种子库（`creo_list_seeds`、`creo_new_loft_part`：直线 2–6 截面 / 平滑 2–8 截面，支持 XZ/YZ/XY 平面新建并追加实体特征）；常驻回调就绪时支持 `creo_loft`、`creo_surface_loft`、`creo_quilt_merge`、`creo_surface_round`、`creo_solidify`、`creo_new_airfoil_blade`、`creo_measure_surface_curvature` 及[配方索引](../src/creo_mechdog/recipes/)。
 - **已知边界**：`creo_new_loft_part` 仅用于新建放样起点零件（不可向已有零件插入新放样特征），已有零件内插放样需要 Creo 辅助应用程序面板处于 `ready`。
 - **黑盒回归（`s20`、`s29`、`s45`）**：
   - `s20_new_loft_part_yz_and_append_extrude`、`s29_seeds_12_and_missing_combo_rejection`、`s45_spatial_curve_from_points_and_edge_inspect`。

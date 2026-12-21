@@ -18,6 +18,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 .venv/Scripts/python.exe -m unittest discover -s tests -p test_job_query.py  # 根 tests/ 的历史用例（tests/ 本身不是包）
 .venv/Scripts/python.exe tools/check_native_layout.py                        # 原生布局门禁：翻译单元、行数上限、身份清单
 .venv/Scripts/python.exe tools/check_doc_links.py                            # 改了文档或台账后运行
+.venv/Scripts/python.exe tools/check_doc_drift.py                            # 检查文档/配方/skill 中的 op 是否与 schema 漂移
 .venv/Scripts/python.exe tools/check_backlog_counts.py                       # 台账 ID 计数
 .venv/Scripts/python.exe tools/test_mcp.py --offline                         # MCP 契约离线回归（dev_check 已含，单独跑用于定位）
 .venv/Scripts/python.exe tools/mcp_gate.py                                   # 几何回归与分阶段测速门禁，默认离线；实机加 --live --confirm-session-usable
@@ -53,13 +54,13 @@ MCP_CREO_MechDog 是只跑在 Windows 上的 stdio MCP 服务。Python 负责校
 - `creo_mechdog/bridge.py` 和 `creo_mechdog/server.py` 是门面：实现按域拆在 `bridge_parts/`、`server_parts/`，导入时绑定回门面（`bridge.<name>` 会注入 `runtime()`）。单测用 `patch.object(bridge, "<name>")`、`patch.object(server, "<name>")` 打桩，新逻辑要挂在这两个门面上，不要另起一套调度、锁或注册表。
 - MCP 工具函数在 `server_parts/tools_*.py`，由 `server_parts/registry.py` 按固定顺序注册，保证 `list_tools()` 的名称和顺序稳定。只有需要独立的公开工具时才在这里加薄包装。
 - `capabilities.py` 是操作登记与限制的唯一来源（`REGISTERED_OPERATIONS`、`UNAVAILABLE_OPERATIONS`、`WORKER_CONDITIONAL_OPERATIONS`）；`schema.py` 汇总 `schemas/` 里的 Pydantic 操作模型，`Operation` 联合类型决定计划里能出现哪些 `op`。`creo_capabilities` 对外展示的能力族页面在 `capabilities_parts/families_*.py`，由 `capabilities.families()` 合并。
-- `server.py` 的 `_SOURCE_NAMES` 列出计入服务运行身份的源码文件，它们的指纹用于报告源码漂移。新增参与运行的文件要登记，否则它的改动不会被报告；`native/` 下的 `.cpp` 漏登记还会让 `tests/unit/test_native_layout_gate.py` 直接失败。
+- `server.py` 的 `_SOURCE_NAMES` 与 `bridge_parts/native_build.py` 的 `NATIVE_TUS` 已改为基于目录约定自动发现（DEV-142），新增参与运行的 `.py`/`.cpp`/`.h` 或配方文件无需手工登记清单。
 
 ### 原生执行器
 
-- `creo_worker.exe` 由 `bridge_parts/native_build.py` 里 `NATIVE_TUS` 列出的独立翻译单元链接而成，共用预编译头 `native/pch.h`；`.cpp` 之间不互相 `#include`。`blend_sync.cpp` 和 `blend_loader.cpp` 不进执行器，各自编成回调 DLL。
-- 操作分派在 `native/generic_dispatch.cpp`，是按 `kind == "<op>"` 展开的 if/else 链。跨翻译单元共享的声明放 `worker_core.h`、`generic_api.h`、`generic_internal.h`，其余 helper 保持内部链接。
-- `tools/check_native_layout.py`（单测会跑）要求每个 `.cpp` 列入 `NATIVE_TUS` 和 `server._SOURCE_NAMES`，`generic.cpp` 不超过 1500 行、其他 `.cpp` 不超过 2000 行。`generic_sketch.cpp`、`generic_round.cpp`、`generic_solid.cpp`、`geometry_selectors.cpp` 都已贴近上限，加功能前先看行数，放不下就按领域拆成新的 `.cpp`。
+- `creo_worker.exe` 由 `bridge_parts/native_build.py` 自动发现的独立翻译单元（`native/*.cpp` 排除 `pch.cpp`/`blend_sync.cpp`/`blend_loader.cpp`）链接而成，共用预编译头 `native/pch.h`；`.cpp` 之间不互相 `#include`。`blend_sync.cpp` 和 `blend_loader.cpp` 不进执行器，各自编成回调 DLL。
+- 操作分派在 `native/generic_dispatch.cpp`，跨翻译单元共享的声明放 `worker_core.h`、`generic_api.h`、`generic_internal.h`，其余 helper 保持内部链接。
+- `tools/check_native_layout.py`（单测会跑）约束 `generic.cpp` 不超过 1500 行、其他 `.cpp` 不超过 2000 行；新增功能尽量保持单个 TU 在 1500 行以内。
 - 手写代码 include 旧版 SDK 可能缺失的头文件（如 Creo 10 没有的 `Probbl.h`）时，必须用 `__has_include` 或 `MECHDOG_HAS_*` 宏门控，`tests/unit/test_native_header_gate.py` 会逐个翻译单元检查。`native/constants.inc` 是生成物，首次 `bridge.py build` 之前不存在。
 
 ### 新增或扩展一个建模操作
@@ -87,10 +88,8 @@ MCP_CREO_MechDog 是只跑在 Windows 上的 stdio MCP 服务。Python 负责校
 
 ### 文档清理约束
 
-裁剪与归档规则在 [docs/README.md](docs/README.md)；删除旧文档前先打 `archive/pre-docs-cleanup-v<版本>` 标签并推送。门禁和单测不会提示的几条约束：
+裁剪与归档规则在 [docs/README.md](docs/README.md)；删除旧文档前先打 `archive/pre-docs-cleanup-v<版本>` 标签并推送。
 
-- 工作卡不能单独删，主台账的行链接着全部卡片。压缩卡片时前 12 行必须保留 `分类：` 行，其粗体状态词的状态类要与主台账一致；本次发布交付的卡片，前 12 行还要出现版本号。发布门禁按这些规则读卡片。
-- 删改章节前先查入站锚点（`work-items/<ID>.md#…`、`REFERENCE_SYNTAX.md#…`），被引用的锚点用 `<a id="…"></a>` 原地保留。`tests/unit/test_doc_links.py` 还钉着 `BACKLOG.md` 的 4 条“近期动态”条目和 4 个 HTML 锚点。
-- 有单测逐句断言的文档：`G5-NATIVE-CONTRACT.md`（45 个必需标记）、`REFERENCE_SYNTAX.md`、`COMPATIBILITY.md`、`DEV-074-HANDOFF.md`。改完至少跑 `tests.unit.test_doc_links`、`test_g5_native_contract`、`test_dev098_diagnostics`、`test_feedback1210_fixes`、`test_transform_selection_diagnostics`。
-- 用脚本改写时保留每个文件、每一行原有的行尾：仓库里有少量文件以 CRLF 或混合行尾存储且 git 不做转换（如 `lessons.md`、`LOFT_SEED.md`、`SEED_LIBRARY.md`），整体归一化会把行尾变化原样提交，产生整文件 diff；其余文本文件入库时是 LF。
-- `seed_library/` 里的说明属于哈希锁定的分发产物，改动会改变种子包摘要，只能随发版重打包。
+- 删改章节前先查入站锚点，`tools/check_doc_links.py` 守卫全部活跃文档链接与锚点；`tools/check_doc_drift.py` 守卫文档/配方/skill 中的 `"op"` 名称与代码一致。
+- 语法参考已按域拆至 `docs/reference/*.md`，配方唯一数据源为 `src/creo_mechdog/recipes/`；Markdown 与 JSON 行尾已通过 `.gitattributes` 统一为 LF（`seed_library/` 与 `docs/validation/**/originals/` 除外）。
+- `seed_library/` 属于哈希锁定的分发产物，改动会改变种子包摘要，只能随发版重打包。

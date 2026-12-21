@@ -20,6 +20,14 @@ from tools.native_code import read_capabilities
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def _read_reference_syntax(root: Path) -> str:
+    parts = [(root / "docs" / "REFERENCE_SYNTAX.md").read_text(encoding="utf-8")]
+    ref_dir = root / "docs" / "reference"
+    if ref_dir.is_dir():
+        parts.extend(p.read_text(encoding="utf-8") for p in sorted(ref_dir.glob("*.md")))
+    return "\n\n".join(parts)
+
+
 class DraftNeutralPlaneExampleTests(unittest.TestCase):
     def test_capability_example_uses_the_geometric_plane_form(self):
         tools = reference_capabilities()["by_tool"]
@@ -85,7 +93,7 @@ class QuiltMergeReferenceGuidanceTests(unittest.TestCase):
         self.assertIn("ProFeatureGeomitemVisit -4", flat)
 
     def test_reference_syntax_documents_the_result_quilt_rules(self):
-        text = (ROOT / "docs/REFERENCE_SYNTAX.md").read_text(encoding="utf-8")
+        text = _read_reference_syntax(ROOT)
         flat = " ".join(text.split())
         self.assertIn("可由特征标签重新引用", flat)
         self.assertIn("继续引用**原始 target**", flat)
@@ -94,7 +102,11 @@ class QuiltMergeReferenceGuidanceTests(unittest.TestCase):
 
 class AmbiguousSessionMessageTests(unittest.TestCase):
     def test_message_names_both_recovery_paths_and_the_restart(self):
-        text = (ROOT / "src/creo_mechdog/creo_startup.py").read_text(encoding="utf-8")
+        text = (
+            (ROOT / "src/creo_mechdog/creo_startup.py").read_text(encoding="utf-8")
+            + "\n"
+            + (ROOT / "src/creo_mechdog/startup_parts/runner_mixin.py").read_text(encoding="utf-8")
+        )
         start = text.index('native.get("connection_state") == "ambiguous"')
         # Drop the seam between adjacent literals so a sentence that wraps in
         # source can still be asserted as the caller will read it.
@@ -120,7 +132,11 @@ class AmbiguousSessionMessageTests(unittest.TestCase):
         # The report's dead end was "edit config.json and retry" against a
         # service that had already loaded the value. Settings.load() must stay
         # a read of bridge.config(), not a cached snapshot.
-        source = (ROOT / "src/creo_mechdog/creo_startup.py").read_text(encoding="utf-8")
+        source = (
+            (ROOT / "src/creo_mechdog/creo_startup.py").read_text(encoding="utf-8")
+            + "\n"
+            + (ROOT / "src/creo_mechdog/startup_parts/runner_mixin.py").read_text(encoding="utf-8")
+        )
         self.assertIn("value = bridge.config()", source)
         self.assertTrue(hasattr(creo_startup.Settings, "load"))
 

@@ -29,6 +29,16 @@ from creo_mechdog.schema import RoundOp, validate_operations
 from tools.native_code import read_native
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def _read_reference_syntax(root: Path) -> str:
+    parts = [(root / "docs" / "REFERENCE_SYNTAX.md").read_text(encoding="utf-8")]
+    ref_dir = root / "docs" / "reference"
+    if ref_dir.is_dir():
+        parts.extend(p.read_text(encoding="utf-8") for p in sorted(ref_dir.glob("*.md")))
+    return "\n\n".join(parts)
+
+
 EDGE = {"kind": "edge", "id": 7}
 EDGE2 = {"kind": "edge", "id": 8}
 FACE = {"kind": "surface", "id": 11}
@@ -590,7 +600,7 @@ class DocumentationTests(unittest.TestCase):
         self.assertIn("cut_scope_multi_body", data["syntax"])
 
     def test_reference_syntax_document_mentions_the_new_contracts(self):
-        text = (ROOT / "docs" / "REFERENCE_SYNTAX.md").read_text(encoding="utf-8")
+        text = _read_reference_syntax(ROOT)
         for token in (
             'surface_type="full_round"',
             'circle_policy:"largest_arc"',

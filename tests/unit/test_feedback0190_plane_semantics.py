@@ -9,6 +9,16 @@ import server
 from creo_mechdog.schema import SketchOp
 
 REPO = Path(__file__).resolve().parents[2]
+
+
+def _read_reference_syntax(root: Path) -> str:
+    parts = [(root / "docs" / "REFERENCE_SYNTAX.md").read_text(encoding="utf-8")]
+    ref_dir = root / "docs" / "reference"
+    if ref_dir.is_dir():
+        parts.extend(p.read_text(encoding="utf-8") for p in sorted(ref_dir.glob("*.md")))
+    return "\n\n".join(parts)
+
+
 REFERENCE = REPO / "docs" / "REFERENCE_SYNTAX.md"
 
 
@@ -25,7 +35,7 @@ class PlaneSemanticsTests(unittest.TestCase):
             self.assertIn(term, doc)
 
     def test_reference_syntax_table_states_xz_negative_y(self):
-        text = REFERENCE.read_text(encoding="utf-8")
+        text = _read_reference_syntax(REPO)
         for term in (
             "[0, 0, offset]",
             "[offset, 0, 0]",

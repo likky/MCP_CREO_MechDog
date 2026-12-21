@@ -17,65 +17,26 @@ from pathlib import Path
 
 from creo_mechdog.bridge_runtime import BridgeRuntime
 
-#: DEV-004: the worker binary is linked from these independent translation units.
-NATIVE_TUS = (
-    "geometry.cpp",
-    "generic.cpp",
-    "generic_inspection.cpp",
-    "generic_refs.cpp",
-    "generic_sketch.cpp",
-    "generic_sketch_diagnostics.cpp",
-    "generic_solid.cpp",
-    "generic_redefine_body.cpp",
-    "generic_revolve_centerline.cpp",
-    "generic_hole.cpp",
-    "generic_round.cpp",
-    "generic_round_diagnostics.cpp",
-    "generic_shell_export.cpp",
-    "generic_pattern.cpp",
-    "generic_dispatch.cpp",
-    "generic_verify.cpp",
-    "generic_session.cpp",
-    "generic_run.cpp",
-    "geometry_selectors.cpp",
-    "geometry_selectors_filter.cpp",
-    "semantic_geom_resolver.cpp",
-    "sketch_coordinates.cpp",
-    "sketch_solver.cpp",
-    "mirror_draft_sweep.cpp",
-    "smt_wall_bend.cpp",
-    "smt_flange.cpp",
-    "assembly_constraints.cpp",
-    "sheetmetal_candidates.cpp",
-    "surfaces.cpp",
-    "surface_trim.cpp",
-    "surface_group.cpp",
-    "surface_curvature.cpp",
-    "surface_quality.cpp",
-    "spatial_curve.cpp",
-    "edge_nearest.cpp",
-    "point_probe.cpp",
-    "surface_loft.cpp",
-    "surface_round.cpp",
-    "surface_boundary_fill.cpp",
-    "quilt_merge.cpp",
-    "project_curve.cpp",
-    "import_geometry.cpp",
-    "udf.cpp",
-    "loft_mode.cpp",
-    "loft_seed.cpp",
-    "blend_create.cpp",
-    "sketch_edit.cpp",
-    "planar_wall.cpp",
-    "base_flange.cpp",
-    "placement.cpp",
-    "linear_pattern.cpp",
-    "feature_state.cpp",
-    "operation_guard.cpp",
-    "worker_daemon.cpp",
-    "drawing.cpp",
-    "worker.cpp",
-)
+#: Native implementation files compiled outside the worker link (PCH + callback DLLs).
+NON_WORKER_TUS: frozenset[str] = frozenset({"pch.cpp", "blend_sync.cpp", "blend_loader.cpp"})
+
+
+def discover_native_tus(root: Path | None = None) -> tuple[str, ...]:
+    """DEV-142: auto-discover worker translation units from ``native/*.cpp``."""
+    base = (root or Path(__file__).resolve().parents[3]) / "native"
+    if not base.is_dir():
+        return ()
+    return tuple(
+        sorted(
+            path.name
+            for path in base.glob("*.cpp")
+            if path.is_file() and path.name not in NON_WORKER_TUS
+        )
+    )
+
+
+#: DEV-004 / DEV-142: worker translation units discovered from disk in deterministic order.
+NATIVE_TUS: tuple[str, ...] = discover_native_tus()
 #: Flags shared by every worker TU and by the precompiled header build.
 NATIVE_BUILD_FLAGS = (
     "/nologo /MD /EHsc /std:c++17 /utf-8 /bigobj /W3 /we4552 "

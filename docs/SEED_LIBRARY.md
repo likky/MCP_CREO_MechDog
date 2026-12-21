@@ -21,7 +21,7 @@
 | seven_smooth | 7 | smooth / 平滑 | 115 |
 | eight_smooth | 8 | smooth / 平滑 | 126 |
 
-早期实机验收保留原环境与日期：两截面直线和平滑的方形、圆、三角形以及五截面平滑方形和 NACA 0012 样条翼型通过原生特征、参数修改、保存擦除重载验证。证据摘要见 [直线](validation_loft_seed.json)、[平滑](validation_loft_smooth.json)、[多截面](validation_multisection.json)；逐项证据在 `seed_library/validation/`。本机测试环境为 Creo 10.0.0.0，其他安装仍需验证；新增种子通过真实 MCP 重绑定、参数修改、实体截面核对、保存重载、失败回滚及数量/模式拒绝验收。2～20 的接口数量范围不代表所有数量均已实测。
+早期实机验收保留原环境与日期：两截面直线和平滑的方形、圆、三角形以及五截面平滑方形和 NACA 0012 样条翼型通过原生特征、参数修改、保存擦除重载验证。证据摘要见 `src/creo_mechdog/contracts/evidence_summary.json`（历史原件归档于 `archive/pre-docs-cleanup-v0.96.1`）；逐项证据在 `seed_library/validation/`。本机测试环境为 Creo 10.0.0.0，其他安装仍需验证；新增种子通过真实 MCP 重绑定、参数修改、实体截面核对、保存重载、失败回滚及数量/模式拒绝验收。2～20 的接口数量范围不代表所有数量均已实测。
 
 ## 来源、生产版本与加载兼容性（2026-10-25，FEAT-030 / BUG-034）
 

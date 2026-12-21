@@ -41,7 +41,7 @@
 | 修改方台 | 上截面 10→12 | 7840 |
 | 后续切除 | 修改后的方台扣除 Ø2、高 30 的圆柱 | 7745.752220392307 |
 
-直线和平滑分别运行上述案例；另检查故意错误断言的回滚、无效 ID 及模式不匹配。公开摘要为 [validation_loft_seed.json](validation_loft_seed.json)、[validation_loft_smooth.json](validation_loft_smooth.json)，其他模块保留历史证据，不推定完整 Creo 覆盖。
+直线和平滑分别运行上述案例；另检查故意错误断言的回滚、无效 ID 及模式不匹配。公开摘要见 `src/creo_mechdog/contracts/evidence_summary.json`（完整历史 JSON 归档于 `archive/pre-docs-cleanup-v0.96.1`），其他模块保留历史证据，不推定完整 Creo 覆盖。
 
 ```powershell
 .\.venv\Scripts\python.exe -X utf8 tools\test_loft_seed.py --seed-file 'C:\my_library\blend_seed.prt.1' --feature-id 60 --interpolation straight

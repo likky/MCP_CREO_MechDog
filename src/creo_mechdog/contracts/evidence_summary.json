@@ -1,0 +1,39 @@
+{
+  "schema_version": "creo-evidence-summary/1.0",
+  "archive_tag": "archive/pre-docs-cleanup-v0.96.1",
+  "scope": "v0.2.5 selected-item acceptance is separate from historical feature suites; full Creo coverage is not claimed",
+  "suites": {
+    "historical_features": {
+      "source_archived_at": "archive/pre-docs-cleanup-v0.96.1:docs/validation_development.json",
+      "status": "archived_historical_summary",
+      "version": "0.22"
+    },
+    "portable_modeling": {
+      "source_archived_at": "archive/pre-docs-cleanup-v0.96.1:docs/validation_portable_modeling.json",
+      "status": "passed",
+      "version": "0.2.4",
+      "date": "2026-10-11"
+    },
+    "development_025": {
+      "source_archived_at": "archive/pre-docs-cleanup-v0.96.1:docs/validation_increment_025.json",
+      "status": "accepted",
+      "version": "0.2.5",
+      "date": "2026-10-11"
+    },
+    "loft_seed": {
+      "source_archived_at": "archive/pre-docs-cleanup-v0.96.1:docs/validation_loft_seed.json",
+      "status": "archived_historical_summary",
+      "version": "0.2.4"
+    },
+    "loft_smooth": {
+      "source_archived_at": "archive/pre-docs-cleanup-v0.96.1:docs/validation_loft_smooth.json",
+      "status": "archived_historical_summary",
+      "version": "0.2.4"
+    },
+    "loft_multisection": {
+      "source_archived_at": "archive/pre-docs-cleanup-v0.96.1:docs/validation_multisection.json",
+      "status": "archived_historical_summary",
+      "version": "0.2.4"
+    }
+  }
+}

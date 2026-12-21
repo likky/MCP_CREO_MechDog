@@ -85,12 +85,26 @@ def function_local(module: Path, function: str, variable: str) -> list[str]:
     return []
 
 
+def _discovered_server_sources(root: Path) -> list[str]:
+    """Mirror server._discover_source_names(root) without importing the MCP server."""
+    native = root / "native"
+    names = [
+        path.relative_to(root).as_posix()
+        for suffix in (".cpp", ".h", ".hpp")
+        for path in native_sources(native, suffix)
+    ]
+    return sorted(names)
+
+
 def identity_lists(root: Path) -> dict[str, list[str]]:
     """Read both identity lists from source so the gate never imports the MCP server."""
+    server_path = root / "src/creo_mechdog/server.py"
+    server_names = module_constant(server_path, "_SOURCE_NAMES")
+    if not server_names and server_path.is_file():
+        if "_discover_source_names(" in server_path.read_text(encoding="utf-8"):
+            server_names = _discovered_server_sources(root)
     return {
-        "server._SOURCE_NAMES": module_constant(
-            root / "src/creo_mechdog/server.py", "_SOURCE_NAMES"
-        ),
+        "server._SOURCE_NAMES": server_names,
         "reconciliation._deployment": function_local(
             root / "src/creo_mechdog/reconciliation.py", "_deployment", "names"
         ),

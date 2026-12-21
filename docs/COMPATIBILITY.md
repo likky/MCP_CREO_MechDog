@@ -139,7 +139,7 @@
 
 | 环境 | 支持定位 | 证据与范围 | 本轮状态 |
 | --- | --- | --- | --- |
-| Windows x64 / Creo 10.0.0.0 / Python 3.12 / VS 2022 | 历史实测环境；功能按已有范围声明，后续按反馈跟进 | 历史验收见 [增量证据](validation_increment_025.json)、`capabilities.py` 中的限制 | 历史环境记录，不作为当前验收门槛 |
+| Windows x64 / Creo 10.0.0.0 / Python 3.12 / VS 2022 | 历史实测环境；功能按已有范围声明，后续按反馈跟进 | 历史验收摘要见 `src/creo_mechdog/contracts/evidence_summary.json`（完整 JSON 归档于 `archive/pre-docs-cleanup-v0.96.1`）与 `capabilities.py` 中的限制 | 历史环境记录，不作为当前验收门槛 |
 | Windows x64 / Creo 12.4.0.0 / 匹配 SDK | 已验证可用，功能按已测范围声明 | 当前开发与发布的主要实机环境；具体能力按矩阵与近期分节声明 | 按当前改动范围验收 |
 | Windows x64 / Creo 12 其他维护版本 / 匹配 SDK | 需目标机验证 | 当前成功记录限定 12.4.0.0，其他维护版本没有独立实机证据 | 未逐版验收 |
 | Windows x64 / Creo 9.0.0.0 / 匹配 Toolkit 9 | 已纳入支持/要求范围，编译探测已支持 | 常量存在/缺失夹具与安装闭环见 DEV-028；第三方 Creo 9 SDK 编译反馈保留原环境结论 | 本机无 Creo 9 SDK；建模运行时仍未验收，不外推为已通过 |
