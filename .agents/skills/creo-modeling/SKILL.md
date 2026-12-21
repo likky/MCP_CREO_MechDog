@@ -5,7 +5,7 @@ description: 调用 MCP_CREO_MechDog 工具在 Creo 中建模、改模、装配�
 
 # Creo 调用端建模
 
-面向**调用方**：只通过 MCP 工具建模，不读、不改 MCP 源码。基线版本 **0.96.0**（含 `FEAT-205` `helical_sweep(frame_mode="constant_normal_follow_axis", twist_segments=...)` 随螺旋绕轴旋转扫掠、`FEAT-206` `helical_sweep.start_direction` 与 `local_u_axis`/`local_v_axis`/`start_point_mm`/`end_point_mm` 回执、`FEAT-207` `creo-modeling` 指南补全、`BUG-328` `mirror` 支持同计划 `helical_sweep` 及以 `helical_sweep` 为 leader 的 `axis_pattern` 展开、`BUG-329` 首特征 `sweep` 自动清理 `without_material` 孤立空体；此前 0.95.0 含 `BUG-326`–`BUG-327`/`FEAT-199`–`FEAT-204`，0.94.0 含 `BUG-323`–`BUG-325`/`FEAT-195`–`FEAT-198`，0.93.0 含 `BUG-321`–`BUG-322`/`FEAT-193`–`FEAT-194`）；版本不同时先 `creo_server_info` 核对（若运行服务低于 0.91.0，则 `fields` 投影、`auto_planar_neighbor` 与精简回执尚未生效，应按旧版路径调用），参数以工具 schema、`creo_capabilities` 与 `creo_get_recipe` 为准，本 skill 只给决策顺序与经验。
+面向**调用方**：只通过 MCP 工具建模，不读、不改 MCP 源码。基线版本 **0.96.1**（含 `BUG-330` `constant_normal_follow_axis` 实体/切除内部接缝微重叠防共面与 `profile_frame_base_*`/`profile_frame_source`/`segment_overlap_mm` 回执、`FEAT-208` `creo_capabilities` 高频嵌套字段合法示例、`FEAT-209` `creo-modeling` 规则同步；此前 0.96.0 含 `FEAT-205` `helical_sweep(frame_mode="constant_normal_follow_axis", twist_segments=...)` 随螺旋绕轴旋转扫掠、`FEAT-206` `helical_sweep.start_direction` 与 `local_u_axis`/`local_v_axis`/`start_point_mm`/`end_point_mm` 回执、`FEAT-207`、`BUG-328`、`BUG-329`，0.95.0 含 `BUG-326`–`BUG-327`/`FEAT-199`–`FEAT-204`，0.94.0 含 `BUG-323`–`BUG-325`/`FEAT-195`–`FEAT-198`，0.93.0 含 `BUG-321`–`BUG-322`/`FEAT-193`–`FEAT-194`）；版本不同时先 `creo_server_info` 核对（若运行服务低于 0.91.0，则 `fields` 投影、`auto_planar_neighbor` 与精简回执尚未生效，应按旧版路径调用），参数以工具 schema、`creo_capabilities` 与 `creo_get_recipe` 为准，本 skill 只给决策顺序与经验。
 
 ## 先分模式
 

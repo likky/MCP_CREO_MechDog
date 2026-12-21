@@ -171,6 +171,17 @@
 
 发布提交 `dc986c12212d593b691cbce0583a15db614fcc83` 上运行 `tools/test_unit.py`（run_id `5cf29023dee14a4fa04d1dacb8a422ef`）共登记 5663 项，其中 14 项跳过，失败与错误均为 0；DEV-130 解压冒烟在 `tools/package.py` 内实跑（4 个 golden 快照套件从源码 ZIP 解压后通过）。`tools/check_release_records.py --version 0.86.0` 与 `--post-release` 均通过。
 
+## v0.96.1（2026-12-21，打包时点）
+
+交付 3 个条目（`BUG-330`、`FEAT-208`、`FEAT-209`；公开工具 130 / 默认 compact 20，内置种子 12 枚，无 C++ 原生变更）：基于火星车结构原型（TXT v1.5，17 零件 + 4 装配）在 `0.96.0` 上的端到端 TXT-only 实机建模反馈，修复 `helical_sweep(frame_mode="constant_normal_follow_axis")` 实体/切除多段内部接缝共面再生失败并在回执直出 `profile_frame_base_*`/`profile_frame_source`/`segment_overlap_mm`，补齐 `creo_capabilities` 高频嵌套字段最小合法示例，并同步更新 `creo-modeling` 手册。[版本说明](../release-notes/RELEASE_NOTES_0.96.1.md) · [发布记录](../validation/RELEASE-0.96.1.md)
+
+- `MCP_CREO_MechDog-0.96.1-source.zip`
+- `MCP_CREO_MechDog-0.96.1-source.zip.sha256`
+- `MCP_CREO_MechDog-0.96.1-seed-library.zip`
+- `MCP_CREO_MechDog-0.96.1-seed-library.zip.sha256`
+
+种子包 SHA256 为 `57f70cef4b69b7eaead4da46260a9a207bf3426ea22c9905d460bbc3ca049507`（种子库内容未变更，仅种子清单版本随 0.96.1 对齐），12 枚种子共 30 个文件，两次独立构包一致。源码包与种子包的摘要分别位于同名 sidecar。发布后执行，当前未验证。[GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.96.1)
+
 ## v0.96.0（2026-12-20，打包时点）
 
 交付 5 个条目（`BUG-328`、`BUG-329`、`FEAT-205`、`FEAT-206`、`FEAT-207`；公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）：基于火星车结构原型（TXT v1.5，17 零件 + 4 装配）在 `0.95.0` 上的端到端实机建模反馈，新增 `helical_sweep(frame_mode="constant_normal_follow_axis", twist_segments=...)` 随螺旋绕轴旋转扫掠、`helical_sweep.start_direction` 与局部基/起终点回执、打通同计划 `mirror` 展开 `helical_sweep` 及其 `axis_pattern` 并更新过期报错文案、首特征 `sweep` 自动清理 `without_material` 孤立空体，并同步更新 `creo-modeling` 手册。[版本说明](../release-notes/RELEASE_NOTES_0.96.0.md) · [发布记录](../validation/RELEASE-0.96.0.md)

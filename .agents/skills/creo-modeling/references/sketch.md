@@ -45,7 +45,7 @@
 - `direction="symmetric"` 的 `depth` 是**总跨度**（depth=74 即 ±37）；回执 `extrude_depth.per_side_mm` 可核对。
 - 两侧不等深：`depth` + `depth2`（仅 blind + positive/negative）。
 - **`extrude.draft_angle` 正负号约定（Creo 10 实测）**：中性面为草图平面，**正值（如 `+15`）沿拉伸方向向外张开（flare），负值（如 `-15`、`-42`）向内收窄（taper）**；落盘后可用 `creo_inspect_model(..., section="features", label=..., include_extent=true)` 立即核对局部包络。
-- **回转轮廓沿回转轴的边必须是单条直线**：把轴线边拆成两段共线线段（如 `(0,17.272)→(0,7.62)→(0,0)`）会导致 Creo 报 `unregenerated`；务必合并成 `(0,17.272)→(0,0)`（BUG-286 起提交前即以 `REVOLVE_AXIS_COLLINEAR_SPLIT` 拦截并给出合并起终点）。
+- **回转轮廓轴线与 `centerline` 首选**：新建回转草图优先直接在草图内放一条 `{"type":"centerline","name":"cl_axis","start":[...],"end":[...]}` 并省略 `revolve.axis`（避免事后用 `axis:{kind:"sketch_points",start_mm:[...],end_mm:[...]}` 往含大半径浅弧的草图里补插轴线触发 `REVOLVE_SKETCH_POINTS_DISTORTED`）；回转轮廓沿回转轴的边必须是单条直线，把轴线边拆成两段共线线段（如 `(0,17.272)→(0,7.62)→(0,0)`）会导致 Creo 报 `unregenerated`，务必合并成 `(0,17.272)→(0,0)`（BUG-286 起提交前即以 `REVOLVE_AXIS_COLLINEAR_SPLIT` 拦截并给出合并起终点）。
 - **草图 `branched` 报错优先排查重复顶点/重边**：BUG-286 起 `branched` 诊断会区分 `cause="duplicate_vertex"`（零长度自环）、`cause="duplicate_edge"`（同端点重边）与真实 `t_junction`，直接按 `hint` 删掉多余点/段即可。
 - **开放折线薄壁拉伸与圆杆扫掠（0.76.0 实测可用）**：薄壁舷墙/围板压顶可直接用开放折线草图 + `extrude(thin=厚度)`；护板外框等细长圆杆可用 `sweep` 沿闭合/开放轨迹扫掠圆截面并配合 `linear_pattern` 阵列。
 - **弧形槽 `arc_slot` 与偏移起始 `start_offset`（0.90.0 / FEAT-184）**：曲线调节槽直接用 `{"type":"arc_slot","name":...,"center":[cx,cy],"arc_radius":R,"start_angle":a0,"end_angle":a1,"dir":1,"slot_radius":r}`（自动展开为 4 段严格 G1 相切圆弧、零间隙闭合）；从草图平面沿正法向偏移后再拉伸直接传 `extrude.start_offset`（`XY:+Z`、`YZ:+X`、`XZ:-Y`、解析平面 `+n`，支持配合 `direction="symmetric"`）。

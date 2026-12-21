@@ -1,6 +1,6 @@
 # 统一开发台账（按功能域）
 
-最新正式版 **0.96.0**（2026-12-20 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。交付 `BUG-328`–`BUG-329`、`FEAT-205`–`FEAT-207`：新增 `helical_sweep(frame_mode="constant_normal_follow_axis", twist_segments=...)` 随螺旋绕轴旋转扫掠、`helical_sweep.start_direction` 与局部基/起终点回执、打通同计划 `mirror` 展开 `helical_sweep` 及其 `axis_pattern` 并更新过期报错文案、首特征 `sweep` 自动清理 `without_material` 孤立空体，并同步更新 `creo-modeling` 手册。功能能力全景见[功能能力地图](CAPABILITY_MATRIX.md)，历史归档见[完成档案](BACKLOG_COMPLETED.md)与标签 `archive/pre-feature-ledger-v0.87.1`。
+最新正式版 **0.96.1**（2026-12-21 PATCH，公开工具 130 / 默认 compact 20，内置种子 12 枚，无 C++ 原生变更）。交付 `BUG-330`、`FEAT-208`、`FEAT-209`：修复 `helical_sweep(frame_mode="constant_normal_follow_axis")` 实体/切除多段内部接缝共面再生失败并在回执直出 `profile_frame_base_*`/`profile_frame_source`/`segment_overlap_mm`，补齐 `creo_capabilities` 高频嵌套字段最小合法示例，并同步更新 `creo-modeling` 手册。功能能力全景见[功能能力地图](CAPABILITY_MATRIX.md)，历史归档见[完成档案](BACKLOG_COMPLETED.md)与标签 `archive/pre-feature-ledger-v0.87.1`。
 
 ## 使用与计数
 
@@ -80,6 +80,8 @@
 | FEAT-021 | P1 | 待规划 | 未排期 | 受控长任务安全取消契约与通道中断恢复状态机（如后续确有长操作刚需再实施）。 |
 
 ## 近期动态
+
+- 2026-12-21（v0.96.1）：发布 `v0.96.1` PATCH，交付 `BUG-330`、`FEAT-208`、`FEAT-209`（移入[完成档案](BACKLOG_COMPLETED.md)）：修复 `helical_sweep(frame_mode="constant_normal_follow_axis")` 在实体/切除多段内部接缝处因精确共面导致的布尔再生失败（`c > 0` 段自动引入 `<=0.02 mm` 轴向微小重叠，首尾端面零超界）并在回执直出 `profile_frame_base_u_axis`/`profile_frame_base_v_axis`/`profile_frame_source`/`segment_overlap_mm`；在 `creo_capabilities` 补齐 `revolve.axis`、`mirror.plane`、`datum_axis.references`、`helical_sweep.profile_frame` 最小合法示例；同步更新 `creo-modeling` 手册（`sweep.md`/`sketch.md`/`assembly.md`/`lessons.md`）。全量单测 5827 项通过，Creo 10 实机 `test_bug330_helical_profile_frame_live.py` 1/1 通过（`job_id=669dbaeaa7e64ef19da6315986ae930f`，`saved_file_reloaded_and_verified=true`）。
 
 - 2026-12-20（v0.96.0）：发布 `v0.96.0` MINOR，交付 `BUG-328`–`BUG-329`、`FEAT-205`–`FEAT-207`（移入[完成档案](BACKLOG_COMPLETED.md)）：基于火星车结构原型（TXT v1.5，17 零件 + 4 装配）0.95.0 端到端实机建模反馈并重编 `creo_worker.exe`——新增 `helical_sweep(frame_mode="constant_normal_follow_axis", twist_segments=...)` 随螺旋绕轴旋转扫掠、`helical_sweep.start_direction` 与局部基/起终点回执、修复同计划 `mirror` 展开 `helical_sweep` 及其 `axis_pattern` 并更新过期报错文案、修复首特征 `sweep` 残留 `without_material` 孤立空体，并同步更新 `creo-modeling` 手册；Creo 10 实机 `test_v096_rover_feedback_live.py` 2/2 通过。
 

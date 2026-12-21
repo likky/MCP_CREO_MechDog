@@ -828,14 +828,21 @@ def expand_helical_sweep(op: dict[str, Any]) -> list[dict[str, Any]]:
                 explicit_const_normal_dir if explicit_const_normal_dir is not None else pivot_ref
             )
             if isinstance(explicit_profile_frame, dict):
+                cn_u = [float(x) for x in explicit_profile_frame["u_axis"]]
+                cn_v = [float(x) for x in explicit_profile_frame["v_axis"]]
+                pf_source = "explicit"
                 sweep_op["profile_frame"] = explicit_profile_frame
             else:
-                cn_u, cn_v = (
-                    ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
-                    if abs(w[2]) > 0.999999
-                    else (list(u), list(v))
-                )
+                if abs(w[2]) > 0.999999:
+                    cn_u, cn_v = [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]
+                    pf_source = "world_xy_default"
+                else:
+                    cn_u, cn_v = list(u), list(v)
+                    pf_source = "local_uv_default"
                 sweep_op["profile_frame"] = {"u_axis": cn_u, "v_axis": cn_v}
+            sweep_op["helical_sweep"]["profile_frame_base_u_axis"] = [round(x, 6) for x in cn_u]
+            sweep_op["helical_sweep"]["profile_frame_base_v_axis"] = [round(x, 6) for x in cn_v]
+            sweep_op["helical_sweep"]["profile_frame_source"] = pf_source
         elif isinstance(explicit_profile_frame, dict):
             sweep_op["profile_frame"] = explicit_profile_frame
         if op.get("thin") is not None:
@@ -896,15 +903,26 @@ def expand_helical_sweep(op: dict[str, Any]) -> list[dict[str, Any]]:
         radius * (1.0 - math.cos(math.pi / max(effective_pts_per_turn, 2.0))), 6
     )
 
+    # BUG-330: for solid/cut multi-segment constant_normal_follow_axis sweeps,
+    # add a tiny axial overlap at internal chunk boundaries (c > 0) so adjacent
+    # rotated sub-sweeps are never coplanar-tangent at their seam (which can
+    # trigger Creo ProFeatStatus=6 unregenerated on boolean merge). First start
+    # (c == 0) and final end (c == chunk_count - 1) remain untouched.
+    overlap_turns = 0.0
+    if is_follow_axis and chunk_count > 1 and op.get("mode", "add") != "surface" and pitch > 0.0:
+        overlap_turns = min(0.015 * chunk_turns, 0.02 / pitch)
+
     for c, seg_c in enumerate(chunk_seg_list):
-        c_turn_start = c * chunk_turns
+        c_overlap = overlap_turns if c > 0 else 0.0
+        c_turn_start = c * chunk_turns - c_overlap
+        c_turn_span = chunk_turns + c_overlap
         c_start_rad = start_rad + hand * 2.0 * math.pi * c_turn_start
         c_h_start = pitch * c_turn_start
-        c_height = pitch * chunk_turns
+        c_height = pitch * c_turn_span
         points: list[list[float]] = []
         for i in range(seg_c + 1):
             frac = i / seg_c
-            theta = c_start_rad + hand * 2.0 * math.pi * chunk_turns * frac
+            theta = c_start_rad + hand * 2.0 * math.pi * c_turn_span * frac
             cos_t = math.cos(theta)
             sin_t = math.sin(theta)
             h = c_h_start + c_height * frac
@@ -979,12 +997,13 @@ def expand_helical_sweep(op: dict[str, Any]) -> list[dict[str, Any]]:
             if isinstance(explicit_profile_frame, dict):
                 base_u = [float(x) for x in explicit_profile_frame["u_axis"]]
                 base_v = [float(x) for x in explicit_profile_frame["v_axis"]]
+                pf_source = "explicit"
+            elif abs(w[2]) > 0.999999:
+                base_u, base_v = [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]
+                pf_source = "world_xy_default"
             else:
-                base_u, base_v = (
-                    ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
-                    if abs(w[2]) > 0.999999
-                    else (list(u), list(v))
-                )
+                base_u, base_v = list(u), list(v)
+                pf_source = "local_uv_default"
             mid_turn = (c + 0.5) * chunk_turns
             delta_theta_mid = hand * 2.0 * math.pi * mid_turn
             rot_u = _rodrigues_rotate(base_u, w, delta_theta_mid)
@@ -993,6 +1012,9 @@ def expand_helical_sweep(op: dict[str, Any]) -> list[dict[str, Any]]:
                 "u_axis": rot_u,
                 "v_axis": rot_v,
             }
+            sweep_op["helical_sweep"]["profile_frame_base_u_axis"] = [round(x, 6) for x in base_u]
+            sweep_op["helical_sweep"]["profile_frame_base_v_axis"] = [round(x, 6) for x in base_v]
+            sweep_op["helical_sweep"]["profile_frame_source"] = pf_source
             sweep_op["helical_sweep"]["twist_segment_index"] = c
             sweep_op["helical_sweep"]["twist_segment_count"] = chunk_count
             sweep_op["helical_sweep"]["twist_midpoint_deg"] = round(
@@ -1001,6 +1023,8 @@ def expand_helical_sweep(op: dict[str, Any]) -> list[dict[str, Any]]:
             sweep_op["helical_sweep"]["max_angular_deviation_deg"] = round(
                 abs(turns * 360.0) / (2.0 * chunk_count), 4
             )
+            if c_overlap > 0.0:
+                sweep_op["helical_sweep"]["segment_overlap_mm"] = round(abs(c_overlap * pitch), 6)
         elif frame_mode == "constant_normal" and (
             explicit_const_normal_dir is not None or pivot_ref is not None
         ):
@@ -1008,17 +1032,24 @@ def expand_helical_sweep(op: dict[str, Any]) -> list[dict[str, Any]]:
                 explicit_const_normal_dir if explicit_const_normal_dir is not None else pivot_ref
             )
             if isinstance(explicit_profile_frame, dict):
+                cn_u = [float(x) for x in explicit_profile_frame["u_axis"]]
+                cn_v = [float(x) for x in explicit_profile_frame["v_axis"]]
+                pf_source = "explicit"
                 sweep_op["profile_frame"] = explicit_profile_frame
             else:
-                cn_u, cn_v = (
-                    ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
-                    if abs(w[2]) > 0.999999
-                    else (list(u), list(v))
-                )
+                if abs(w[2]) > 0.999999:
+                    cn_u, cn_v = [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]
+                    pf_source = "world_xy_default"
+                else:
+                    cn_u, cn_v = list(u), list(v)
+                    pf_source = "local_uv_default"
                 sweep_op["profile_frame"] = {
                     "u_axis": cn_u,
                     "v_axis": cn_v,
                 }
+            sweep_op["helical_sweep"]["profile_frame_base_u_axis"] = [round(x, 6) for x in cn_u]
+            sweep_op["helical_sweep"]["profile_frame_base_v_axis"] = [round(x, 6) for x in cn_v]
+            sweep_op["helical_sweep"]["profile_frame_source"] = pf_source
         elif isinstance(explicit_profile_frame, dict):
             sweep_op["profile_frame"] = explicit_profile_frame
         if op.get("thin") is not None:

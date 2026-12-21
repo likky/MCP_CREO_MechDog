@@ -174,4 +174,9 @@
 - **跨多面 25° 倒角无法批处理（P07 `n23`/`n26` 60 条六角竖边）** → `FEAT-189` 新增 `distance_angle` 逐边 `angle_reference`（`sequential`）与 `angle_reference="auto_planar_neighbor"` → **已并入 round.md / features.md**
 - **`on_reference_failure="skip_failed"` 不跳过零匹配 `edge_filter`（P07 job `130ecca9…`）** → `BUG-315` 现直接跳过零匹配项并返回 `degraded=true` → **已并入 round.md**
 - **`revolve.direction` 在 `normal=[0,-1,0]` 解析平面与右手定则直觉相反（P09 job `62c67457…`）** → `positive` 沿草图平面 `+normal` 扫掠，非旋转轴右手定则 → **已并入 planes.md / features.md**
-- **`visual_check.md` 旧 Y-up `view_matrix` 示例俯/右视转置** → 0.91.0 已更正为按列排布的右/上/朝镜头矩阵（俯视 `[[1,0,0],[0,0,1],[0,-1,0]]`，右视 `[[0,0,1],[0,1,0],[-1,0,0]]`）→ **已并入 visual_check.md**
+- **`visual_check.md` 旧 Y-up `view_matrix` 示例俯/右视转置** → 0.91.0 已更正为按列排布的右/上/朝镜头矩阵（俯视 `[[1,0,0],[0,0,1],[0,-1,0]]`，右视 `[[0,0,1],[0,1,0],[-1,0,0]]`）→ **已并入 visual_check.md**
+
+## 2026-12-21 · 火星车结构原型 v1.5 · 0.96.0 17 零件 / 4 装配复建（BUG-330 / FEAT-208 / FEAT-209）
+- **`helical_sweep(frame_mode="constant_normal_follow_axis")` 未传 `profile_frame` 时默认用世界 XY 而非 `local_u/v`（P17 `rv_tyre` 外径鼓大 +0.764 mm，job `d1b428f5…`），且传显式 `profile_frame` 在 `c1` 共面接缝报 `unregenerated`（job `d1afcbe8…`）** → `BUG-330` 起多段实体/切除模式内部接缝自动加 `<=0.02 mm` 微重叠消除共面退化（首尾端面零超界），并在回执直出 `profile_frame_base_u_axis`/`profile_frame_base_v_axis`/`profile_frame_source`/`segment_overlap_mm` → **已并入 sweep.md**
+- **浅弧回转用 `axis:{kind:"sketch_points"}` 触发 `REVOLVE_SKETCH_POINTS_DISTORTED`（P14 `rv_cup` R102.3 弧漂移 0.035 mm，job `b447b43c…`）** → 新建回转草图优先直接写入 `{"type":"centerline",...}` 并省略 `revolve.axis`（job `9058646e…` 一次通过，误差 -0.0004%）→ **已并入 sketch.md**
+- **`P_root = A·P_local + T` 行主序 9 元旋转矩阵对应 `rotation_convention="column"`** → 配合 `transform_13_length_unit="mm"` + `rotation_input="orthonormalize"`，A01–A04（含 37 组件 / 5 嵌套子装配总装）质心闭合误差 `< 0.009 mm` → **已并入 assembly.md**

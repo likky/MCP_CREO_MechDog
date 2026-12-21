@@ -7,7 +7,7 @@
 - 跨软件规格书（如 SolidWorks `MathTransform.ArrayData`）给出 13 个数 `[r00,r01,r02, r10,r11,r12, r20,r21,r22, tx,ty,tz, scale]`。
 - **0.90.0 起直接传 `transform_13`**（无需手写拆矩阵脚本）：
   - 默认 `transform_13_length_unit="m"`（自动将 `tx,ty,tz` 乘以 `1000` 转为 mm）；若已是 mm 则显式传 `"mm"`。
-  - 若来源表为列主序（`p_parent = R * p_local + T`），同步传 `rotation_convention="column"`（默认 `"row"`）。
+  - 若来源表为列向量乘法（**`P_root = A · P_local + T`**，即使说明书把 3×3 矩阵 `A` 按“行主序”展开成 9 个数，只要点是右乘列向量），必须传 **`rotation_convention="column"`**（默认 `"row"` 是左乘行向量 `P_root = P_local · R + T`）；若平移单位已是 mm 须显式传 `transform_13_length_unit="mm"`。
   - 若来源表只保留 4–6 位小数（正交残差 `1e-6 ~ 1e-4`），同步传 `rotation_input="orthonormalize"`（Gram-Schmidt 清理至 `1e-16` 再过 Creo 10 的 `1e-7` 门禁）。
   - `scale`（第 13 项，下标 12）必须为 `1.0`；`transform_13` 与 `rotation`/`rotation_matrix`/非零 `translation` 互斥。
 

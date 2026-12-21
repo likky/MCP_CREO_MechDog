@@ -469,7 +469,13 @@ class RevolveOp(StrictModel):
             "-normal, 'symmetric' sweeps angle/2 on both sides."
         ),
     )
-    axis: RevolveAxis | None = None
+    axis: RevolveAxis | None = Field(
+        default=None,
+        description=(
+            "Omit for sketch centerline; or {'kind':'datum_axis_feature','label':'a'} / "
+            "{'kind':'sketch_points','start_mm':[u,v],'end_mm':[u,v]}."
+        ),
+    )
     new_body: bool = False
     thin: float | None = Field(default=None, gt=0)
     thin_side: Literal["both", "side_one", "side_two"] = Field(
@@ -1291,7 +1297,13 @@ class SweepOp(StrictModel):
     capped: bool = False
     pivot_direction: dict[str, Any] | None = None
     constant_normal_direction: dict[str, Any] | None = None
-    profile_frame: dict[str, Any] | None = None
+    profile_frame: dict[str, Any] | None = Field(
+        default=None,
+        description=(
+            "Optional {'u_axis':[dx,dy,dz],'v_axis':[dx,dy,dz]} orthogonal vectors in the "
+            "section plane to deterministically align the 2D profile axes."
+        ),
+    )
     helical_sweep: dict[str, Any] | None = None
 
     @model_validator(mode="after")
@@ -1374,7 +1386,13 @@ class HelicalSweepOp(StrictModel):
     twist_segments: Annotated[int | None, Field(default=None, ge=1, le=32)] = None
     pivot_direction: dict[str, Any] | None = None
     constant_normal_direction: dict[str, Any] | None = None
-    profile_frame: dict[str, Any] | None = None
+    profile_frame: dict[str, Any] | None = Field(
+        default=None,
+        description=(
+            "{'u_axis':[x,y,z],'v_axis':[x,y,z]} base frame. Z-axis constant_normal/_follow_axis "
+            "omits->world XY (not local_u/v)."
+        ),
+    )
     auto_chunk: bool = True
     profile: Annotated[list[Entity], Field(min_length=1, max_length=200)]
     mode: Literal["add", "cut", "surface"] = "add"

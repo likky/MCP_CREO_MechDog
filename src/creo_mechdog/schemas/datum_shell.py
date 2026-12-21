@@ -75,7 +75,17 @@ class PlaneOp(StrictModel):
 class AxisOp(StrictModel):
     op: Literal["datum_axis"]
     label: Label
-    references: Annotated[list[dict[str, Any]], Field(min_length=1, max_length=2)]
+    references: Annotated[
+        list[dict[str, Any]],
+        Field(
+            min_length=1,
+            max_length=2,
+            description=(
+                "1-2 ref dicts: [{'kind':'datum_plane','axis':'x'},"
+                "{'kind':'datum_plane','axis':'y'}] (Z axis), or cylinder/edge."
+            ),
+        ),
+    ]
 
     @model_validator(mode="after")
     def normalize_datum_plane_label_refs(self):

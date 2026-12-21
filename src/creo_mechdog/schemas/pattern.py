@@ -313,7 +313,12 @@ class PatternOp(StrictModel):
 class MirrorOp(StrictModel):
     op: Literal["mirror"]
     label: Label
-    plane: dict[str, Any]
+    plane: dict[str, Any] = Field(
+        description=(
+            "Mirror plane dict, e.g. {'kind':'datum_plane','axis':'z'} (XY) or "
+            "{'kind':'datum_feature','label':'p1'}."
+        )
+    )
     references: list[dict[str, Any]] = []
     keep_original: bool = True
 

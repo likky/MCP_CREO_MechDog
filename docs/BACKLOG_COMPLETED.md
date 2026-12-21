@@ -8,6 +8,9 @@
 
 | ID | 优先级 | 状态 | 目标版本 | 完成摘要与证据 |
 | --- | --- | --- | --- | --- |
+| BUG-330 | P0 | 已完成（0.96.1 交付） | 0.96.1 | `sketch_primitives.py` 对 `constant_normal_follow_axis` 实体/切除多段内部接缝（`c > 0`）自动引入 `<=0.02 mm` 轴向微小重叠以消除共面布尔再生失败（首尾端面零超界），并在 `helical_sweep` 回执直出 `profile_frame_base_u_axis`/`profile_frame_base_v_axis`/`profile_frame_source`/`segment_overlap_mm`；单测与 Creo 10 实机 `test_bug330_helical_profile_frame_live.py`（6 段显式 `profile_frame` + 10× 阵列 + XY 镜像）通过。 |
+| FEAT-208 | P1 | 已完成（0.96.1 交付） | 0.96.1 | 在 `schemas/solid.py`、`schemas/pattern.py`、`schemas/datum_shell.py` 补齐 `revolve.axis`、`mirror.plane`、`datum_axis.references`、`helical_sweep.profile_frame` 的精炼合法 JSON 示例（≤135 字符，compact 截断下完整可见）；单测通过。 |
+| FEAT-209 | P1 | 已完成（0.96.1 交付） | 0.96.1 | 更新 `.agents/skills/creo-modeling/` 至 `0.96.1` 基线，在 `sweep.md`/`sketch.md`/`assembly.md`/`lessons.md` 补齐 `constant_normal_follow_axis` 截面基与内部微重叠、回转草图首选 `centerline` 及 `P_root = A·P_local + T` 对应 `rotation_convention="column"` 规则；单测通过。 |
 | BUG-328 | P0 | 已完成（0.96.0 交付） | 0.96.0 | 在 `generic_bridge.py` 中将 `expand_helical_sweep_ops` 提前至 `adapt_feature_mirrors` 之前并自动重写多段 `axis_pattern`/`mirror` 引用，打通同计划 `mirror` 展开 `helical_sweep` 及其 `axis_pattern`，并更新 `plan_mirror.py` 过期报错文案；单测与 Creo 10 实机 `test_v096_rover_feedback_live.py` 通过。 |
 | BUG-329 | P1 | 已完成（0.96.0 交付） | 0.96.0 | `native/mirror_draft_sweep.cpp` 在 `sweep(mode="add", new_body=false)` 后自动调用 `ProSolidBodyDelete` 清理模板残留的 `without_material` 孤立默认空体；Creo 10 实机首特征 90° 弯头扫掠 `bodies=1, without_material=0` 通过。 |
 | FEAT-205 | P0 | 已完成（0.96.0 交付） | 0.96.0 | `helical_sweep` 新增 `frame_mode="constant_normal_follow_axis"` 与 `twist_segments`（1..32），按各段中点角绕轴旋转 `profile_frame`，端面保持平齐且将轮胎 45° 花纹径向外飘由 +0.94 mm 降至 +0.17 mm，自动兼容 `axis_pattern` 与 `mirror`；单测与 Creo 10 实机通过。 |
