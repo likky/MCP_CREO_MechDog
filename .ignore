@@ -1,0 +1,13 @@
+# Search noise exclusions for ripgrep / AI coding agents (does not affect git tracking)
+references/
+native/third_party/
+tools/live_tests/
+jobs/
+models/
+build/
+dist/
+work/
+.venv/
+.screenshots/
+docs/BACKLOG_COMPLETED.md
+docs/validation_*.json

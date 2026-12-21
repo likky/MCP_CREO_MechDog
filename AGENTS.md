@@ -11,7 +11,7 @@
 - **Toolkit 单通道**：通道忙碌时立即拒绝新提交（`isError=true`、`status="busy"`，携带 `blocking_job_id`/`blocking_model_id`/`blocking_operation` 与重试指引），不排队、不自动重试；已接受任务只轮询 `creo_get_job`。未新增队列前（参见 BUG-009）不要假设 FIFO 或容量保证。
 - **台账与能力地图**：以 [开发入口](docs/DEVELOPMENT.md) 为流程入口、[功能能力地图](docs/CAPABILITY_MATRIX.md) 为 9 大建模域能力全景、[统一台账](docs/BACKLOG.md) 为轻量活跃待办（按功能域分组）；日常小缺陷/小改进直接记一行（不强迫建独立 `docs/work-items/<ID>.md`），仅复杂跨模块任务按需使用[工作卡模板](docs/templates/WORK_ITEM.md)。Toolkit API 查证见 [中文开发指南](docs/development/CREO_TOOLKIT_GUIDE.md) 与 `.agents/skills/creo-mechdog-dev/SKILL.md`。
 - **文档规范**：历史演进与背景说明见 [GOVERNANCE_HISTORY.md](docs/development/GOVERNANCE_HISTORY.md)；文档归档与防膨胀规则见 [docs/README.md](docs/README.md)。
-- **复杂自由曲面按需路由**：遇到复杂自由曲面需求（边界混合、可变截面扫描、曲面合并实体化等）时，先按需读取 `templates/recipes/`（或 `creo://recipes/{topic}`）对应配方，或调用 `creo_capabilities(category="surface")` 获取操作参数语法与版本边界。
+- **复杂自由曲面按需路由**：遇到复杂自由曲面需求（边界混合、可变截面扫描、曲面合并实体化等）时，先按需读取 `src/creo_mechdog/recipes/`（或 `creo://recipes/{topic}` / `creo_get_recipe`）对应配方，或调用 `creo_capabilities(category="surface")` 获取操作参数语法与版本边界。
 
 ## 构建、测试与开发命令
 

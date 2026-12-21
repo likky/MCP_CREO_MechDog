@@ -159,11 +159,8 @@ class RecipeDistributionTests(unittest.TestCase):
         packaged = {path.relative_to(ROOT).as_posix() for path in pkg_tool.source_files(ROOT)}
         for topic in NEW_TOPICS:
             src = ROOT / "src/creo_mechdog/recipes" / f"{topic}.md"
-            mirror = ROOT / "templates/recipes" / f"{topic}.md"
-            self.assertTrue(mirror.is_file(), mirror)
-            self.assertEqual(mirror.read_bytes(), src.read_bytes())
+            self.assertTrue(src.is_file(), src)
             self.assertIn(f"src/creo_mechdog/recipes/{topic}.md", packaged)
-            self.assertIn(f"templates/recipes/{topic}.md", packaged)
         self.assertIn(
             ".agents/skills/creo-modeling/references/visual_check.md",
             packaged,

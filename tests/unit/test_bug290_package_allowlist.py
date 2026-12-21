@@ -23,9 +23,9 @@ class TestBug290PackageAllowlist(unittest.TestCase):
         ".agents/skills/creo-modeling/references/round.md",
         ".agents/skills/creo-modeling/references/sweep.md",
         ".agents/skills/creo-mechdog-dev/SKILL.md",
-        "templates/recipes/boundary_blend.md",
-        "templates/recipes/variable_section_sweep.md",
-        "templates/recipes/surface_merge_solidify.md",
+        "src/creo_mechdog/recipes/boundary_blend.md",
+        "src/creo_mechdog/recipes/variable_section_sweep.md",
+        "src/creo_mechdog/recipes/surface_trim_merge.md",
     )
 
     def test_source_files_include_skills_and_template_recipes(self) -> None:
