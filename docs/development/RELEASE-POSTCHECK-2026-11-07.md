@@ -2,12 +2,22 @@
 
 本文件补记 DEV-075 指出的缺口：`RELEASING.md` 第 7 步要求「发布后用 `gh release view` 或 `tools/check_release_assets.py --tag <tag>` 核对远端恰有四个附件、两个 sidecar 与对应远端 ZIP 摘要一致」。本文件仅保留当前版本及上一版本的发布后核对段落，`v0.95.0` 及更早历史核对记录永久归档在 Git 标签 `archive/pre-docs-cleanup-v0.96.1`。
 
-## v0.97.0 发布后核对
+## v0.97.0
+
+### v0.97.0 发布后核对
 
 - Release: https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.97.0
-- 计划附件：`MCP_CREO_MechDog-0.97.0-source.zip`、`MCP_CREO_MechDog-0.97.0-source.zip.sha256`、`MCP_CREO_MechDog-0.97.0-seed-library.zip`、`MCP_CREO_MechDog-0.97.0-seed-library.zip.sha256`
-- 种子包 SHA256：`2c1503ff49a37735b20c130c9036b907b662a2138466012e378d664dc44f46fb`
-- 状态：发布后执行，当前未验证（待推送 `v0.97.0` Release 并运行 `tools/check_release_assets.py --tag v0.97.0` 回填远端实测四附件 SHA256）。
+
+2026-12-21（发布时间 `2026-12-21T03:42:16Z` / 北京时间 `2026-12-21T11:42:16+08:00`；核对时间 `2026-12-21T03:43:00Z` / `2026-12-21T11:43:00+08:00`）核对 GitHub Release（Release `490671315`，非草稿、非 Pre-release；附注标签 `v0.97.0` 解引用为目标提交 `12df4fc9595b2b865a85a2dade5003e4a3e29118`）：四附件与 Release 正文均已通过 `tools/check_release_assets.py --tag v0.97.0` 从远端逐个下载复核并退出码 0，输出 `v0.97.0: four assets downloaded and verified; both sidecars match; release body self-proof verified`。
+
+| 附件 | 字节数 | 远端 API SHA256 |
+| --- | ---: | --- |
+| `MCP_CREO_MechDog-0.97.0-source.zip` | 5,316,168 | `12958d1fa21d6752bafd430446bf2eae7bf535e5b279361505003ef857be8351` |
+| `MCP_CREO_MechDog-0.97.0-source.zip.sha256` | 101 | `99e6bdb657f96753cf2a97902f0ba9a832ad19b83ecc1681f9a20bc4052ea981` |
+| `MCP_CREO_MechDog-0.97.0-seed-library.zip` | 672,494 | `2c1503ff49a37735b20c130c9036b907b662a2138466012e378d664dc44f46fb` |
+| `MCP_CREO_MechDog-0.97.0-seed-library.zip.sha256` | 107 | `5fa33fa481f05842882e4225b618dacb2fa7d56c36d6b2ad4b69330cacb7962e` |
+
+发布提交 `12df4fc9595b2b865a85a2dade5003e4a3e29118` 上运行 `tools/dev_check.py --work-item DEV-142`（单测报告 `run_id=6df80d0446a74d3eb2f7a75ae283f9cd`）共登记 5829 项，其中 14 项跳过，失败与错误均为 0；`CLEAN_TREE_SMOKE_MODULES` 5 套件解压冒烟在 `tools/package.py` 内实跑通过；Creo 10 公开 MCP 黑盒 8/8（`run_id=a2992a`）通过。`tools/check_release_records.py --version 0.97.0` 与 `--post-release` 均通过。
 
 ## v0.96.1 发布后核对
 
