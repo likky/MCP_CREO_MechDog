@@ -48,3 +48,8 @@ examples/*.prt.*
 # input: neither is source, and neither is caught by the *.lock rule above.
 toolkit-owner.lock.*.tmp
 /underwater_plan.json
+/work/
+/.screenshots/
+/dist/
+/.f*.tmp
+/traceback.log
