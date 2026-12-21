@@ -157,6 +157,25 @@ inline bool edge_surface_type_matches(int raw_type, const std::string &want) {
     return false;
 }
 
+inline bool edge_match_surface_types_distinct(const std::vector<int> &adj_types,
+                                              const std::vector<std::string> &wanted_types,
+                                              size_t want_idx, std::vector<bool> &used) {
+    if (want_idx >= wanted_types.size())
+        return true;
+    const std::string &want = wanted_types[want_idx];
+    for (size_t i = 0; i < adj_types.size(); ++i) {
+        if (used[i])
+            continue;
+        if (edge_surface_type_matches(adj_types[i], want)) {
+            used[i] = true;
+            if (edge_match_surface_types_distinct(adj_types, wanted_types, want_idx + 1, used))
+                return true;
+            used[i] = false;
+        }
+    }
+    return false;
+}
+
 inline bool edge_matches_adjacent_surface_types(const J &edge,
                                                 const std::vector<std::string> &wanted_types,
                                                 const std::map<int, int> &surface_type_by_id) {
@@ -164,21 +183,21 @@ inline bool edge_matches_adjacent_surface_types(const J &edge,
         return true;
     if (!edge.contains("adjacent_surfaces") || !edge.at("adjacent_surfaces").is_array())
         return false;
-    for (const std::string &want : wanted_types) {
-        bool found = false;
-        for (const auto &got : edge.at("adjacent_surfaces")) {
-            if (!got.is_number_integer())
-                continue;
-            auto it = surface_type_by_id.find(got.get<int>());
-            if (it != surface_type_by_id.end() && edge_surface_type_matches(it->second, want)) {
-                found = true;
-                break;
-            }
-        }
-        if (!found)
-            return false;
+    // BUG-332: match wanted_types as a multiset against distinct adjacent faces so
+    // ["cylinder", "cylinder"] strictly requires two distinct cylindrical faces
+    // instead of matching a plane+cylinder rim twice against the same cylinder.
+    std::vector<int> adj_types;
+    for (const auto &got : edge.at("adjacent_surfaces")) {
+        if (!got.is_number_integer())
+            continue;
+        auto it = surface_type_by_id.find(got.get<int>());
+        if (it != surface_type_by_id.end())
+            adj_types.push_back(it->second);
     }
-    return true;
+    if (adj_types.size() < wanted_types.size())
+        return false;
+    std::vector<bool> used(adj_types.size(), false);
+    return edge_match_surface_types_distinct(adj_types, wanted_types, 0, used);
 }
 
 // BUG-289 (N8): check whether an edge lies within optional x/y/z ranges (mm),

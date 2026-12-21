@@ -290,6 +290,9 @@ std::vector<int> expand_edge_filter_ids(const J &filter, const J &state, double 
         } else if (curve_type == "line") {
             if (!is_line)
                 continue;
+        } else if (curve_type == "spline") {
+            if (is_arc || is_line)
+                continue;
         }
         if (has_radii || has_rad_range) {
             if (!is_arc)
@@ -364,10 +367,68 @@ std::vector<int> expand_edge_filter_ids(const J &filter, const J &state, double 
                     row.distance_mm = point_to_segment_mm(p0, p1);
                 } else if (is_arc) {
                     row.distance_mm = selector_arc_distance(edge.at("arc"), near_point, mm_scale);
+                } else {
+                    // BUG-332: evaluate spline/freeform edge distance to near_point_mm
+                    // instead of leaving distance_mm = +inf.
+                    double best_d = std::numeric_limits<double>::infinity();
+                    auto consider_pt = [&](const V &pt) {
+                        const V diff = {near_point[0] - pt[0], near_point[1] - pt[1],
+                                        near_point[2] - pt[2]};
+                        best_d = std::min(best_d, selector_vector_norm(diff));
+                    };
+                    if (board) {
+                        ProEdge pe = nullptr;
+                        if (ProEdgeInit((ProSolid)board, eid, &pe) == PRO_TK_NO_ERROR && pe) {
+                            const double ts[5] = {0.0, 0.25, 0.5, 0.75, 1.0};
+                            for (double t : ts) {
+                                ProVector xyz = {};
+                                if (ProEdgeXyzdataEval(pe, t, xyz, nullptr, nullptr, nullptr) ==
+                                    PRO_TK_NO_ERROR) {
+                                    consider_pt(
+                                        {xyz[0] * mm_scale, xyz[1] * mm_scale, xyz[2] * mm_scale});
+                                }
+                            }
+                        }
+                    }
+                    for (const char *pk : {"curve_start", "curve_midpoint", "curve_end"}) {
+                        if (edge.contains(pk) && edge.at(pk).is_array() &&
+                            edge.at(pk).size() == 3) {
+                            consider_pt(scale(vec(edge.at(pk)), mm_scale));
+                        }
+                    }
+                    row.distance_mm = best_d;
                 }
             }
             rows.push_back(std::move(row));
         }
+    }
+
+    // BUG-332: when count_mode == "closest" is paired with propagate_tangent_chain,
+    // pick the expected_count nearest SEED edges first, then propagate along G1
+    // tangent chains from those seeds so closest does not truncate away propagated edges.
+    bool closest_applied_before_propagation = false;
+    if (propagate_tangent_chain && count_mode == "closest" && filter.contains("expected_count") &&
+        !filter.at("expected_count").is_null() &&
+        !(filter.at("expected_count").is_string() &&
+          filter.at("expected_count").get<std::string>() == "all")) {
+        const int expected = filter.at("expected_count").get<int>();
+        if ((int)matches.size() < expected) {
+            throw std::runtime_error(
+                "edge_filter matched " + std::to_string(matches.size()) + " edges (ids " +
+                selector_id_list(matches) + "), but expected_count=" + std::to_string(expected) +
+                " (mode=closest) needs at least that many candidates; widen the filter or "
+                "tolerance_mm before using mode=closest");
+        }
+        std::stable_sort(rows.begin(), rows.end(), [](const MatchRow &a, const MatchRow &b) {
+            if (a.distance_mm != b.distance_mm)
+                return a.distance_mm < b.distance_mm;
+            return a.id < b.id;
+        });
+        rows.resize((size_t)expected);
+        matches.clear();
+        for (const MatchRow &row : rows)
+            matches.push_back(row.id);
+        closest_applied_before_propagation = true;
     }
 
     // FEAT-210: optional BFS propagation along G1-tangent-continuous neighbor edges
@@ -403,13 +464,16 @@ std::vector<int> expand_edge_filter_ids(const J &filter, const J &state, double 
                 const EdgeEndpointGeom &ng = all_geoms[i];
                 if (visited.count(ng.id))
                     continue;
-                if (!edges_share_adjacent_surface(cg, ng))
+                if (!edges_g1_chain_compatible(cg, ng))
                     continue;
                 if (!edges_are_g1_tangent(cg, ng))
                     continue;
                 const J &nedge = *all_edges_ptr[i];
                 if (filter.contains("on_face") &&
                     !edge_matches_on_face(filter.at("on_face"), nedge, &on_face_plane_ids))
+                    continue;
+                if (!edge_matches_adjacent_surface_types(nedge, wanted_adj_types,
+                                                         surface_type_by_id))
                     continue;
                 if (has_adj) {
                     bool adj_ok = false;
@@ -618,27 +682,34 @@ std::vector<int> expand_edge_filter_ids(const J &filter, const J &state, double 
           filter.at("expected_count").get<std::string>() == "all")) {
         const int expected = filter.at("expected_count").get<int>();
         if (count_mode == "closest") {
-            if ((int)matches.size() < expected) {
-                throw std::runtime_error(
-                    "edge_filter matched " + std::to_string(matches.size()) + " edges (ids " +
-                    selector_id_list(matches) +
-                    "), but expected_count=" + std::to_string(expected) +
-                    " (mode=closest) needs at least that many candidates; matched edges: " +
-                    summaries_json(6).dump() +
-                    "; widen the filter or tolerance_mm before using mode=closest");
+            if (closest_applied_before_propagation) {
+                diag_out["selected_edge_ids"] = J(matches);
+                diag_out["selected_count"] = (int)matches.size();
+                diag_out["matched_edge_summaries"] = summaries_json(200);
+            } else {
+                if ((int)matches.size() < expected) {
+                    throw std::runtime_error(
+                        "edge_filter matched " + std::to_string(matches.size()) + " edges (ids " +
+                        selector_id_list(matches) +
+                        "), but expected_count=" + std::to_string(expected) +
+                        " (mode=closest) needs at least that many candidates; matched edges: " +
+                        summaries_json(6).dump() +
+                        "; widen the filter or tolerance_mm before using mode=closest");
+                }
+                std::stable_sort(rows.begin(), rows.end(),
+                                 [](const MatchRow &a, const MatchRow &b) {
+                                     if (a.distance_mm != b.distance_mm)
+                                         return a.distance_mm < b.distance_mm;
+                                     return a.id < b.id;
+                                 });
+                rows.resize((size_t)expected);
+                matches.clear();
+                for (const MatchRow &row : rows)
+                    matches.push_back(row.id);
+                diag_out["selected_edge_ids"] = J(matches);
+                diag_out["selected_count"] = expected;
+                diag_out["matched_edge_summaries"] = summaries_json(200);
             }
-            std::stable_sort(rows.begin(), rows.end(), [](const MatchRow &a, const MatchRow &b) {
-                if (a.distance_mm != b.distance_mm)
-                    return a.distance_mm < b.distance_mm;
-                return a.id < b.id;
-            });
-            rows.resize((size_t)expected);
-            matches.clear();
-            for (const MatchRow &row : rows)
-                matches.push_back(row.id);
-            diag_out["selected_edge_ids"] = J(matches);
-            diag_out["selected_count"] = expected;
-            diag_out["matched_edge_summaries"] = summaries_json(200);
         } else if (count_mode == "at_least") {
             if ((int)matches.size() < expected) {
                 throw std::runtime_error(

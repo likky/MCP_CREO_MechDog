@@ -1,6 +1,6 @@
 # 圆角 / 倒角（round、chamfer）
 
-基线 0.98.0（含 `FEAT-210` `edge_filter.propagate_tangent_chain` 自动沿共享面 G1 相切邻边扩展完整圆角链及 `dry_run` `open_tangent_chain` 缺口预警；此前 0.93.0 含 `BUG-321`/`BUG-322`/`FEAT-193`，0.91.0 含 `BUG-314`/`BUG-315`/`FEAT-189`，0.87.0 含 `FEAT-177`/`FEAT-180`）。字段名以 `creo_round` schema 为准（plan `round` op 用 `size`，standalone 别名才是 `radius`）。
+基线 0.99.0（含 `BUG-332` `adjacent_surface_types` 多重集精确匹配、样条边 `near_point_mm` 测距、`closest`+`propagate_tangent_chain` 先选种后传播、双圆柱接缝 G1 相切传播、`curve_type="spline"`、`round.propagate="chain"` 与失败摘要 `open_tangent_chain_detected`；此前 0.98.0 含 `FEAT-210`，0.93.0 含 `BUG-321`/`BUG-322`/`FEAT-193`，0.91.0 含 `BUG-314`/`BUG-315`/`FEAT-189`，0.87.0 含 `FEAT-177`/`FEAT-180`）。字段名以 `creo_round` schema 为准（plan `round` op 用 `size`，standalone 别名才是 `radius`）。
 
 ## 标准流程（一次成型）
 
@@ -38,10 +38,13 @@
 
 ## edge_filter 注意
 
-- **0.98.0 起（`FEAT-210`）**：`edge_filter` 新增 `propagate_tangent_chain: true`，从命中种子边出发沿共享面自动 BFS 扩展全部 G1 相切连续邻边（遵循 `on_face`/`convexity`/`exclude_tangent_edges` 范围，并在 `edge_filter_matches` 返回 `seed_matched_count`/`propagated_edge_count`/`propagated_edge_ids`）；`round` `dry_run` 若检测到所选边停在 G1 相切过渡处但漏选相切邻边，会在 `radius_feasibility_warnings` 输出 `kind: "open_tangent_chain"` 与 `missing_tangent_neighbor_ids`。
+- **0.99.0 起（`BUG-332`）**：
+  - **等径双圆柱相贯圆角（如 T PIPE R3）**：Creo 将完整圆柱沿接缝拆成两片半圆柱，两等径圆柱相贯线会被接缝切成 **4 段 G1 相切样条边**；只选其中 2 段半链会在 0.15 mm 接缝短边处失败。0.99.0 起 `adjacent_surface_types: ["cylinder", "cylinder"]` 按**多重集**严格匹配两条不同圆柱面（不再误命中 `plane+cylinder` 管口端缘），`near_point_mm` 支持样条边测距，且 `expected_count_mode="closest"` 与 `propagate_tangent_chain=true` 合用时会**先按 `near_point_mm` 选出种子边再沿 G1 相切链跨双圆柱接缝自动扩全 4 段样条**；也可直接用 `curve_type: "spline"` 或在 `round` op 上设 `propagate: "chain"`。若半链失败，`round_failure_summary` 会直接标出 `open_tangent_chain_detected: true` 与 `missing_tangent_neighbor_ids`。
+  - **`near_point_mm` 准入规则**：`near_point_mm` 仅允许与 `expected_count_mode="closest"` 搭配（省略 `expected_count_mode` 时自动推导为 `"closest"`，但仍需提供 `expected_count`；显式传 `"exact"` 或 `"at_least"` 会直接拒收 `only meaningful with expected_count_mode='closest'`）；且 **`near_point_mm` 本身不算几何过滤判据**，`edge_filter` 必须至少同时包含一个几何判据（如 `adjacent_surface_types`、`curve_type`、`on_face`、`exclude_tangent_edges`、`x/y/z_range_mm` 等），否则报 `requires at least one filter criterion`。
+- **0.98.0 起（`FEAT-210`）**：`edge_filter` 新增 `propagate_tangent_chain: true`，从命中种子边出发沿 G1 相切连续邻边自动 BFS 扩展完整圆角链（遵循 `on_face`/`convexity`/`exclude_tangent_edges`/`adjacent_surface_types` 范围，并在 `edge_filter_matches` 返回 `seed_matched_count`/`propagated_edge_count`/`propagated_edge_ids`）；`round` `dry_run` 若检测到所选边停在 G1 相切过渡处但漏选相切邻边，会在 `radius_feasibility_warnings` 输出 `kind: "open_tangent_chain"` 与 `missing_tangent_neighbor_ids`。
 - **0.93.0 起（`FEAT-193`）**：`edge_filter` 新增 `convexity: "convex" | "concave"` 过滤（可在一张平面上直接区分外轮廓凸边与内凸台根部凹边），且 `exclude_tangent_edges: true` / `exclude_coplanar_edges: true` 可单独作为有效过滤条件（配合 `expected_count` 保护）。
 - **0.70.0 起**：`edge_filter` 支持 `min_dihedral_deg` / `max_dihedral_deg`（相邻面法向夹角 `[0, 180]`）与 `exclude_coplanar_edges`（单独排除 180° 共面假边），一条过滤即可筛出逻辑锐边；**0.69.0** 无二面角过滤，需用 `adjacent_surface_ids` 自己算法向夹角再手选。
-- `curve_type` 没有“整圆”语义，只有 `arc`/`circle`。
+- `curve_type` 支持 `arc`/`circle`/`line`/`spline`/`any`（0.99.0 起新增 `spline` 匹配相贯/自由曲线边）。
 
 ## semantic_ref 选边：`bbox_mm` 必须包住整条边（0.84.0+，2026-12-17 实战陷阱）
 

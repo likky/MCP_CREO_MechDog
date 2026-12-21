@@ -5,7 +5,7 @@ description: 调用 MCP_CREO_MechDog 工具在 Creo 中建模、改模、装配�
 
 # Creo 调用端建模
 
-面向**调用方**：只通过 MCP 工具建模，不读、不改 MCP 源码。基线版本 **0.98.0**（含 `BUG-331` 内联 `creo_execute_plan` 保留 `extrude.start_offset`、`FEAT-210` `edge_filter.propagate_tangent_chain` G1 相切链自动传播与 `round dry_run` `open_tangent_chain` 预警、`FEAT-211` `creo-modeling` 规则与解析平面字段同步；此前 0.97.0 含 `DEV-142` 仓库与模块拆分治理，0.96.1 含 `BUG-330` `constant_normal_follow_axis` 接缝微重叠/`FEAT-208`/`FEAT-209`，0.96.0 含 `FEAT-205`–`FEAT-207`/`BUG-328`–`BUG-329`，0.95.0 含 `BUG-326`–`BUG-327`/`FEAT-199`–`FEAT-204`，0.94.0 含 `BUG-323`–`BUG-325`/`FEAT-195`–`FEAT-198`，0.93.0 含 `BUG-321`–`BUG-322`/`FEAT-193`–`FEAT-194`）；版本不同时先 `creo_server_info` 核对（若运行服务低于 0.91.0，则 `fields` 投影、`auto_planar_neighbor` 与精简回执尚未生效，应按旧版路径调用），参数以工具 schema、`creo_capabilities` 与 `creo_get_recipe` 为准，本 skill 只给决策顺序与经验。
+面向**调用方**：只通过 MCP 工具建模，不读、不改 MCP 源码。基线版本 **0.99.0**（含 `BUG-332` `edge_filter` 邻面类型多重集匹配/样条 `near_point_mm`/`closest`+`propagate_tangent_chain` 顺序修复/双圆柱接缝 G1 传播与 `round.propagate="chain"`、`FEAT-212` 装配 `obb_corners_bounding_box_mm` 跨 CAD 包络对账口径、`FEAT-213` `placement="fixed_with_constraints"` 与 `component_constraints(preserve_fixed_pose=true)` 权威位姿+非求解配合记录、`FEAT-214` `creo-modeling` 手册同步；此前 0.98.0 含 `BUG-331`/`FEAT-210`/`FEAT-211`，0.97.0 含 `DEV-142`，0.96.1 含 `BUG-330` `constant_normal_follow_axis` 接缝微重叠/`FEAT-208`/`FEAT-209`，0.96.0 含 `FEAT-205`–`FEAT-207`/`BUG-328`–`BUG-329`，0.95.0 含 `BUG-326`–`BUG-327`/`FEAT-199`–`FEAT-204`，0.93.0 含 `BUG-321`–`BUG-322`/`FEAT-193`–`FEAT-194`）；版本不同时先 `creo_server_info` 核对（若运行服务低于 0.91.0，则 `fields` 投影、`auto_planar_neighbor` 与精简回执尚未生效，应按旧版路径调用），参数以工具 schema、`creo_capabilities` 与 `creo_get_recipe` 为准，本 skill 只给决策顺序与经验。
 
 ## 先分模式
 

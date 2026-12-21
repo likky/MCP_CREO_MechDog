@@ -327,7 +327,8 @@ J generic_round(const J &op, bool chamfer) {
     const bool angle_chamfer = chamfer && op.contains("angle_deg");
     const bool two_distance_chamfer = chamfer && op.contains("distance_1");
     const bool curvature_continuous = !chamfer && op.value("curvature_continuous", false);
-    const bool propagate_chain = chamfer && op.value("propagate", "single") == "chain";
+    const bool propagate_chain = op.contains("propagate") && op.at("propagate").is_string() &&
+                                 op.at("propagate").get<std::string>() == "chain";
     if (resolved_refs.empty() && skip_failed && skipped_empty_filters > 0 &&
         !op.value("dry_run", false)) {
         J skipped = round_preview::build_empty_filter_skip_result(edge_filter_receipts,
@@ -892,6 +893,38 @@ J generic_round(const J &op, bool chamfer) {
             }
             round_preview::append_adjacent_fillet_guidance(edge_diags, failure_class, guidance,
                                                            chamfer, propagate_chain);
+            if (!chamfer && !full_round) {
+                const J open_chains =
+                    find_open_tangent_chain_warnings(resolved_refs, inspection(), mm_scale);
+                if (!open_chains.empty()) {
+                    diag["open_tangent_chain_detected"] = true;
+                    diag["open_tangent_chains"] = open_chains;
+                    std::vector<int> missing_all;
+                    for (const auto &w : open_chains) {
+                        if (w.contains("missing_tangent_neighbor_ids") &&
+                            w["missing_tangent_neighbor_ids"].is_array()) {
+                            for (const auto &mid : w["missing_tangent_neighbor_ids"]) {
+                                if (mid.is_number_integer())
+                                    missing_all.push_back(mid.get<int>());
+                            }
+                        }
+                    }
+                    std::sort(missing_all.begin(), missing_all.end());
+                    missing_all.erase(std::unique(missing_all.begin(), missing_all.end()),
+                                      missing_all.end());
+                    diag["missing_tangent_neighbor_ids"] = J(missing_all);
+                    if (failure_class == "kernel_rejected" || failure_class == "radius_too_large") {
+                        const std::string chain_hint =
+                            "Selected edge(s) stop at a G1-tangent seam/split with unselected "
+                            "tangent neighbor edge(s) " +
+                            J(missing_all).dump() +
+                            "; set edge_filter.propagate_tangent_chain=true, "
+                            "round.propagate='chain', "
+                            "or include the missing tangent neighbor edge(s).";
+                        guidance = guidance.empty() ? chain_hint : (guidance + " " + chain_hint);
+                    }
+                }
+            }
             diag["failure_class"] = failure_class;
             if (!guidance.empty())
                 diag["guidance"] = guidance;

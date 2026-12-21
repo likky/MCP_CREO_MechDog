@@ -403,12 +403,22 @@ void verify_constraint_placement(ProAsmcomp *component, const PendingConstraintP
     last_constraint_failure = AssemblyConstraintFailure();
 }
 
-static J component_constraints(ProAsmcomp *c, const J &constraints) {
+static J component_constraints(ProAsmcomp *c, const J &constraints,
+                               bool preserve_fixed_pose = false) {
     last_constraint_failure = AssemblyConstraintFailure();
     last_constraint_failure.active = true;
     last_constraint_failure.reason = "constraint_rejected";
     ConstraintArray list;
     CK(ProArrayAlloc(0, sizeof(ProAsmcompconstraint), 1, (ProArray *)&list.value));
+    if (preserve_fixed_pose) {
+        ProAsmcompconstraint fix_entry = nullptr;
+        CK(ProAsmcompconstraintAlloc(&fix_entry));
+        ProError appended = ProArrayObjectAdd((ProArray *)&list.value, -1, 1, &fix_entry);
+        if (appended)
+            ProAsmcompconstraintFree(fix_entry);
+        check(appended, "ProArrayObjectAddFix");
+        CK(ProAsmcompconstraintTypeSet(fix_entry, PRO_ASM_FIX));
+    }
     PendingConstraintPlacement pending{operation_position, J::array(), {}};
     std::map<std::string, ProAsmcompConstrType> types = {{"mate", PRO_ASM_MATE},
                                                          {"align", PRO_ASM_ALIGN},
@@ -490,6 +500,10 @@ static J component_constraints(ProAsmcomp *c, const J &constraints) {
                                     {"offset_mm", requested_offset}});
         last_constraint_failure.stage = "offset_write";
         CK(ProAsmcompconstraintOffsetSet(entry, requested_offset));
+        if (preserve_fixed_pose) {
+            last_constraint_failure.stage = "attributes";
+            CK(ProAsmcompconstraintAttributesSet(entry, PRO_ASM_CONSTR_ATTR_INACTIVE));
+        }
     }
     // The kernel sets or solves the whole array at once: a failure here names no
     // individual item, so the index stays empty and the raw code is preserved.
@@ -500,6 +514,11 @@ static J component_constraints(ProAsmcomp *c, const J &constraints) {
     CK(ProAsmcompConstraintsSet(nullptr, c, list.value));
     pending_constraint_placements.erase(c->id);
     last_constraint_failure = AssemblyConstraintFailure();
+    if (preserve_fixed_pose) {
+        return {{"preserve_fixed_pose", true},
+                {"recorded_constraint_count", (int)constraints.size()},
+                {"attribute", "PRO_ASM_CONSTR_ATTR_INACTIVE"}};
+    }
     if (pending.planar_slots.empty())
         return nullptr;
     constraint_placement_failure = nullptr;
@@ -612,8 +631,10 @@ void assemble_component(const J &op) {
     J constraint_placement = nullptr;
     if (placement == "fixed")
         fix_component(&comp);
+    else if (placement == "fixed_with_constraints")
+        constraint_placement = component_constraints(&comp, op["constraints"], true);
     else if (placement == "constraints")
-        constraint_placement = component_constraints(&comp, op["constraints"]);
+        constraint_placement = component_constraints(&comp, op["constraints"], false);
     else if (placement == "packaged") {
         // FEAT-088: keep the supplied transform from ProAsmcompAssemble with no constraints.
     } else {
@@ -693,6 +714,11 @@ static J inspect_constraints(ProAsmcomp *comp) {
         // unrecognized code stays numeric with an explicit "unknown" symbol.
         const char *type_name = assembly_constraint_type_name((int)type);
         item["type_name"] = type_name ? type_name : "unknown";
+        int constr_attrs = 0;
+        if (!ProAsmcompconstraintAttributesGet(list.value[i], &constr_attrs)) {
+            item["attributes"] = constr_attrs;
+            item["inactive"] = (constr_attrs & PRO_ASM_CONSTR_ATTR_INACTIVE) != 0;
+        }
         if (type == PRO_ASM_FIX || type == PRO_ASM_DEF_PLACEMENT) {
             result.push_back(item);
             continue;
@@ -798,7 +824,8 @@ void modify_component(const J &op) {
         throw std::runtime_error("Reference is not an assembly component");
     std::string action = op["op"];
     if (action == "component_constraints") {
-        J placement = component_constraints(&comp, op["constraints"]);
+        const bool preserve_fixed = op.value("preserve_fixed_pose", false);
+        J placement = component_constraints(&comp, op["constraints"], preserve_fixed);
         if (!placement.is_null())
             stage_operation_result({{"constraint_placement", std::move(placement)}});
     } else if (action == "component_placement") {

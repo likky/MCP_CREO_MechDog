@@ -149,6 +149,9 @@ struct PartScan {
     //: the existing bounds-only path.
     std::vector<CylinderAxis> *cylinders = nullptr;
     bool cylinders_truncated = false;
+    // FEAT-212: optional local (untransformed) AABB tracked during the same vertex pass.
+    double *local_lo = nullptr;
+    double *local_hi = nullptr;
 };
 
 inline ProError visit_face(ProSurface face, ProError status, ProAppData data) {
@@ -199,6 +202,15 @@ inline ProError visit_face(ProSurface face, ProError status, ProAppData data) {
         for (int index : mesh.facets[i]) {
             if (index < 0 || index >= vertices)
                 return bounds.fail("invalid_surface_mesh");
+            if (scan.local_lo && scan.local_hi) {
+                for (int axis = 0; axis < 3; ++axis) {
+                    const double lv = mesh.vertices[index][axis];
+                    if (std::isfinite(lv)) {
+                        scan.local_lo[axis] = std::min(scan.local_lo[axis], lv);
+                        scan.local_hi[axis] = std::max(scan.local_hi[axis], lv);
+                    }
+                }
+            }
             double point[3];
             transform_point(scan.to_mm, mesh.vertices[index], point);
             for (int axis = 0; axis < 3; ++axis) {
@@ -253,7 +265,8 @@ inline ProError visit_face(ProSurface face, ProError status, ProAppData data) {
 
 inline ProError scan_part(ProSolid part, const ProMatrix &to_mm, Bounds &bounds,
                           std::vector<CylinderAxis> *cylinders = nullptr,
-                          bool *cylinders_truncated = nullptr) {
+                          bool *cylinders_truncated = nullptr, double *local_lo = nullptr,
+                          double *local_hi = nullptr) {
     double largest_projection_scale = 0.0;
     for (int axis = 0; axis < 3; ++axis)
         largest_projection_scale = std::max(
@@ -265,7 +278,7 @@ inline ProError scan_part(ProSolid part, const ProMatrix &to_mm, Bounds &bounds,
         cylinders->clear();
     if (cylinders_truncated)
         *cylinders_truncated = false;
-    PartScan scan{bounds, to_mm, nullptr, cylinders, false};
+    PartScan scan{bounds, to_mm, nullptr, cylinders, false, local_lo, local_hi};
     ProSolidBody *bodies = nullptr;
     int count = 0;
     ProError code = ProSolidBodiesCollect(part, &bodies);
@@ -319,6 +332,11 @@ struct AssemblyScan {
     int depth = 0;
     // FEAT-120: one entry per part occurrence, in visit order.
     std::vector<ComponentBox> components;
+    // FEAT-212: union of each component's 8 local AABB corners transformed by to_mm
+    // (SolidWorks GetBox-compatible cross-CAD envelope reconciliation).
+    double obb_lo[3]{infinity, infinity, infinity};
+    double obb_hi[3]{-infinity, -infinity, -infinity};
+    bool obb_valid = false;
 };
 
 inline ProError visit_assembly_feature(ProFeature *feature, ProError status, ProAppData data) {
@@ -376,8 +394,35 @@ inline ProError visit_assembly_feature(ProFeature *feature, ProError status, Pro
                 Bounds local;
                 std::vector<CylinderAxis> cylinders;
                 bool cylinders_truncated = false;
-                ProError scan_code =
-                    scan_part((ProSolid)model, to_mm, local, &cylinders, &cylinders_truncated);
+                double comp_local_lo[3]{infinity, infinity, infinity};
+                double comp_local_hi[3]{-infinity, -infinity, -infinity};
+                ProError scan_code = scan_part((ProSolid)model, to_mm, local, &cylinders,
+                                               &cylinders_truncated, comp_local_lo, comp_local_hi);
+                if (!local.reason && local.facets > 0 && std::isfinite(comp_local_lo[0]) &&
+                    std::isfinite(comp_local_hi[0])) {
+                    for (int ix = 0; ix < 2; ++ix) {
+                        for (int iy = 0; iy < 2; ++iy) {
+                            for (int iz = 0; iz < 2; ++iz) {
+                                const double corner[3] = {
+                                    ix ? comp_local_hi[0] : comp_local_lo[0],
+                                    iy ? comp_local_hi[1] : comp_local_lo[1],
+                                    iz ? comp_local_hi[2] : comp_local_lo[2],
+                                };
+                                double world_corner[3];
+                                transform_point(to_mm, corner, world_corner);
+                                for (int axis = 0; axis < 3; ++axis) {
+                                    if (std::isfinite(world_corner[axis])) {
+                                        scan.obb_lo[axis] =
+                                            std::min(scan.obb_lo[axis], world_corner[axis]);
+                                        scan.obb_hi[axis] =
+                                            std::max(scan.obb_hi[axis], world_corner[axis]);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    scan.obb_valid = true;
+                }
                 ComponentBox box;
                 box.feature_id = feature->id;
                 box.depth = scan.depth;
@@ -411,6 +456,9 @@ inline void inspect(ProSolid model, bool assembly, const MillimeterScale &scale,
                     nlohmann::json &inspection) {
     Bounds bounds;
     std::vector<ComponentBox> components;
+    double obb_lo[3]{infinity, infinity, infinity};
+    double obb_hi[3]{-infinity, -infinity, -infinity};
+    bool obb_valid = false;
     if (!scale.known) {
         bounds.fail("unknown_length_unit");
     } else if (assembly) {
@@ -419,6 +467,11 @@ inline void inspect(ProSolid model, bool assembly, const MillimeterScale &scale,
         if (code)
             bounds.fail("component_visit_failed", code);
         components = std::move(scan.components);
+        obb_valid = scan.obb_valid;
+        for (int axis = 0; axis < 3; ++axis) {
+            obb_lo[axis] = scan.obb_lo[axis];
+            obb_hi[axis] = scan.obb_hi[axis];
+        }
     } else {
         const ProMatrix to_mm = {
             {scale.scale, 0, 0, 0}, {0, scale.scale, 0, 0}, {0, 0, scale.scale, 0}, {0, 0, 0, 1}};
@@ -449,6 +502,18 @@ inline void inspect(ProSolid model, bool assembly, const MillimeterScale &scale,
              {bounds.hi[0] - bounds.lo[0], bounds.hi[1] - bounds.lo[1],
               bounds.hi[2] - bounds.lo[2]}},
         };
+    if (assembly && obb_valid && !bounds.reason && bounds.facets) {
+        inspection["obb_corners_bounding_box_mm"] = {
+            {"min", {obb_lo[0], obb_lo[1], obb_lo[2]}},
+            {"max", {obb_hi[0], obb_hi[1], obb_hi[2]}},
+            {"size", {obb_hi[0] - obb_lo[0], obb_hi[1] - obb_lo[1], obb_hi[2] - obb_lo[2]}},
+            {"basis", "transformed_component_local_aabb_corners"},
+            {"note",
+             "Union of each component's 8 local AABB corners transformed into root world mm "
+             "(SolidWorks GetBox cross-CAD reconciliation basis; bounding_box_mm is the exact "
+             "tight tessellated-vertex AABB)."},
+        };
+    }
     // FEAT-120: the kernel's own regeneration outline beside the tessellated
     // bounds. The audit compares this third representation instead of treating
     // the tessellation as the only measurement; a difference is published, not

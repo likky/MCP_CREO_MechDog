@@ -1283,6 +1283,13 @@ static J constraint_json(ProAsmcompconstraint constraint, ProAsmcomp *component,
     item["type"] = type_name ? type_name : "unknown";
     if (type_known)
         item["type_code"] = (int)type;
+    int constr_attrs = 0;
+    const int attr_code = ProAsmcompconstraintAttributesGet(constraint, &constr_attrs);
+    codes["attributes"] = attr_code;
+    if (attr_code == PRO_TK_NO_ERROR) {
+        item["attributes"] = constr_attrs;
+        item["inactive"] = (constr_attrs & PRO_ASM_CONSTR_ATTR_INACTIVE) != 0;
+    }
     double offset = 0.0;
     const int offset_code = ProAsmcompconstraintOffsetGet(constraint, &offset);
     codes["offset"] = offset_code;

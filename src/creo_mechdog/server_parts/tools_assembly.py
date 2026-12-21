@@ -31,7 +31,9 @@ async def creo_assemble_component(
     source_model_id: str,
     translation: list[float] | None = None,
     rotation: list[float] | None = None,
-    placement: Literal["fixed", "default", "constraints", "packaged"] = "fixed",
+    placement: Literal[
+        "fixed", "default", "constraints", "packaged", "fixed_with_constraints"
+    ] = "fixed",
     constraints: list[dict[str, Any]] | None = None,
     rotation_matrix: RotationMatrix | None = None,
     rotation_input: Literal["as_given", "orthonormalize"] | None = None,
@@ -53,7 +55,7 @@ async def creo_assemble_component(
     Disk footprint note: each assemble_component call creates an independent physical copy
     (c_<job>_<n>.prt.1) inside the assembly output directory — N instances of the same source
     part produce N physical copy files (not shared references).
-    Native placement modes: 'fixed' (default, applies translation/rotation/rotation_matrix and freezes with PRO_ASM_FIX — use this whenever specifying a pose), 'packaged' (positioned at the given transform with zero constraints; note Creo requires the first component to have a real placement), 'default' (snaps to assembly origin via PRO_ASM_DEF_PLACEMENT and rejects non-zero translation or non-identity rotation/rotation_matrix), or 'constraints' (mate/align/insert/csys). A managed assembly may also be a source: it is copied like a part, so its own file and components are never moved, and the receipt names source_model_type, source_snapshot and component_count (drawings are refused).
+    Native placement modes: 'fixed' (default, applies translation/rotation/rotation_matrix and freezes with PRO_ASM_FIX — use this whenever specifying a pose), 'fixed_with_constraints' (FEAT-213, locks the authoritative pose with PRO_ASM_FIX and records the supplied constraints as non-solving inactive mates in the Creo tree without altering the transform), 'packaged' (positioned at the given transform with zero constraints; note Creo requires the first component to have a real placement), 'default' (snaps to assembly origin via PRO_ASM_DEF_PLACEMENT and rejects non-zero translation or non-identity rotation/rotation_matrix), or 'constraints' (mate/align/insert/csys). A managed assembly may also be a source: it is copied like a part, so its own file and components are never moved, and the receipt names source_model_type, source_snapshot and component_count (drawings are refused).
     """
     return await _facade.invoke(
         general.submit,
@@ -114,12 +116,27 @@ async def creo_component_placement(
 
 
 async def creo_component_constraints(
-    model_id: str, expected_revision: int, component: str | int, constraints: list[dict[str, Any]]
+    model_id: str,
+    expected_revision: int,
+    component: str | int,
+    constraints: list[dict[str, Any]],
+    preserve_fixed_pose: bool = False,
 ) -> dict[str, Any]:
-    """Replace native component placement with mate/align/offset/insert/csys constraints to assembly references."""
+    """Replace native component placement with mate/align/offset/insert/csys constraints to assembly references.
+
+    When preserve_fixed_pose=True (FEAT-213), keeps PRO_ASM_FIX to lock the component's authoritative
+    pose and records the supplied constraints as non-solving inactive mates in the Creo tree.
+    """
     return await _facade.invoke(
         general.submit,
-        [{"op": "component_constraints", "component": component, "constraints": constraints}],
+        [
+            {
+                "op": "component_constraints",
+                "component": component,
+                "constraints": constraints,
+                **({"preserve_fixed_pose": True} if preserve_fixed_pose else {}),
+            }
+        ],
         model_id,
         None,
         expected_revision,

@@ -1,6 +1,6 @@
 # 装配位姿、13 元组、手性镜像件与组件阵列（assembly）
 
-基线 0.90.0（含 `BUG-312` SO(3) 组件阵列、`FEAT-183` `transform_13` 与手性诊断）。汇总自 23 份跨软件建模说明书（18/23 含 13 元变换、13/23 含装配阵列、9/23 含子装配、7/23 含镜像组件/手性件）。
+基线 0.99.0（含 `FEAT-212` 装配 `obb_corners_bounding_box_mm` 跨 CAD 包络对账口径、`FEAT-213` `placement="fixed_with_constraints"` 与 `component_constraints(preserve_fixed_pose=true)` 权威位姿+配合记录；此前 0.90.0 含 `BUG-312` SO(3) 组件阵列、`FEAT-183` `transform_13` 与手性诊断）。汇总自 23 份跨软件建模说明书（18/23 含 13 元变换、13/23 含装配阵列、9/23 含子装配、7/23 含镜像组件/手性件）。
 
 ## 13 元组位姿直传（`transform_13`，FEAT-183）
 
@@ -35,3 +35,17 @@
   1. **位姿层**：用各零件实测质心 × 回读 `transform` 计算装配质心，与总装质心对比残差 `< 0.01 mm` 即证明位姿零误差。
   2. **干涉与体积层**：`creo_check_interference` 直接返回组件业务 `label`/`source_model_id`；总装体积应精确等于各零件体积之和（11 位有效数字闭合）。
 - **子装配与零件缓存**：修改子零件 `.prt` 后，对装配调用 `creo_regenerate(reload_components=true)`（或重建总装）刷新快照。
+- **重名组件无需 ALIAS 复制**：MCP 按 `source_model_id` 引用组件，不存在按文件名解析的歧义；跨软件 TXT 附录里的同名零件 ALIAS（如火星车总装 A04 的顶层 `tyre`/`motor`）直接复用同一 `source_model_id` 即可，无需复制零件。
+
+## 跨 CAD 装配包络对账口径（`obb_corners_bounding_box_mm`，FEAT-212 / 0.99.0）
+
+- Creo `bounding_box_mm`（`solid_face_tessellation`）对每个组件的所有三角化实体顶点执行完整旋转+平移矩阵变换后求极值，是**真实紧致几何 AABB**（例如圆柱绕自身对称轴转 5.11° 半径不变，不会横向变宽）。
+- SolidWorks `GetBox` 口径则是取每个组件局部 AABB 的 **8 个角点** 经旋转矩阵变换后求并集，对旋转圆柱/管件会产生 `cos θ + sin θ` 的角点扩张（如转 5.11° 放大约 1.085×）。
+- **0.99.0 起**，装配检测同时返回 `bounding_box_mm`（真实紧致几何 AABB）与 `obb_corners_bounding_box_mm`（8 角点 OBB 变换并集，兼容 SolidWorks `GetBox` 对账）；位姿正确性以质心闭合与 `bounding_box_mm` 为准，跨软件 TXT 包络对账可核对 `obb_corners_bounding_box_mm`。
+
+## 权威固定位姿 + 非求解配合记录（FEAT-213 / 0.99.0）
+
+- 跨软件 TXT 常要求「位姿一律以权威 `transform_13` 为准，同时保留装配树中的配合关系（mate/align/insert 等）」。
+- **0.99.0 起**支持两种方式在锁死 `PRO_ASM_FIX` 权威位姿的同时写入非求解（`PRO_ASM_CONSTR_ATTR_INACTIVE`）配合记录，既保证零位姿漂移，又可在 Creo 装配树与 `creo_inspect_model(section="components")` 中完整回读（带 `inactive: true`）：
+  1. 装配落位时一步完成：`assemble_component(..., transform_13=..., placement="fixed_with_constraints", constraints=[...])`；
+  2. 对已有 `fixed` 组件追加/替换记录性配合：`component_constraints(component=..., preserve_fixed_pose=true, constraints=[...])`。

@@ -901,6 +901,7 @@ def inspection_summary(inspection: Any) -> dict[str, Any]:
                 "volume_query_code",
                 "total_surface_area_mm2",
                 "bounding_box_mm",
+                "obb_corners_bounding_box_mm",
                 "bounding_box_source",
                 "bounding_box_status",
                 # FEAT-120: the component behind every envelope extreme and the

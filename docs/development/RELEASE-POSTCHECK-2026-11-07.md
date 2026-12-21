@@ -2,9 +2,25 @@
 
 本文件补记 DEV-075 指出的缺口：`RELEASING.md` 第 7 步要求「发布后用 `gh release view` 或 `tools/check_release_assets.py --tag <tag>` 核对远端恰有四个附件、两个 sidecar 与对应远端 ZIP 摘要一致」。本文件仅保留当前版本及上一版本的发布后核对段落，`v0.95.0` 及更早历史核对记录永久归档在 Git 标签 `archive/pre-docs-cleanup-v0.96.1`。
 
+## v0.99.0
+
+### v0.99.0 发布前打包快照
+
+- Release: https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.99.0
+- 远端核对状态：发布后执行，当前未验证（`remote_verification="pending"`）。
+- 计划上传四附件：`MCP_CREO_MechDog-0.99.0-source.zip`、`MCP_CREO_MechDog-0.99.0-source.zip.sha256`、`MCP_CREO_MechDog-0.99.0-seed-library.zip`、`MCP_CREO_MechDog-0.99.0-seed-library.zip.sha256`（两份 sidecar 分别为对应 ZIP 的完整 SHA256；种子包确定性 SHA256 为 `6c51ece8acaee4b60b26d70c0ef2fdb4e5e06e387a8fd47487619b81fb2cc67b`）。
+
 ## v0.98.0
 
-### v0.98.0 发布后核对
+### v0.99.0
+
+### v0.99.0 发布前打包快照
+
+- Release: https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.99.0
+- 远端核对状态：发布后执行，当前未验证（`remote_verification="pending"`）。
+- 计划上传四附件：`MCP_CREO_MechDog-0.99.0-source.zip`、`MCP_CREO_MechDog-0.99.0-source.zip.sha256`、`MCP_CREO_MechDog-0.99.0-seed-library.zip`、`MCP_CREO_MechDog-0.99.0-seed-library.zip.sha256`（两份 sidecar 分别为对应 ZIP 的完整 SHA256；种子包确定性 SHA256 为 `6c51ece8acaee4b60b26d70c0ef2fdb4e5e06e387a8fd47487619b81fb2cc67b`）。
+
+## v0.98.0 发布后核对
 
 - Release: https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.98.0
 

@@ -158,16 +158,21 @@ class AssembleOp(AssemblyPose):
     op: Literal["assemble_component"]
     label: Label
     source_model_id: Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
-    placement: Literal["fixed", "default", "constraints", "packaged"] = Field(
-        default="fixed",
-        description=(
-            "Component placement mode: 'fixed' (default) applies translation/rotation/rotation_matrix "
-            "and freezes the component with PRO_ASM_FIX; 'packaged' applies the pose with zero "
-            "constraints (first component must still use a real placement such as 'fixed' or 'default'); "
-            "'default' snaps the component CSYS to the assembly origin (PRO_ASM_DEF_PLACEMENT) and "
-            "rejects non-zero translation or non-identity rotation/rotation_matrix; 'constraints' "
-            "solves explicit mate/align/insert/csys constraints."
-        ),
+    placement: Literal["fixed", "default", "constraints", "packaged", "fixed_with_constraints"] = (
+        Field(
+            default="fixed",
+            description=(
+                "Component placement mode: 'fixed' (default) applies translation/rotation/rotation_matrix "
+                "and freezes the component with PRO_ASM_FIX; 'fixed_with_constraints' (FEAT-213) locks "
+                "the authoritative pose with PRO_ASM_FIX AND records the supplied constraints as "
+                "non-solving inactive constraints (PRO_ASM_CONSTR_ATTR_INACTIVE) so mates are preserved "
+                "in the Creo assembly tree without altering the transform; 'packaged' applies the pose "
+                "with zero constraints (first component must still use a real placement such as 'fixed' "
+                "or 'default'); 'default' snaps the component CSYS to the assembly origin "
+                "(PRO_ASM_DEF_PLACEMENT) and rejects non-zero translation or non-identity "
+                "rotation/rotation_matrix; 'constraints' solves explicit mate/align/insert/csys constraints."
+            ),
+        )
     )
     constraints: list[AssemblyConstraint] = Field(
         default=[],
@@ -183,10 +188,12 @@ class AssembleOp(AssemblyPose):
 
     @model_validator(mode="after")
     def placement_valid(self):
-        if self.placement == "constraints" and not self.constraints:
-            raise ValueError("Constraint placement needs constraints")
-        if self.placement != "constraints" and self.constraints:
-            raise ValueError("Use placement=constraints when providing constraints")
+        if self.placement in ("constraints", "fixed_with_constraints") and not self.constraints:
+            raise ValueError(f"placement='{self.placement}' needs constraints")
+        if self.placement not in ("constraints", "fixed_with_constraints") and self.constraints:
+            raise ValueError(
+                "Use placement='constraints' or placement='fixed_with_constraints' when providing constraints"
+            )
         if self.placement == "default" and _has_non_identity_pose(self):
             raise ValueError(
                 "placement='default' aligns the component to the assembly origin "
@@ -205,6 +212,15 @@ class ComponentPlacementOp(AssemblyPose):
 class ComponentConstraintsOp(StrictModel):
     op: Literal["component_constraints"]
     component: str | int
+    preserve_fixed_pose: bool = Field(
+        default=False,
+        description=(
+            "FEAT-213: when true, keeps the component's authoritative pose locked with PRO_ASM_FIX "
+            "and records the supplied constraints as non-solving inactive constraints "
+            "(PRO_ASM_CONSTR_ATTR_INACTIVE) in the Creo assembly tree instead of replacing FIX "
+            "with solved constraints."
+        ),
+    )
     constraints: Annotated[
         list[AssemblyConstraint],
         Field(

@@ -1,8 +1,8 @@
-# MCP_CREO_MechDog 0.98.0
+# MCP_CREO_MechDog 0.99.0
 
-![version](https://img.shields.io/badge/version-0.98.0-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey) ![python](https://img.shields.io/badge/python-3.12%2B-blue) ![Creo](https://img.shields.io/badge/Creo-9%20%2F%2010%20%2F%2012-orange) ![MCP](https://img.shields.io/badge/MCP-stdio-purple)
+![version](https://img.shields.io/badge/version-0.99.0-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey) ![python](https://img.shields.io/badge/python-3.12%2B-blue) ![Creo](https://img.shields.io/badge/Creo-9%20%2F%2010%20%2F%2012-orange) ![MCP](https://img.shields.io/badge/MCP-stdio-purple)
 
-当前正式版 **0.98.0**（2026-12-21 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。本版基于简易单级齿轮泵（TXT v5，11 零件 + 18 组件总装）在 `0.97.0` 上的端到端 TXT-only 实机建模反馈，交付 `BUG-331`、`FEAT-210`、`FEAT-211`：修复内联 `creo_execute_plan(operations=[...])` 因 `ExtrudeOp.start_offset` 带 `exclude=True` 被 `dump_plan_operations` 静默丢弃的问题，为 `edge_filter` 新增 `propagate_tangent_chain`（沿共享面自动 BFS 扩展 G1 相切连续圆角边链）并在 `round dry_run` 输出 `open_tangent_chain` 缺口预警，同步修正 `creo-modeling` 手册基线版本与解析平面字段名（[功能能力地图](docs/CAPABILITY_MATRIX.md)）。[版本说明](docs/release-notes/RELEASE_NOTES_0.98.0.md) · [GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.98.0)
+当前正式版 **0.99.0**（2026-12-21 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。本版基于火星车结构原型（TXT v1.5，17 零件 + 4 装配）在 `0.98.0` 上的端到端 TXT-only 实机建模反馈，交付 `BUG-332`、`FEAT-212`、`FEAT-213`、`FEAT-214`：修复 `edge_filter.adjacent_surface_types` 多重集匹配、样条边 `near_point_mm` 测距、`closest`+`propagate_tangent_chain` 执行顺序与双圆柱接缝 G1 传播，彻底打通等径双圆柱相贯圆角（T PIPE R3）并新增 `round.propagate="chain"` 与失败摘要 `open_tangent_chain_detected`；为装配检测新增 `obb_corners_bounding_box_mm` 跨 CAD 包络对账口径；新增 `placement="fixed_with_constraints"` 与 `component_constraints(preserve_fixed_pose=true)` 实现 `PRO_ASM_FIX` 权威位姿与非求解配合记录共存，并同步更新 `creo-modeling` 手册（[功能能力地图](docs/CAPABILITY_MATRIX.md)）。[版本说明](docs/release-notes/RELEASE_NOTES_0.99.0.md) · [GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.99.0)
 
 > 让 AI 客户端通过 MCP，直接在 Creo Parametric 里创建**原生可编辑的参数化特征**——不是导出死网格，也不是脚本录屏模拟。
 

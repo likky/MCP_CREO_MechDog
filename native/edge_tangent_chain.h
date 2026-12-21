@@ -80,6 +80,26 @@ inline EdgeEndpointGeom extract_edge_endpoint_geom(const J &edge, double mm_scal
                 g.valid = true;
             }
         }
+    } else if (board) {
+        // BUG-332: evaluate spline/freeform edges via ProEdgeXyzdataEval so 3D
+        // cylinder-cylinder intersection curves participate in G1 tangent-chain
+        // propagation and open_tangent_chain diagnostics.
+        ProEdge pe = nullptr;
+        if (ProEdgeInit((ProSolid)board, g.id, &pe) == PRO_TK_NO_ERROR && pe) {
+            ProVector xyz0 = {}, d0 = {}, xyz1 = {}, d1 = {};
+            if (ProEdgeXyzdataEval(pe, 0.0, xyz0, d0, nullptr, nullptr) == PRO_TK_NO_ERROR &&
+                ProEdgeXyzdataEval(pe, 1.0, xyz1, d1, nullptr, nullptr) == PRO_TK_NO_ERROR) {
+                const double l0 = std::sqrt(d0[0] * d0[0] + d0[1] * d0[1] + d0[2] * d0[2]);
+                const double l1 = std::sqrt(d1[0] * d1[0] + d1[1] * d1[1] + d1[2] * d1[2]);
+                if (l0 > 1e-9 && l1 > 1e-9) {
+                    g.p[0] = {xyz0[0] * mm_scale, xyz0[1] * mm_scale, xyz0[2] * mm_scale};
+                    g.p[1] = {xyz1[0] * mm_scale, xyz1[1] * mm_scale, xyz1[2] * mm_scale};
+                    g.out_tan[0] = {-d0[0] / l0, -d0[1] / l0, -d0[2] / l0};
+                    g.out_tan[1] = {d1[0] / l1, d1[1] / l1, d1[2] / l1};
+                    g.valid = true;
+                }
+            }
+        }
     }
     return g;
 }
@@ -92,6 +112,17 @@ inline bool edges_share_adjacent_surface(const EdgeEndpointGeom &a, const EdgeEn
         }
     }
     return false;
+}
+
+// BUG-332: two G1-tangent edges normally share an adjacent surface, except at a
+// dual-cylinder seam split (e.g. equal-diameter T-pipe intersection splines where
+// both cylinders split at x=0). Allow propagation when they either share a surface
+// or both are non-empty-adjacency edges meeting G1-tangentially (perpendicular
+// seam lines fail edges_are_g1_tangent because dot ~ 0).
+inline bool edges_g1_chain_compatible(const EdgeEndpointGeom &a, const EdgeEndpointGeom &b) {
+    if (edges_share_adjacent_surface(a, b))
+        return true;
+    return !a.adj_surfs.empty() && !b.adj_surfs.empty();
 }
 
 inline bool edges_are_g1_tangent(const EdgeEndpointGeom &a, const EdgeEndpointGeom &b,
@@ -148,7 +179,7 @@ inline J find_open_tangent_chain_warnings(const J &resolved_refs, const J &state
         for (const auto &cand : geoms) {
             if (selected_ids.count(cand.id))
                 continue;
-            if (!edges_share_adjacent_surface(sg, cand))
+            if (!edges_g1_chain_compatible(sg, cand))
                 continue;
             if (!edges_are_g1_tangent(sg, cand))
                 continue;

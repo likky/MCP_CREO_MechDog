@@ -1,6 +1,6 @@
 # 复杂建模实战经验精选（creo-modeling）
 
-> 本文档只保留**代码校验无法自动拦截的建模策略**（基线 `v0.96.1`）。更早版本（`0.70.0`–`0.96.0`）的逐轮复盘流水账已归档至 Git 标签 `archive/pre-docs-cleanup-v0.96.1`。
+> 本文档只保留**代码校验无法自动拦截的建模策略**（基线 `v0.99.0`）。更早版本（`0.70.0`–`0.96.0`）的逐轮复盘流水账已归档至 Git 标签 `archive/pre-docs-cleanup-v0.96.1`。
 
 ## 1. 草图与回转策略
 
@@ -40,4 +40,4 @@
 
 - **四旋翼无人机（11 件 / 24 实例）**：多零件共用规格时先建单件并逐件验体积/包围盒，再用 `axis_pattern`/`assembly_pattern` 批量布局；回转体与扫掠机身优先检查 `axis_auto_reordered` 回执。
 - **H-845 斯图尔特平台（精密法兰与多面角倒角）**：环形台阶内凹倒角先核对 `radial_step_width_mm`，六角/多边形斜面倒角用 `distance_angle` + `sequential` 逐边指定邻面。
-- **火星车结构原型（17 零件 / 4 装配）**：轮胎人字花纹采用 `helical_sweep(constant_normal_follow_axis)` + `axis_pattern` + 同计划 `mirror` 一次成型，跨零件装配统一走 `rotation_convention="column"` 与 `check_interference` 闭环核验。
+- **火星车结构原型（17 零件 / 4 装配）**：轮胎人字花纹采用 `helical_sweep(constant_normal_follow_axis, points_per_turn=32, twist_segments=6)`（实测体积误差 `-0.024%`、质心误差 `<=0.001 mm`）+ `axis_pattern` + 同计划 `mirror` 一次成型；P14 `cup` 等自洽 TXT 坐标直接按原值执行无需手工重推；T PIPE 等径双圆柱相贯 R3 用 `adjacent_surface_types=["cylinder","cylinder"]` + `exclude_tangent_edges=true` + `propagate_tangent_chain=true` 一次过；跨零件装配走 `rotation_convention="column"`、`placement="fixed_with_constraints"`（保留配合且零漂移）与 `obb_corners_bounding_box_mm` / `check_interference` 闭环核验。

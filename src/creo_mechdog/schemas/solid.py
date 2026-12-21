@@ -741,6 +741,14 @@ class RoundOp(StrictModel):
             "for it; it stays opt-in until the live probe records acceptance and geometry",
         ),
     ] = None
+    propagate: Literal["single", "chain"] | None = Field(
+        default=None,
+        description=(
+            "BUG-332: omitted/'single' (default) rounds only the explicitly listed edges; 'chain' "
+            "enables Creo's native G1 tangent-chain propagation (PRO_CURVCOLL_TAN_CRV) so "
+            "split cylinder-cylinder intersection curves flow smoothly across seam vertices."
+        ),
+    )
     expected_round_kind: Annotated[
         Literal["convex", "concave"] | None,
         Field(

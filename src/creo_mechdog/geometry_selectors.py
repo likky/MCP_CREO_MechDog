@@ -86,7 +86,7 @@ _SEMANTIC_REF_KEYS = frozenset(
     }
 )
 EDGE_FILTER_KIND = "edge_filter"
-EDGE_FILTER_CURVE_TYPES = ("arc", "circle", "line", "any")
+EDGE_FILTER_CURVE_TYPES = ("arc", "circle", "line", "spline", "any")
 EDGE_FILTER_COUNT_MODES = ("exact", "at_least", "closest")
 _EDGE_FILTER_KEYS = frozenset(
     {
@@ -121,9 +121,9 @@ _EDGE_FILTER_KEYS = frozenset(
 )
 EDGE_FILTER_CONVEXITIES = ("convex", "concave")
 _EDGE_FILTER_FIELD_HINTS: dict[str, str] = {
-    "edge_types": "use curve_type ('arc' | 'circle' | 'line' | 'any')",
-    "edge_type": "use curve_type ('arc' | 'circle' | 'line' | 'any')",
-    "type": "use curve_type ('arc' | 'circle' | 'line' | 'any')",
+    "edge_types": "use curve_type ('arc' | 'circle' | 'line' | 'spline' | 'any')",
+    "edge_type": "use curve_type ('arc' | 'circle' | 'line' | 'spline' | 'any')",
+    "type": "use curve_type ('arc' | 'circle' | 'line' | 'spline' | 'any')",
     "min_length_mm": "use length_range_mm: [min_mm, max_mm]",
     "max_length_mm": "use length_range_mm: [min_mm, max_mm]",
     "length_mm": "use length_range_mm: [min_mm, max_mm]",

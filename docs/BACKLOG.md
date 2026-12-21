@@ -1,6 +1,6 @@
 # 统一开发台账（按功能域）
 
-最新正式版 **0.98.0**（2026-12-21 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。交付 `BUG-331`、`FEAT-210`、`FEAT-211`：基于简易单级齿轮泵（TXT v5，11 零件 + 18 组件总装）在 `0.97.0` 上的端到端 TXT-only 实机建模反馈，修复内联 `creo_execute_plan` 静默丢弃 `extrude.start_offset` 缺陷，新增 `edge_filter.propagate_tangent_chain` G1 相切链自动传播与 `round dry_run` `open_tangent_chain` 缺口预警，并同步更新 `creo-modeling` 手册。功能能力全景见[功能能力地图](CAPABILITY_MATRIX.md)，历史归档见[完成档案](BACKLOG_COMPLETED.md)与标签 `archive/pre-docs-cleanup-v0.96.1`。
+最新正式版 **0.99.0**（2026-12-21 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。交付 `BUG-332`、`FEAT-212`、`FEAT-213`、`FEAT-214`：基于火星车结构原型（TXT v1.5，17 零件 + 4 装配）在 `0.98.0` 上的端到端 TXT-only 实机建模反馈，修复 `edge_filter` 邻面类型多重集匹配、样条边 `near_point_mm` 测距、`closest`+`propagate_tangent_chain` 执行顺序及双圆柱接缝 G1 传播，打通 T PIPE R3 相贯圆角并新增 `round.propagate="chain"` 与失败摘要 `open_tangent_chain_detected`；新增装配 `obb_corners_bounding_box_mm` 跨 CAD 包络对账口径、`placement="fixed_with_constraints"` 与 `component_constraints(preserve_fixed_pose=true)` 权威位姿+非求解配合记录，并同步更新 `creo-modeling` 手册。功能能力全景见[功能能力地图](CAPABILITY_MATRIX.md)，历史归档见[完成档案](BACKLOG_COMPLETED.md)与标签 `archive/pre-docs-cleanup-v0.96.1`。
 
 ## 使用与计数
 
@@ -80,6 +80,8 @@
 | FEAT-021 | P1 | 待规划 | 未排期 | 受控长任务安全取消契约与通道中断恢复状态机（如后续确有长操作刚需再实施）。 |
 
 ## 近期动态
+
+- 2026-12-21（v0.99.0）：发布 `v0.99.0` MINOR，交付 `BUG-332`、`FEAT-212`、`FEAT-213`、`FEAT-214`（移入[完成档案](BACKLOG_COMPLETED.md)）并重编 `creo_worker.exe`：基于火星车结构原型（TXT v1.5，17 零件 + 4 装配）在 `0.98.0` 上的端到端 TXT-only 实机建模反馈，修复 `edge_filter.adjacent_surface_types` 多重集匹配、样条边 `near_point_mm` 测距、`closest`+`propagate_tangent_chain` 执行顺序与双圆柱接缝 G1 传播，新增 `curve_type="spline"`、`round.propagate="chain"` 与失败摘要 `open_tangent_chain_detected`（实机一次打通 T PIPE R3 相贯圆角）；新增装配 `obb_corners_bounding_box_mm` 跨 CAD 包络对账口径、`placement="fixed_with_constraints"` 与 `component_constraints(preserve_fixed_pose=true)`（`PRO_ASM_FIX` + `PRO_ASM_CONSTR_ATTR_INACTIVE` 零漂移保留配合），并同步更新 `creo-modeling` 手册；Creo 10 实机 `tools/live_tests/test_v099_rover_feedback_live.py` 3/3 通过（`saved_file_reloaded_and_verified=true`）。
 
 - 2026-12-21（v0.98.0）：发布 `v0.98.0` MINOR，交付 `BUG-331`、`FEAT-210`、`FEAT-211`（移入[完成档案](BACKLOG_COMPLETED.md)）并重编 `creo_worker.exe`：基于简易单级齿轮泵（TXT v5，11 零件 + 18 组件总装）在 `0.97.0` 上的端到端 TXT-only 实机建模反馈，修复 `schema.dump_plan_operations` 遗漏 `ExtrudeOp.start_offset` 导致内联 `creo_execute_plan` 静默忽略偏移拉伸的缺陷，为 `edge_filter` 新增 `propagate_tangent_chain`（沿共享面自动 BFS 扩展 G1 相切连续邻边并在回执返回 `seed_matched_count`/`propagated_edge_count`/`propagated_edge_ids`）与 `round dry_run` `open_tangent_chain` 预警，并修正 `creo-modeling` 手册基线版本与 `cut.md` 解析平面字段名（`u_axis`/`v_axis`）；Creo 10 实机 `tools/live_tests/test_v098_gearpump_feedback_live.py` 2/2 通过（`saved_file_reloaded_and_verified=true`）。
 

@@ -411,6 +411,8 @@ def _read_job(
                 "limiting_geometry_mm",
                 "max_feasible_size_mm",
                 "guidance",
+                "open_tangent_chain_detected",
+                "missing_tangent_neighbor_ids",
             ):
                 if rf.get(extra_key) is not None:
                     summary_rf[extra_key] = rf[extra_key]
