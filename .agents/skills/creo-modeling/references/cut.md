@@ -26,9 +26,9 @@
 - **跨任务已保存的拉伸特征**：**0.70.0 起**可直接用 `mirror` op（`references=[{"kind":"feature","label":"<extrude>"}]`）跨任意平面镜像面（主/偏置/斜/三点基准面或平面实体面）精确反射草图并重放拉伸（回执标注 `implementation="solid_extrude_mirror_replay"`、`feature_level_mirror=false`、`mirror_expanded=true`）。**0.69.0** 不支持跨任务镜像实体特征，须用整件镜像 `{kind:"part"}` 或手动重建对称草图。
 - **同计划内 `revolve` 特征镜像（0.90.0 / FEAT-184）**：`mirror` op 现在可展开同计划无约束坐标草图且使用中心线或 `sketch_points` 轴的 `revolve` 特征（单平面反射 `det=-1` 时自动翻转 `positive↔negative` 旋转方向及单侧 `thin_side`）。
 - 展开或重建得到的是几何等价，特征树里**没有镜像特征**；规格书要求树结构时须在交付中声明。
-- **`extrude.mirror_plane` 首次实测（0.72.0，P02 双浅坑，job `031615b0…`）**：源草图用解析平面 `origin=[0,0.5,0] / normal=[0,1,0] / u=[1,0,0] / v=[0,0,−1]`，拉伸写 `mode="cut", direction="symmetric", depth=0.2, mirror_plane="XZ"`。执行器**在提交前就展开**成 4 个 op（`request.json` 里已看不到 `mirror_plane`）：
+- **`extrude.mirror_plane` 首次实测（0.72.0，P02 双浅坑，job `031615b0…`）**：源草图用解析平面 `origin=[0,0.5,0] / normal=[0,1,0] / u_axis=[1,0,0] / v_axis=[0,0,-1]`，拉伸写 `mode="cut", direction="symmetric", depth=0.2, mirror_plane="XZ"`。执行器**在提交前就展开**成 4 个 op（`request.json` 里已看不到 `mirror_plane`）：
   - `p02_pit` + `p02_pit_cut`（原刀）
-  - `p02_pit_mir` + `p02_pit_cut_mir`（镜像草图：`origin=[0,−0.5,0]`、`normal=[0,−1,0]`、`u=[1,0,0]`、`v=[0,0,1]`，即原点翻面 + **v 轴取反**）
+  - `p02_pit_mir` + `p02_pit_cut_mir`（镜像草图：`origin=[0,-0.5,0]`、`normal=[0,-1,0]`、`u_axis=[1,0,0]`、`v_axis=[0,0,1]`，即原点翻面 + **v 轴取反**）
   
   实测两刀各 −38.8515 mm³（合计 −77.7030），几何完全正确；代价是**特征树多一个切除特征、少一个镜向特征**（面数/特征数与"真镜向"不同），规格书点名字特征时会露馅。
 - **对称浅坑/凸台的省事写法**：`depth` 用**总跨度**（本次 0.2 即每面 0.1），不必手算单侧深度；回读 `material_removed_mm3` 逐刀对账即可。若两刀体积差 > 1e-4 mm³，说明源草图法向没落在材料中面上。

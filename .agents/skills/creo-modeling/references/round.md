@@ -1,6 +1,6 @@
 # 圆角 / 倒角（round、chamfer）
 
-基线 0.93.0（含 `BUG-321` 断开同圆弧段不再误报 `duplicate_circle_pairs`、`BUG-322` 凸圆弧等径圆角预警 `round_size_reaches_arc_radius`、`FEAT-193` `edge_filter.convexity` 与 `exclude_tangent_edges` 独立准入；此前 0.91.0 含 `BUG-314`/`BUG-315`、`FEAT-189`；0.87.0 含 FEAT-177 / FEAT-180）。字段名以 `creo_round` schema 为准（plan `round` op 用 `size`，standalone 别名才是 `radius`）。
+基线 0.98.0（含 `FEAT-210` `edge_filter.propagate_tangent_chain` 自动沿共享面 G1 相切邻边扩展完整圆角链及 `dry_run` `open_tangent_chain` 缺口预警；此前 0.93.0 含 `BUG-321`/`BUG-322`/`FEAT-193`，0.91.0 含 `BUG-314`/`BUG-315`/`FEAT-189`，0.87.0 含 `FEAT-177`/`FEAT-180`）。字段名以 `creo_round` schema 为准（plan `round` op 用 `size`，standalone 别名才是 `radius`）。
 
 ## 标准流程（一次成型）
 
@@ -38,6 +38,7 @@
 
 ## edge_filter 注意
 
+- **0.98.0 起（`FEAT-210`）**：`edge_filter` 新增 `propagate_tangent_chain: true`，从命中种子边出发沿共享面自动 BFS 扩展全部 G1 相切连续邻边（遵循 `on_face`/`convexity`/`exclude_tangent_edges` 范围，并在 `edge_filter_matches` 返回 `seed_matched_count`/`propagated_edge_count`/`propagated_edge_ids`）；`round` `dry_run` 若检测到所选边停在 G1 相切过渡处但漏选相切邻边，会在 `radius_feasibility_warnings` 输出 `kind: "open_tangent_chain"` 与 `missing_tangent_neighbor_ids`。
 - **0.93.0 起（`FEAT-193`）**：`edge_filter` 新增 `convexity: "convex" | "concave"` 过滤（可在一张平面上直接区分外轮廓凸边与内凸台根部凹边），且 `exclude_tangent_edges: true` / `exclude_coplanar_edges: true` 可单独作为有效过滤条件（配合 `expected_count` 保护）。
 - **0.70.0 起**：`edge_filter` 支持 `min_dihedral_deg` / `max_dihedral_deg`（相邻面法向夹角 `[0, 180]`）与 `exclude_coplanar_edges`（单独排除 180° 共面假边），一条过滤即可筛出逻辑锐边；**0.69.0** 无二面角过滤，需用 `adjacent_surface_ids` 自己算法向夹角再手选。
 - `curve_type` 没有“整圆”语义，只有 `arc`/`circle`。

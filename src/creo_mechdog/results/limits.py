@@ -153,6 +153,9 @@ def compact_edge_filter_matches(matches: Any) -> Any:
                 "expected_count_mode_source",
                 "merge_same_circle",
                 "exclude_tangent_edges",
+                "propagate_tangent_chain",
+                "seed_matched_count",
+                "propagated_edge_count",
                 "convexity",
                 "selected_count",
                 "excluded_tangent_count",
@@ -160,7 +163,12 @@ def compact_edge_filter_matches(matches: Any) -> Any:
             )
             if key in item
         }
-        for list_key in ("matched_edge_ids", "dropped_same_circle_ids", "selected_edge_ids"):
+        for list_key in (
+            "matched_edge_ids",
+            "dropped_same_circle_ids",
+            "selected_edge_ids",
+            "propagated_edge_ids",
+        ):
             vals = item.get(list_key)
             if isinstance(vals, list):
                 entry[list_key] = bounded_entries(vals) if len(vals) > SAMPLE_LIMIT else list(vals)

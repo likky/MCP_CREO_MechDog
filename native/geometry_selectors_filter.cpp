@@ -4,6 +4,7 @@
 #include "inspection_units.h"
 #include "assembly_units.h"
 #include "edge_dihedral.h"
+#include "edge_tangent_chain.h"
 // DEV-089 T1: geometric anchor selectors resolved against the current model.
 //
 // Included by generic.cpp after inspection() and the vector helpers, so this
@@ -112,6 +113,9 @@ std::vector<int> expand_edge_filter_ids(const J &filter, const J &state, double 
     const bool exclude_tangent_edges = filter.contains("exclude_tangent_edges") &&
                                        filter.at("exclude_tangent_edges").is_boolean() &&
                                        filter.at("exclude_tangent_edges").get<bool>();
+    const bool propagate_tangent_chain = filter.contains("propagate_tangent_chain") &&
+                                         filter.at("propagate_tangent_chain").is_boolean() &&
+                                         filter.at("propagate_tangent_chain").get<bool>();
     const bool need_dihedral_eval = edge_filter_needs_dihedral(filter);
     std::vector<double> wanted_radii;
     for (const char *rkey : {"circle_radius_mm", "radius_mm"}) {
@@ -366,6 +370,94 @@ std::vector<int> expand_edge_filter_ids(const J &filter, const J &state, double 
         }
     }
 
+    // FEAT-210: optional BFS propagation along G1-tangent-continuous neighbor edges
+    // sharing an adjacent surface (and honoring face/dihedral/convexity scope).
+    const int seed_matched_count = (int)matches.size();
+    std::vector<int> propagated_edge_ids;
+    if (propagate_tangent_chain && !matches.empty()) {
+        std::vector<EdgeEndpointGeom> all_geoms;
+        std::vector<const J *> all_edges_ptr;
+        all_geoms.reserve(edges.size());
+        all_edges_ptr.reserve(edges.size());
+        std::map<int, size_t> geom_idx_by_id;
+        for (const auto &edge : edges) {
+            EdgeEndpointGeom g = extract_edge_endpoint_geom(edge, mm_scale);
+            if (g.valid) {
+                geom_idx_by_id[g.id] = all_geoms.size();
+                all_geoms.push_back(std::move(g));
+                all_edges_ptr.push_back(&edge);
+            }
+        }
+        std::set<int> visited(matches.begin(), matches.end());
+        std::queue<int> q;
+        for (int sid : matches)
+            q.push(sid);
+        while (!q.empty()) {
+            const int cur_id = q.front();
+            q.pop();
+            auto it_cur = geom_idx_by_id.find(cur_id);
+            if (it_cur == geom_idx_by_id.end())
+                continue;
+            const EdgeEndpointGeom &cg = all_geoms[it_cur->second];
+            for (size_t i = 0; i < all_geoms.size(); ++i) {
+                const EdgeEndpointGeom &ng = all_geoms[i];
+                if (visited.count(ng.id))
+                    continue;
+                if (!edges_share_adjacent_surface(cg, ng))
+                    continue;
+                if (!edges_are_g1_tangent(cg, ng))
+                    continue;
+                const J &nedge = *all_edges_ptr[i];
+                if (filter.contains("on_face") &&
+                    !edge_matches_on_face(filter.at("on_face"), nedge, &on_face_plane_ids))
+                    continue;
+                if (has_adj) {
+                    bool adj_ok = false;
+                    if (nedge.contains("adjacent_surfaces") &&
+                        nedge.at("adjacent_surfaces").is_array()) {
+                        for (const auto &want : filter.at("adjacent_surface_ids")) {
+                            const int wid = want.get<int>();
+                            for (const auto &got : nedge.at("adjacent_surfaces")) {
+                                if (got.is_number_integer() && got.get<int>() == wid) {
+                                    adj_ok = true;
+                                    break;
+                                }
+                            }
+                            if (adj_ok)
+                                break;
+                        }
+                    }
+                    if (!adj_ok)
+                        continue;
+                }
+                if (need_dihedral_eval) {
+                    if (!edge_passes_dihedral_filter(filter, eval_edge_dihedral_info(ng.id)))
+                        continue;
+                } else {
+                    const EdgeDihedralInfo dinfo = eval_edge_dihedral_info(ng.id);
+                    if (dinfo.valid && (dinfo.dihedral_deg <= 1.0 || dinfo.dihedral_deg >= 179.0))
+                        continue;
+                }
+                visited.insert(ng.id);
+                q.push(ng.id);
+                matches.push_back(ng.id);
+                propagated_edge_ids.push_back(ng.id);
+                MatchRow nrow;
+                nrow.id = ng.id;
+                const bool nis_arc = nedge.contains("arc") && nedge.at("arc").is_object();
+                const bool nhas_se = nedge.contains("start") && nedge.contains("end") &&
+                                     nedge.at("start").is_array() && nedge.at("end").is_array();
+                nrow.curve_type = nis_arc ? "arc" : (nhas_se ? "line" : "other");
+                nrow.length_mm = selector_edge_length(nedge, mm_scale);
+                nrow.distance_mm = std::numeric_limits<double>::infinity();
+                nrow.endpoints_mm = J::array({J::array({ng.p[0][0], ng.p[0][1], ng.p[0][2]}),
+                                              J::array({ng.p[1][0], ng.p[1][1], ng.p[1][2]})});
+                rows.push_back(std::move(nrow));
+            }
+        }
+        std::sort(propagated_edge_ids.begin(), propagated_edge_ids.end());
+    }
+
     // FEAT-141: deduplicate complementary split arcs of the same circle.
     std::vector<int> dropped_same_circle_ids;
     if (merge_same_circle && matches.size() > 1) {
@@ -500,7 +592,13 @@ std::vector<int> expand_edge_filter_ids(const J &filter, const J &state, double 
                 {"matched_edge_ids", J(matches)},
                 {"expected_count_mode", count_mode},
                 {"merge_same_circle", merge_same_circle},
-                {"exclude_tangent_edges", exclude_tangent_edges}};
+                {"exclude_tangent_edges", exclude_tangent_edges},
+                {"propagate_tangent_chain", propagate_tangent_chain}};
+    if (propagate_tangent_chain) {
+        diag_out["seed_matched_count"] = seed_matched_count;
+        diag_out["propagated_edge_count"] = (int)propagated_edge_ids.size();
+        diag_out["propagated_edge_ids"] = J(propagated_edge_ids);
+    }
     // FEAT-178: receipt marks a mode derived from near_point_mm, not declared.
     if (!mode_explicit && count_mode == "closest")
         diag_out["expected_count_mode_source"] = "derived_near_point";

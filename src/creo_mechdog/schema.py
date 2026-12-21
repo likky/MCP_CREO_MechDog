@@ -425,6 +425,14 @@ def dump_plan_operations(operations) -> list[dict]:
             for field in ("depth", "depth_type"):
                 if field not in provided:
                     data.pop(field, None)
+            # BUG-331: ExtrudeOp excludes start_offset from the final native
+            # payload, but dump_plan_operations feeds submit_generic ->
+            # adapt_start_offset_extrudes, which needs start_offset preserved
+            # so inline creo_execute_plan(operations=[...]) expands it into
+            # the derived offset sketch instead of silently dropping it.
+            start_offset = getattr(op, "start_offset", None)
+            if start_offset is not None:
+                data["start_offset"] = start_offset
         elif data.get("op") == "chamfer":
             # BUG-174: ChamferOp excludes chamfer_type from the final native
             # payload, but dump_plan_operations feeds general.submit ->

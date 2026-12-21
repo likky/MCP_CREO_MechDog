@@ -482,7 +482,9 @@ def reference_capabilities() -> dict[str, Any]:
                 "length_range_mm, radius_range_mm, radii_mm, x_range_mm/y_range_mm/z_range_mm, "
                 "min_dihedral_deg/max_dihedral_deg ([0, 180] deg), convexity ('convex'|'concave'), "
                 "exclude_tangent_edges (<=1 deg), "
-                "exclude_coplanar_edges (180-deg planar seam edges), feature_label, "
+                "exclude_coplanar_edges (180-deg planar seam edges), "
+                "propagate_tangent_chain (BFS expand G1-tangent neighbor edges sharing a face), "
+                "feature_label, "
                 "merge_same_circle, expected_count (int or 'all'), "
                 "expected_count_mode ('exact'|'at_least'|'closest'), and near_point_mm."
             ),

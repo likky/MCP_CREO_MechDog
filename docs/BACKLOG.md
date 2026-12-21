@@ -1,6 +1,6 @@
 # 统一开发台账（按功能域）
 
-最新正式版 **0.97.0**（2026-12-21 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。交付 `DEV-142`：仓库瘦身与 AI 研发体验整体优化——滚动裁剪历史发布记录与 134 个无引用旧实机脚本（归档至 `archive/pre-docs-cleanup-v0.96.1`）、按域拆分 `REFERENCE_SYNTAX.md`、统一 `src/creo_mechdog/recipes/` 单一数据源、新增 `.ignore` 降噪、拆分 4 个贴线 C++ TU（及 `stl_export.h`）与 4 个 2,000+ 行 Python 热点模块、`NATIVE_TUS`/`_SOURCE_NAMES` 自动发现、历史验证 JSON 精简收敛与 `tools/check_doc_drift.py` 文档漂移检查。功能能力全景见[功能能力地图](CAPABILITY_MATRIX.md)，历史归档见[完成档案](BACKLOG_COMPLETED.md)与标签 `archive/pre-docs-cleanup-v0.96.1`。
+最新正式版 **0.98.0**（2026-12-21 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。交付 `BUG-331`、`FEAT-210`、`FEAT-211`：基于简易单级齿轮泵（TXT v5，11 零件 + 18 组件总装）在 `0.97.0` 上的端到端 TXT-only 实机建模反馈，修复内联 `creo_execute_plan` 静默丢弃 `extrude.start_offset` 缺陷，新增 `edge_filter.propagate_tangent_chain` G1 相切链自动传播与 `round dry_run` `open_tangent_chain` 缺口预警，并同步更新 `creo-modeling` 手册。功能能力全景见[功能能力地图](CAPABILITY_MATRIX.md)，历史归档见[完成档案](BACKLOG_COMPLETED.md)与标签 `archive/pre-docs-cleanup-v0.96.1`。
 
 ## 使用与计数
 
@@ -80,6 +80,8 @@
 | FEAT-021 | P1 | 待规划 | 未排期 | 受控长任务安全取消契约与通道中断恢复状态机（如后续确有长操作刚需再实施）。 |
 
 ## 近期动态
+
+- 2026-12-21（v0.98.0）：发布 `v0.98.0` MINOR，交付 `BUG-331`、`FEAT-210`、`FEAT-211`（移入[完成档案](BACKLOG_COMPLETED.md)）并重编 `creo_worker.exe`：基于简易单级齿轮泵（TXT v5，11 零件 + 18 组件总装）在 `0.97.0` 上的端到端 TXT-only 实机建模反馈，修复 `schema.dump_plan_operations` 遗漏 `ExtrudeOp.start_offset` 导致内联 `creo_execute_plan` 静默忽略偏移拉伸的缺陷，为 `edge_filter` 新增 `propagate_tangent_chain`（沿共享面自动 BFS 扩展 G1 相切连续邻边并在回执返回 `seed_matched_count`/`propagated_edge_count`/`propagated_edge_ids`）与 `round dry_run` `open_tangent_chain` 预警，并修正 `creo-modeling` 手册基线版本与 `cut.md` 解析平面字段名（`u_axis`/`v_axis`）；Creo 10 实机 `tools/live_tests/test_v098_gearpump_feedback_live.py` 2/2 通过（`saved_file_reloaded_and_verified=true`）。
 
 - 2026-12-21（v0.97.0）：发布 `v0.97.0` MINOR，交付 `DEV-142`（移入[完成档案](BACKLOG_COMPLETED.md)）：完成仓库瘦身与 AI 研发工程治理——在 `archive/pre-docs-cleanup-v0.96.1` 归档后滚动裁剪 10 个旧版本发布记录、过期规划与 8 份已结项工作卡及 134 个无引用 `tools/live_tests/` 脚本；按 7 个建模域拆分 `REFERENCE_SYNTAX.md` 并将 `lessons.md`（44.6→3.7 KB）与 `BACKLOG_COMPLETED.md`（92.9→15.9 KB）大幅压缩；移除双份漂移的 `templates/recipes/` 统一由 `src/creo_mechdog/recipes/` 提供；新增 `.ignore` 隔离 `references/` 检索噪声并统一 Markdown/JSON LF 行尾；拆分 4 个贴线 C++ TU（`generic_round.cpp`、`generic_solid.cpp`、`generic_sketch.cpp`、`geometry_selectors.cpp`）及 `stl_export.h` 并重编 `creo_worker.exe`；拆分 4 个 2,000+ 行 Python 热点模块（`generic_bridge.py`、`model_queries.py`、`creo_startup.py`、`results/annotations.py`）；`NATIVE_TUS` 与 `server._SOURCE_NAMES` 改为自动发现；6 份历史 `docs/validation_*.json` 浓缩为 `contracts/evidence_summary.json`；新增 `tools/check_doc_drift.py` 文档漂移检查；Creo 10 公开 MCP 黑盒 8/8（`run_id=a2992a`）通过。
 

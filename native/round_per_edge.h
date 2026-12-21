@@ -5,6 +5,7 @@
 
 #include "generic_internal.h"
 #include "round_preview.h"
+#include "edge_tangent_chain.h"
 #include <ProEdge.h>
 #include <ProSurface.h>
 #include <algorithm>
@@ -638,6 +639,14 @@ static J build_round_dry_run_preview(const J &op, const J &resolved_refs,
     J edge_diags = J::array();
     for (size_t di = 0; di < full_diags.size() && di < 10; ++di)
         edge_diags.push_back(full_diags[di]);
+    J feasibility_warnings =
+        round_preview::collect_feasibility_warnings(full_diags, req_size, chamfer);
+    if (!chamfer && !resolved_refs.empty()) {
+        J tangent_warns =
+            find_open_tangent_chain_warnings(resolved_refs, inspection(), preview_mm_scale);
+        for (auto &tw : tangent_warns)
+            feasibility_warnings.push_back(std::move(tw));
+    }
     J preview = {{"dry_run", true},
                  {"resolved_count", (int)resolved_refs.size()},
                  {"resolved_references", resolved_refs},
@@ -646,8 +655,7 @@ static J build_round_dry_run_preview(const J &op, const J &resolved_refs,
                  {"edge_diagnostics_truncated", full_diags.size() > 10},
                  {"duplicate_circle_pairs", round_preview::detect_duplicate_circle_pairs(
                                                 resolved_refs, preview_scale, preview_mm_scale)},
-                 {"radius_feasibility_warnings",
-                  round_preview::collect_feasibility_warnings(full_diags, req_size, chamfer)}};
+                 {"radius_feasibility_warnings", std::move(feasibility_warnings)}};
     if (req_size > 0.0)
         preview["size"] = req_size;
     if (!edge_filter_receipts.empty())

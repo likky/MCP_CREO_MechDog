@@ -113,6 +113,7 @@ _EDGE_FILTER_KEYS = frozenset(
         "merge_same_circle",
         "exclude_tangent_edges",
         "exclude_coplanar_edges",
+        "propagate_tangent_chain",
         "min_dihedral_deg",
         "max_dihedral_deg",
         "convexity",
@@ -603,6 +604,12 @@ def validate_edge_filter(value: Any, path: str = "edge_filter") -> dict[str, Any
         normalized["exclude_coplanar_edges"] = ece
         if ece:
             has_criterion = True
+
+    if "propagate_tangent_chain" in value and value["propagate_tangent_chain"] is not None:
+        ptc = value["propagate_tangent_chain"]
+        if not isinstance(ptc, bool):
+            raise ValueError(f"{path}.propagate_tangent_chain must be a boolean")
+        normalized["propagate_tangent_chain"] = ptc
 
     if "convexity" in value and value["convexity"] is not None:
         cvx = value["convexity"]
