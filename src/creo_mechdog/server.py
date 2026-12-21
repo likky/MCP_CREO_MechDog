@@ -78,6 +78,9 @@ _ROOT_SHIM_SOURCES = (
     "native/assembly_pose.h",
     "native/constraint_placement.h",
     "native/planar_wall.h",
+    "native/axis_geometry.h",
+    "native/assembly_units.h",
+    "native/adoption_source.h",
 )
 
 _NON_RUNTIME_MODULES = frozenset(

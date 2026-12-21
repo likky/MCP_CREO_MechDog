@@ -1,13 +1,13 @@
 # 统一开发台账（按功能域）
 
-最新正式版 **0.96.1**（2026-12-21 PATCH，公开工具 130 / 默认 compact 20，内置种子 12 枚，无 C++ 原生变更）。交付 `BUG-330`、`FEAT-208`、`FEAT-209`：修复 `helical_sweep(frame_mode="constant_normal_follow_axis")` 实体/切除多段内部接缝共面再生失败并在回执直出 `profile_frame_base_*`/`profile_frame_source`/`segment_overlap_mm`，补齐 `creo_capabilities` 高频嵌套字段最小合法示例，并同步更新 `creo-modeling` 手册。功能能力全景见[功能能力地图](CAPABILITY_MATRIX.md)，历史归档见[完成档案](BACKLOG_COMPLETED.md)与标签 `archive/pre-feature-ledger-v0.87.1`。
+最新正式版 **0.97.0**（2026-12-21 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。交付 `DEV-142`：仓库瘦身与 AI 研发体验整体优化——滚动裁剪历史发布记录与 134 个无引用旧实机脚本（归档至 `archive/pre-docs-cleanup-v0.96.1`）、按域拆分 `REFERENCE_SYNTAX.md`、统一 `src/creo_mechdog/recipes/` 单一数据源、新增 `.ignore` 降噪、拆分 4 个贴线 C++ TU（及 `stl_export.h`）与 4 个 2,000+ 行 Python 热点模块、`NATIVE_TUS`/`_SOURCE_NAMES` 自动发现、历史验证 JSON 精简收敛与 `tools/check_doc_drift.py` 文档漂移检查。功能能力全景见[功能能力地图](CAPABILITY_MATRIX.md)，历史归档见[完成档案](BACKLOG_COMPLETED.md)与标签 `archive/pre-docs-cleanup-v0.96.1`。
 
 ## 使用与计数
 
 - **轻量规则（DEV-140）**：本台账只追踪**真正待办或尚未合入发版**的事项，按 9 大功能域分组；日常小缺陷/小改进直接记一行（可不建独立 `docs/work-items/<ID>.md`），仅跨模块/大改动按需建卡。
 - **验收标准**：本地自动化门禁（`tools/dev_check.py` + `tools/blackbox/` 公开 MCP 黑盒 / Creo 10 实机）+ AI Agent 实际建新模型、视觉与几何合理即可关闭；已取消 WorkBuddy 人工黑盒与 Creo 9/12.4 跨版本对照门槛（收到新反馈再开新缺陷）。
 
-当前唯一 ID **14**（BUG **1**、FEAT **12**、DEV **1**）；按功能域统计如下（供 `tools/check_backlog_counts.py` 自检）：
+当前唯一 ID **13**（BUG **1**、FEAT **12**、DEV **0**）；按功能域统计如下（供 `tools/check_backlog_counts.py` 自检）：
 
 | 当前分类 | 唯一 ID 数 |
 | --- | --- |
@@ -19,7 +19,7 @@
 | 钣金 | 1 |
 | 装配与干涉 | 1 |
 | 工程图、检测与视觉预览 | 1 |
-| MCP 协议、IR 与工程治理 | 2 |
+| MCP 协议、IR 与工程治理 | 1 |
 
 ## 草图与约束
 
@@ -78,9 +78,10 @@
 | ID | 优先级 | 状态 | 目标版本 | 简短目标 / 下一步 |
 | --- | --- | --- | --- | --- |
 | FEAT-021 | P1 | 待规划 | 未排期 | 受控长任务安全取消契约与通道中断恢复状态机（如后续确有长操作刚需再实施）。 |
-| DEV-142 | P1 | 进行中 | 0.97.0 | 仓库瘦身与 AI 开发体验整体优化：滚动裁剪历史文档、recipes 单一来源、搜索降噪、清理陈旧 live_tests、拆分贴线 C++/Python 热点文件、源码清单自动发现、解除文档字面断言并新增文档漂移检查。 |
 
 ## 近期动态
+
+- 2026-12-21（v0.97.0）：发布 `v0.97.0` MINOR，交付 `DEV-142`（移入[完成档案](BACKLOG_COMPLETED.md)）：完成仓库瘦身与 AI 研发工程治理——在 `archive/pre-docs-cleanup-v0.96.1` 归档后滚动裁剪 10 个旧版本发布记录、过期规划与 8 份已结项工作卡及 134 个无引用 `tools/live_tests/` 脚本；按 7 个建模域拆分 `REFERENCE_SYNTAX.md` 并将 `lessons.md`（44.6→3.7 KB）与 `BACKLOG_COMPLETED.md`（92.9→15.9 KB）大幅压缩；移除双份漂移的 `templates/recipes/` 统一由 `src/creo_mechdog/recipes/` 提供；新增 `.ignore` 隔离 `references/` 检索噪声并统一 Markdown/JSON LF 行尾；拆分 4 个贴线 C++ TU（`generic_round.cpp`、`generic_solid.cpp`、`generic_sketch.cpp`、`geometry_selectors.cpp`）及 `stl_export.h` 并重编 `creo_worker.exe`；拆分 4 个 2,000+ 行 Python 热点模块（`generic_bridge.py`、`model_queries.py`、`creo_startup.py`、`results/annotations.py`）；`NATIVE_TUS` 与 `server._SOURCE_NAMES` 改为自动发现；6 份历史 `docs/validation_*.json` 浓缩为 `contracts/evidence_summary.json`；新增 `tools/check_doc_drift.py` 文档漂移检查；Creo 10 公开 MCP 黑盒 8/8（`run_id=a2992a`）通过。
 
 - 2026-12-21（v0.96.1）：发布 `v0.96.1` PATCH，交付 `BUG-330`、`FEAT-208`、`FEAT-209`（移入[完成档案](BACKLOG_COMPLETED.md)）：修复 `helical_sweep(frame_mode="constant_normal_follow_axis")` 在实体/切除多段内部接缝处因精确共面导致的布尔再生失败（`c > 0` 段自动引入 `<=0.02 mm` 轴向微小重叠，首尾端面零超界）并在回执直出 `profile_frame_base_u_axis`/`profile_frame_base_v_axis`/`profile_frame_source`/`segment_overlap_mm`；在 `creo_capabilities` 补齐 `revolve.axis`、`mirror.plane`、`datum_axis.references`、`helical_sweep.profile_frame` 最小合法示例；同步更新 `creo-modeling` 手册（`sweep.md`/`sketch.md`/`assembly.md`/`lessons.md`）。全量单测 5827 项通过，Creo 10 实机 `test_bug330_helical_profile_frame_live.py` 1/1 通过（`job_id=669dbaeaa7e64ef19da6315986ae930f`，`saved_file_reloaded_and_verified=true`）。
 

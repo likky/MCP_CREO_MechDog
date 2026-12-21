@@ -87,9 +87,14 @@ def read_capabilities() -> str:
 
 
 #: generic.cpp itself and every split domain TU of the generic job (auto-discovered, DEV-142).
+_GENERIC_HEAD = ("generic.cpp", "generic_sketch.cpp", "generic_verify.cpp")
 GENERIC_SPLIT = [
-    "generic.cpp",
-    *sorted(path.name for path in NATIVE.glob("generic_*.cpp") if path.is_file()),
+    *_GENERIC_HEAD,
+    *sorted(
+        path.name
+        for path in NATIVE.glob("generic_*.cpp")
+        if path.is_file() and path.name not in _GENERIC_HEAD
+    ),
 ]
 
 #: advanced.cpp is split into these domain TUs; reading "advanced.cpp" returns

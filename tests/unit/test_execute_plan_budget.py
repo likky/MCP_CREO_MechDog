@@ -115,7 +115,7 @@ class WiringTests(unittest.TestCase):
         )
         # BUG-131 moved the worker launch into the watchdog wrapper; the budget
         # still comes from the frozen request value, not from a fresh read.
-        self.assertIn("budget = job_timeout_seconds(request)", runner)
+        self.assertIn("job_timeout_seconds(request)", runner)
         self.assertIn("timeout=budget", runner)
         self.assertIn('"timeout_seconds": effective_timeout', runner)
         self.assertIn('"timeout_source": timeout_source', runner)

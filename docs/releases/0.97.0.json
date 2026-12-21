@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "version": "0.97.0",
+  "previous_version": "0.96.1",
+  "previous_release_tag": "v0.96.1",
+  "previous_release_commit": "0ad6a3513bee936e7c2eacb81ac5090b7067c696",
+  "remote_verification": "pending",
+  "delivery_ids": [
+    "DEV-142"
+  ],
+  "frozen_on": "2026-12-21"
+}

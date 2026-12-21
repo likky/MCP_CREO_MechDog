@@ -1,8 +1,8 @@
-# MCP_CREO_MechDog 0.96.1
+# MCP_CREO_MechDog 0.97.0
 
-![version](https://img.shields.io/badge/version-0.96.1-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey) ![python](https://img.shields.io/badge/python-3.12%2B-blue) ![Creo](https://img.shields.io/badge/Creo-9%20%2F%2010%20%2F%2012-orange) ![MCP](https://img.shields.io/badge/MCP-stdio-purple)
+![version](https://img.shields.io/badge/version-0.97.0-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey) ![python](https://img.shields.io/badge/python-3.12%2B-blue) ![Creo](https://img.shields.io/badge/Creo-9%20%2F%2010%20%2F%2012-orange) ![MCP](https://img.shields.io/badge/MCP-stdio-purple)
 
-当前正式版 **0.96.1**（2026-12-21 PATCH，公开工具 130 / 默认 compact 20，内置种子 12 枚，纯 Python/Schema/Skill 更新无需重编 `creo_worker.exe`）。本版基于 2026-12-21 火星车结构原型（TXT v1.5，17 零件 + 4 装配）在 `0.96.0` 上的端到端 TXT-only 实机建模反馈，交付 `BUG-330`、`FEAT-208`、`FEAT-209`：修复 `helical_sweep(frame_mode="constant_normal_follow_axis")` 实体/切除多段内部接缝因精确共面导致的布尔再生失败（`c > 0` 自动加 `<=0.02 mm` 轴向微重叠、首尾端面零超界）并在回执直出 `profile_frame_base_u_axis`/`profile_frame_base_v_axis`/`profile_frame_source`/`segment_overlap_mm`，在 `creo_capabilities` 补齐 `revolve.axis`/`mirror.plane`/`datum_axis.references`/`helical_sweep.profile_frame` 最小合法示例，并同步更新 `creo-modeling` 手册（[功能能力地图](docs/CAPABILITY_MATRIX.md)）。[版本说明](docs/release-notes/RELEASE_NOTES_0.96.1.md) · [GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.96.1)
+当前正式版 **0.97.0**（2026-12-21 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。本版交付 `DEV-142` 仓库瘦身与 AI 研发工程治理：滚动裁剪 10 个历史版本发布记录与 134 个无引用旧实机脚本（完整历史归档于 `archive/pre-docs-cleanup-v0.96.1`），按域拆分 `docs/REFERENCE_SYNTAX.md` 并精简 `lessons.md` 与 `BACKLOG_COMPLETED.md`，以 `src/creo_mechdog/recipes/` 统一配方单一数据源并移除 `templates/recipes/`，新增 `.ignore` 屏蔽 `references/` 检索噪声，拆分 4 个贴近 2,000 行上限的 C++ TU 与 4 个 2,000+ 行 Python 热点模块，`NATIVE_TUS` 与 `server._SOURCE_NAMES` 升级为目录自动发现，并新增 `tools/check_doc_drift.py` 文档漂移检查工具（[功能能力地图](docs/CAPABILITY_MATRIX.md)）。[版本说明](docs/release-notes/RELEASE_NOTES_0.97.0.md) · [GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.97.0)
 
 > 让 AI 客户端通过 MCP，直接在 Creo Parametric 里创建**原生可编辑的参数化特征**——不是导出死网格，也不是脚本录屏模拟。
 

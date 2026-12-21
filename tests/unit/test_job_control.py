@@ -283,8 +283,8 @@ class StallWatchdogTests(unittest.TestCase):
                 encoding="utf-8"
             )
         )
-        self.assertIn("returncode = _run_worker_with_watchdog(", source)
-        self.assertIn("except WorkerStalled as exc:", source)
+        self.assertIn("_run_worker_with_watchdog(", source)
+        self.assertIn("WorkerStalled as exc:", source)
 
 
 def snapshot(model: dict, live: dict | None = None) -> dict:

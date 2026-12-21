@@ -6,6 +6,7 @@
 
 | ID | 优先级 | 状态 | 目标版本 | 完成摘要与证据 |
 | --- | --- | --- | --- | --- |
+| DEV-142 | P1 | 已完成（0.97.0 交付） | 0.97.0 | 仓库瘦身与 AI 研发工程治理：滚动裁剪历史发布记录与 134 个无引用旧实机脚本（归档至 `archive/pre-docs-cleanup-v0.96.1`），按域拆分 `REFERENCE_SYNTAX.md` 并压缩 `lessons.md`/`BACKLOG_COMPLETED.md`，统一 `src/creo_mechdog/recipes/` 单源并移除 `templates/recipes/`，新增 `.ignore` 与 `tools/check_doc_drift.py`，拆分 4 个贴线 C++ TU（及 `stl_export.h`）与 4 个 2,000+ 行 Python 模块，`NATIVE_TUS`/`_SOURCE_NAMES` 自动发现；Creo 10 黑盒 8/8（`run_id=a2992a`）与全量单测通过。 |
 | BUG-330 | P0 | 已完成（0.96.1 交付） | 0.96.1 | `helical_sweep(constant_normal_follow_axis)` 多段接缝引入 `<=0.02 mm` 轴向微重叠并直出 `profile_frame_base_*`/`segment_overlap_mm`。 |
 | FEAT-208 | P1 | 已完成（0.96.1 交付） | 0.96.1 | `creo_capabilities` 补齐 `revolve.axis`/`mirror.plane`/`datum_axis.references`/`helical_sweep.profile_frame` 最小合法 JSON 示例。 |
 | FEAT-209 | P1 | 已完成（0.96.1 交付） | 0.96.1 | 更新 `creo-modeling` 手册至 `0.96.1`（截面基与微重叠、回转草图 `centerline`、`rotation_convention="column"`）。 |

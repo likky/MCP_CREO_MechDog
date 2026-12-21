@@ -33,7 +33,9 @@
 
 ## 版本约定
 
-当前版本为 0.96.1（2026-12-21 PATCH，公开工具 130 / 默认 compact 20，内置种子 12 枚，无 C++ 原生变更）。交付 `BUG-330`、`FEAT-208`、`FEAT-209`：基于火星车结构原型（TXT v1.5，17 零件 + 4 装配）在 `0.96.0` 上的端到端 TXT-only 实机建模反馈，修复 `helical_sweep(frame_mode="constant_normal_follow_axis")` 实体/切除多段内部接缝共面再生失败并输出 `profile_frame_base_*`/`profile_frame_source`/`segment_overlap_mm` 回执，在 `creo_capabilities` 补齐高频嵌套字段最小合法示例，并同步更新 `creo-modeling` 手册。[版本说明](../release-notes/RELEASE_NOTES_0.96.1.md) · [发布记录](../validation/RELEASE-0.96.1.md)
+当前版本为 0.97.0（2026-12-21 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。交付 `DEV-142`：仓库瘦身与 AI 研发工程治理（滚动裁剪历史发布记录与 134 个无引用旧实机脚本、按域拆分 `REFERENCE_SYNTAX.md`、统一 `src/creo_mechdog/recipes/` 单一数据源、新增 `.ignore` 与 `tools/check_doc_drift.py`、拆分 4 个贴线 C++ TU 与 4 个 2,000+ 行 Python 热点模块、`NATIVE_TUS`/`_SOURCE_NAMES` 自动发现、浓缩 6 份历史验证 JSON）。[版本说明](../release-notes/RELEASE_NOTES_0.97.0.md) · [发布记录](../validation/RELEASE-0.97.0.md)
+
+此前的 0.96.1（2026-12-21 PATCH，公开工具 130 / 默认 compact 20，内置种子 12 枚，无 C++ 原生变更）。交付 `BUG-330`、`FEAT-208`、`FEAT-209`：基于火星车结构原型（TXT v1.5，17 零件 + 4 装配）在 `0.96.0` 上的端到端 TXT-only 实机建模反馈，修复 `helical_sweep(frame_mode="constant_normal_follow_axis")` 实体/切除多段内部接缝共面再生失败并输出 `profile_frame_base_*`/`profile_frame_source`/`segment_overlap_mm` 回执，在 `creo_capabilities` 补齐高频嵌套字段最小合法示例，并同步更新 `creo-modeling` 手册。[版本说明](../release-notes/RELEASE_NOTES_0.96.1.md) · [发布记录](../validation/RELEASE-0.96.1.md)
 
 此前的 0.96.0（2026-12-20 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。交付 `BUG-328`–`BUG-329`、`FEAT-205`–`FEAT-207`：基于火星车结构原型（TXT v1.5，17 零件 + 4 装配）在 `0.95.0` 上的端到端实机建模反馈，新增 `helical_sweep(frame_mode="constant_normal_follow_axis", twist_segments=...)` 随螺旋绕轴旋转扫掠、`helical_sweep.start_direction` 与局部基/起终点回执、打通同计划 `mirror` 展开 `helical_sweep` 及其 `axis_pattern` 并更新过期报错文案、首特征 `sweep` 自动清理 `without_material` 孤立空体，并同步更新 `creo-modeling` 手册。[版本说明](../release-notes/RELEASE_NOTES_0.96.0.md) · [发布记录](../validation/RELEASE-0.96.0.md)
 
