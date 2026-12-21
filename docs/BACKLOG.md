@@ -7,7 +7,7 @@
 - **轻量规则（DEV-140）**：本台账只追踪**真正待办或尚未合入发版**的事项，按 9 大功能域分组；日常小缺陷/小改进直接记一行（可不建独立 `docs/work-items/<ID>.md`），仅跨模块/大改动按需建卡。
 - **验收标准**：本地自动化门禁（`tools/dev_check.py` + `tools/blackbox/` 公开 MCP 黑盒 / Creo 10 实机）+ AI Agent 实际建新模型、视觉与几何合理即可关闭；已取消 WorkBuddy 人工黑盒与 Creo 9/12.4 跨版本对照门槛（收到新反馈再开新缺陷）。
 
-当前唯一 ID **13**（BUG **1**、FEAT **12**、DEV **0**）；按功能域统计如下（供 `tools/check_backlog_counts.py` 自检）：
+当前唯一 ID **14**（BUG **1**、FEAT **12**、DEV **1**）；按功能域统计如下（供 `tools/check_backlog_counts.py` 自检）：
 
 | 当前分类 | 唯一 ID 数 |
 | --- | --- |
@@ -19,7 +19,7 @@
 | 钣金 | 1 |
 | 装配与干涉 | 1 |
 | 工程图、检测与视觉预览 | 1 |
-| MCP 协议、IR 与工程治理 | 1 |
+| MCP 协议、IR 与工程治理 | 2 |
 
 ## 草图与约束
 
@@ -78,6 +78,7 @@
 | ID | 优先级 | 状态 | 目标版本 | 简短目标 / 下一步 |
 | --- | --- | --- | --- | --- |
 | FEAT-021 | P1 | 待规划 | 未排期 | 受控长任务安全取消契约与通道中断恢复状态机（如后续确有长操作刚需再实施）。 |
+| DEV-142 | P1 | 进行中 | 0.97.0 | 仓库瘦身与 AI 开发体验整体优化：滚动裁剪历史文档、recipes 单一来源、搜索降噪、清理陈旧 live_tests、拆分贴线 C++/Python 热点文件、源码清单自动发现、解除文档字面断言并新增文档漂移检查。 |
 
 ## 近期动态
 
@@ -98,7 +99,7 @@
 - 2026-12-18（v0.89.1）：发布 `v0.89.1` PATCH，交付 `BUG-311`（移入[完成档案](BACKLOG_COMPLETED.md)）：修复 `FEAT-113` 查询索引 500 条目基准单测在普通 Windows 下的确定性失败（改为零读盘/索引解析计数等确定性断言并增加 `CREO_MCP_ENFORCE_PERF_BENCH`/`CREO_MCP_SKIP_PERF_BENCH` 开关），延迟 `query_index._scan_target_files` `Path` 构造，将 `test_feat113_query_index` 纳入 `tools/package.py` 的 `CLEAN_TREE_SMOKE_MODULES` 解压冒烟，并同步开发/建模 skill。
 - 2026-12-17（v0.89.0）：三路并行合流发布 `v0.89.0` MINOR，交付 `FEAT-113`、`FEAT-137`、`FEAT-182`、`DEV-141`（移入[完成档案](BACKLOG_COMPLETED.md)）：扩充 5 篇零件族配方与视觉自检闭环、`creo_capabilities` 支持 `offset:limit`、`list_jobs`/`list_models` 增量索引与异常飞行记录器、统一声明式 `ResultProjector` 及 `generic_dispatch.cpp` 静态分派注册表（Creo 10 重编 `creo_worker.exe` 全量黑盒 `run_id=c5dd1e` 56/56 通过）。
 - 2026-12-17（v0.88.0）：合并并发布 `v0.88.0` MINOR，完成 `DEV-136`–`DEV-140`、`BUG-309`、`BUG-310` 交付（移入 [完成档案](BACKLOG_COMPLETED.md)）：建立 56 场景公开 MCP 黑盒自动化回归体系（`run_id=5b0c68` 56/56 通过）、9 大功能域 [功能能力地图](CAPABILITY_MATRIX.md) 与轻量化台账流程（废止 WorkBuddy/多 Creo 前置门槛并简化 `release_integrity` 门禁），修复 `creo_execute_ir` 二次校验拒绝与已核验发布归档门禁误拒。
-- 2026-12-17（[DEV-139](work-items/DEV-139.md)、[BUG-309](work-items/BUG-309.md)、[BUG-310](work-items/BUG-310.md)）：新增第二批 32 个黑盒场景（`s25`–`s56`，全量 `run_id=5b0c68` 56/56 在 Creo 10 实机通过），并修复 `creo_execute_ir` 二次校验拒绝与已核验发布事后归档打包门禁误拒。
+- 2026-12-17（DEV-139、BUG-309、BUG-310）：新增第二批 32 个黑盒场景（`s25`–`s56`，全量 `run_id=5b0c68` 56/56 在 Creo 10 实机通过），并修复 `creo_execute_ir` 二次校验拒绝与已核验发布事后归档打包门禁误拒。
 - 2026-12-17（v0.87.1）：修复 `v0.87.0` 新增实机脚本 Ruff 回归，全库 0 风格问题并发布 GitHub Release `v0.87.1`。
 
 ## 历史资料

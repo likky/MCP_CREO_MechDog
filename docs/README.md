@@ -13,7 +13,6 @@
 | [SEED_LIBRARY.md](SEED_LIBRARY.md) | 种子库模板与使用说明 |
 | [development/RELEASING.md](development/RELEASING.md) | 分支、版本与 GitHub Release 发布流程 |
 | [development/GOVERNANCE_HISTORY.md](development/GOVERNANCE_HISTORY.md) | 治理规则演进与历史例外记录 |
-| [development/OPTIMIZATION_PLAN.md](development/OPTIMIZATION_PLAN.md) | 后续工程优化路线图与阶段进度追踪表 |
 
 ## 2. 专题与门禁相关目录（受发布/单测门禁约束，勿随意改名或移动）
 
@@ -23,7 +22,7 @@
 
 ## 3. 历史版本与归档查阅
 
-- 截至 `v0.87.0` 及以前的历史发布说明、交付快照、验收记录、478 份历史工作卡与版本年代全量台账已从工作区主干裁剪，完整历史原件永久保存在 Git 标签 `archive/pre-feature-ledger-v0.87.1`（更早保留在 `archive/pre-docs-cleanup-v0.82.1` 与 `archive/pre-docs-cleanup-v0.60.1`）及对应 GitHub Release。
+- 截至 `v0.95.0` 及以前的历史发布说明、交付快照、验收记录与已结项工作卡已从工作区主干滚动裁剪，完整历史原件永久保存在 Git 标签 `archive/pre-docs-cleanup-v0.96.1`（更早保留在 `archive/pre-feature-ledger-v0.87.1`、`archive/pre-docs-cleanup-v0.82.1` 与 `archive/pre-docs-cleanup-v0.60.1`）及对应 GitHub Release。
 
 ## 4. 防膨胀准入规范（后续开发遵守）
 
