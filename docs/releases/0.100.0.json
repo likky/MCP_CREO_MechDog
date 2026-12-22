@@ -4,7 +4,7 @@
   "previous_version": "0.99.0",
   "previous_release_tag": "v0.99.0",
   "previous_release_commit": "62a331685d3d6d227373c6afa4b84ff7ee7a9fdc",
-  "remote_verification": "pending",
+  "remote_verification": "verified",
   "delivery_ids": [
     "BUG-333",
     "BUG-334",
