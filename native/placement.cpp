@@ -474,6 +474,12 @@ static int inspection_body_active(const J &state) {
     return counts["active"].get<int>();
 }
 
+// BUG-334: snapshot the original body's surface IDs once per body_pattern expansion group so
+// sequential flex_move(keep_original=true) instances each copy the original faces instead of
+// exponentially doubling the accumulated faces (10 -> 20 -> 40 -> unregenerated).
+static ProMdl body_pattern_snapshot_board = nullptr;
+static std::map<std::string, J> body_pattern_surface_snapshots;
+
 void generic_transform(const J &op) {
     transform_selection = nullptr;
     bool body = op["references"][0]["kind"] == "body";
@@ -501,15 +507,47 @@ void generic_transform(const J &op) {
             if (id < 0 || !requested.insert(id).second)
                 throw std::runtime_error("Transform needs distinct existing body IDs");
         }
-        for (int id : requested) {
-            int n = 0;
-            for (auto face : state["surfaces"])
-                if (face["body_id"].get<int>() == id) {
-                    surfaces.push_back({{"kind", "surface"}, {"id", face["id"]}});
-                    n++;
+        const std::string snapshot_group =
+            (op.contains("surface_snapshot_group") && op["surface_snapshot_group"].is_string())
+                ? op["surface_snapshot_group"].get<std::string>()
+                : std::string();
+        if (body_pattern_snapshot_board != board) {
+            body_pattern_snapshot_board = board;
+            body_pattern_surface_snapshots.clear();
+        }
+        bool reused_snapshot = false;
+        if (!snapshot_group.empty()) {
+            auto it = body_pattern_surface_snapshots.find(snapshot_group);
+            if (it != body_pattern_surface_snapshots.end() && it->second.is_array() &&
+                !it->second.empty()) {
+                std::set<int> live_surface_ids;
+                for (const auto &face : state["surfaces"]) {
+                    if (face.is_object() && face.contains("id") && face["id"].is_number_integer())
+                        live_surface_ids.insert(face["id"].get<int>());
                 }
-            if (!n)
-                throw std::runtime_error("Selected body has no active solid surfaces");
+                for (const auto &sref : it->second) {
+                    if (sref.is_object() && sref.contains("id") && sref["id"].is_number_integer() &&
+                        live_surface_ids.count(sref["id"].get<int>())) {
+                        surfaces.push_back(sref);
+                    }
+                }
+                if (!surfaces.empty())
+                    reused_snapshot = true;
+            }
+        }
+        if (!reused_snapshot) {
+            for (int id : requested) {
+                int n = 0;
+                for (auto face : state["surfaces"])
+                    if (face["body_id"].get<int>() == id) {
+                        surfaces.push_back({{"kind", "surface"}, {"id", face["id"]}});
+                        n++;
+                    }
+                if (!n)
+                    throw std::runtime_error("Selected body has no active solid surfaces");
+            }
+            if (!snapshot_group.empty())
+                body_pattern_surface_snapshots[snapshot_group] = surfaces;
         }
         J requested_ids = J::array();
         for (int id : requested)
@@ -593,7 +631,22 @@ void generic_transform(const J &op) {
         normalized_rotation_deg(op["rotation"][2].get<double>()),
         op["translation"][0].get<double>(), op["translation"][1].get<double>(),
         op["translation"][2].get<double>());
-    ProFeature f = create(root);
+    ProFeature f = {};
+    try {
+        f = create(root);
+    } catch (const std::exception &ex) {
+        ProElementFree(&root);
+        if (backend == "flex_move") {
+            throw std::runtime_error(
+                std::string(ex.what()) +
+                "; flex_move failed on this body — for multi-feature patterns consider "
+                "feature-level axis_pattern or linear_pattern");
+        }
+        throw;
+    } catch (...) {
+        ProElementFree(&root);
+        throw;
+    }
     ProElementFree(&root);
     remember(op, f,
              {{"backend", backend},

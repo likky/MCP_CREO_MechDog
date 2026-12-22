@@ -1,12 +1,12 @@
 # 建模后视觉与几何自检清单
 
-面向上游 AI 调用端：画完自己看图纠偏，按「先软件契约 → 再几何锚点 → 再看多视角图 → 最后查局部」闭环，不靠猜。基线 0.91.0（含 `FEAT-182`/`FEAT-187`/`FEAT-189`/`BUG-316` 视觉自检闭环、字段投影与 `view_matrix` 列向量约定修正）。参数以工具 schema 与 `creo_get_recipe` 为准。
+面向上游 AI 调用端：画完自己看图纠偏，按「先软件契约 → 再几何锚点 → 再看多视角图（或无图数值闭环） → 最后查局部」闭环，不靠猜。基线 0.100.0（含无图环境 `component_bounds` + 判别点替代路径、大半径凹圆角退化与 STL 断链自愈；此前 0.91.0 含 `FEAT-182`/`FEAT-187`/`FEAT-189`/`BUG-316`）。参数以工具 schema 与 `creo_get_recipe` 为准。
 
 ## 0. 一轮自检的固定顺序
 
 1. **契约**：job `status="succeeded"`，正式交付要求 `saved_file_reloaded_and_verified=true`（仅在 `verify_mode="memory"` 的中间草稿迭代时可暂时为 false）；留意 `zero_material_delta_count`、`warnings`、`degraded`。
 2. **数值锚点**：拿 `response_detail="summary"` 顶层直出的 `volume_mm3`、`bounding_box_mm`、`center_of_gravity_mm`、`counts` 对照事先按解析式算好的锚点表（实测 vs 估算分开记）。
-3. **多视角看图**：用 `creo_export_model(format="jpeg")` 导出正交 + 等轴测视图，实际打开/读取 `preview.path` 图像检查形状、朝向、缺件、多料。
+3. **多视角看图（或无图替代路径）**：用 `creo_export_model(format="jpeg")` 导出正交 + 等轴测视图，实际打开/读取 `preview.path` 图像检查形状、朝向、缺件、多料。**若调用端环境无法看图（纯文本 Agent）**：改为调用 `creo_inspect_model(detail="full", section="component_bounds")` 取得每个组件旋转后的紧 AABB（与 STL 紧包络等价），配合规格书判别点（用 R 不对称实例验算 `p_parent = p_local * M + T`）+ 整机标量极值断言 + `creo_check_interference` 完成等价闭环，并仍导出 1 张等轴测 JPEG 留档。
 4. **局部核对**：按需查孔/圆柱面、特征范围、探点空腔、装配干涉（见下文）。
 5. **不符就自愈**：同一假设最多试 1 次；失败 2 次必须换策略（读诊断 → `dry_run` → 查配方/references），不要微调参数重交第 3 次。
 
@@ -113,6 +113,7 @@
 - `axis_pattern` leader 不能用 `sketch`、`datum_*` 或 `round`/`chamfer`（返回 `AXIS_PATTERN_UNSUPPORTED_LEADER`）；用实体切除/拉伸/孔。
 - 实例相互重叠时用 `regen_method="general"`；`"identical"` 在重叠时产生非流形壳并虚增体积。
 - `linear_pattern` leader 不能是草图/基准特征；2D 网格必须把 `direction2`/`spacing2`/`count2` 成组给全；`direction` 必须是单位向量。
+- `body_pattern`（0.100.0 / `BUG-334` 已修复多实例 `flex_move` 累加翻倍导致 `BP_DISC_B3 unregenerated` 的问题）；若对极复杂多特征体 `flex_move` 仍失败，改用特征级 `axis_pattern` 或 `linear_pattern`。
 
 ### 4.5 钣金
 

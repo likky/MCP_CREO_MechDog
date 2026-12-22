@@ -1,6 +1,6 @@
 # 圆角 / 倒角（round、chamfer）
 
-基线 0.99.0（含 `BUG-332` `adjacent_surface_types` 多重集精确匹配、样条边 `near_point_mm` 测距、`closest`+`propagate_tangent_chain` 先选种后传播、双圆柱接缝 G1 相切传播、`curve_type="spline"`、`round.propagate="chain"` 与失败摘要 `open_tangent_chain_detected`；此前 0.98.0 含 `FEAT-210`，0.93.0 含 `BUG-321`/`BUG-322`/`FEAT-193`，0.91.0 含 `BUG-314`/`BUG-315`/`FEAT-189`，0.87.0 含 `FEAT-177`/`FEAT-180`）。字段名以 `creo_round` schema 为准（plan `round` op 用 `size`，standalone 别名才是 `radius`）。
+基线 0.100.0（含 `BUG-333` 大半径凹圆角对向重叠风险 `concave_fillet_overlap_risk` / 落地质量校验 / 切槽退化诊断 / STL 断链锚点、`BUG-335` 孪生边 `degenerate_full_round` 5 µm 容差收紧与 `full_round` 引导、`FEAT-215` `edge_filter` `tolerance_mm`/`effective_length_window_mm`/`matched_length_range_mm` 回执；此前 0.99.0 含 `BUG-332`，0.98.0 含 `FEAT-210`，0.93.0 含 `BUG-321`/`BUG-322`/`FEAT-193`，0.91.0 含 `BUG-314`/`BUG-315`/`FEAT-189`，0.87.0 含 `FEAT-177`/`FEAT-180`）。字段名以 `creo_round` schema 为准（plan `round` op 用 `size`，standalone 别名才是 `radius`）。
 
 ## 标准流程（一次成型）
 
@@ -10,7 +10,9 @@
    - `degenerate_full_round`：`{edge_distance_mm, edge_id_1, edge_id_2}`
    - `duplicate_circle_pairs`：同一整圆的两半被同时选中
    - `radius_feasibility_warnings`
-2. **判断退化**：`edge_distance_mm ≈ 2×R` 表示圆角正好吃满局部宽度（薄板 R = 半板厚最典型）。**这两条孪生边互斥，绝不能放进同一个圆角调用；`dry_run` 已报 `degenerate_full_round` 就直接分组，不要硬交整组白等回滚。**
+2. **判断退化（两类风险分开处置）**：
+   - **大半径凹圆角对向重叠退化（`BUG-333` / 0.100.0）**：在正交纺锤/双管凹交线等对向凹谷加超大半径圆角（如 R177.8，远超对向凹谷间距的一半或相邻面宽）时，即使 Creo 勉强建成特征，对向凹圆角面也会自交重叠，导致后续 **STL 导出 `stitch: cannot form a boundary cycle`**、以及**切槽体积零变化被误判为空切**。0.100.0 起 `dry_run` 会在 `precheck.concave_overlap_risk=true` 与 `radius_feasibility_warnings` 给出 `kind="concave_fillet_overlap_risk"`（`severity="error"`、`max_feasible_size_mm`），落地后若质量属性/面求值损坏也会直接回滚报错；看到该告警务必先降半径（如四旋翼机身 A02 降为 R135）。
+   - **薄板对向孪生边满板厚退化（`BUG-335` / 0.100.0）**：`edge_distance_mm ≈ 2×R`（5 µm 容差内；0.100.0 起 R1.26 用于 2.54 厚板留 0.02 mm 平边不再误报 `degenerate_full_round`）表示圆角正好吃满局部宽度。**这两条孪生边互斥，绝不能放进同一个普通 `round` 调用**：开放端面的一对等半径孪生边直接用 `surface_type="full_round"`（`references=[{"edges":[e1,e2]}]`）一次成功；复杂闭合薄板周圈按相邻面拆成「一侧一组、另一侧一组」两次独立 `round` 调用。
 3. **分组**：按相邻面拆成「一侧一组、另一侧一组」**两次调用**（例如板的正面一圈、反面一圈），每组一个 `round` op，`reference_mode="single_feature"`（若含局部窄角再退 `sequential` + `skip_failed` 并读 `per_edge`）。复杂薄板边缘 `surface_type="full_round"` 常无解，只在简单双边/三面端头尝试，不要当成退化圆角的唯一出口。
 4. **加量级断言**：`expected_material_delta_mm3: {min, max}`，量级不对就自动回滚，省得事后发现。
 5. **落地后核对**：`reference_application.requested_set_count` 与 `applied_set_count` 应一致；`inspection_summary.round_chamfer_inventory` 可数圆角特征。
@@ -38,6 +40,8 @@
 
 ## edge_filter 注意
 
+- **0.100.0 起（`FEAT-215`）**：
+  - **`length_range_mm` 默认容差扩窗与回执**：`edge_filter` 默认 `tolerance_mm=0.05` 会将 `[min, max]` 双向扩窗为 `[min - tol, max + tol]`（如 `[10.87, 10.92]` 实际匹配 `[10.82, 10.97]`，容易误命中相近长度的边）；需要精确长度筛选时显式收紧 `tolerance_mm`（如 `0.005`）。0.100.0 起 `edge_filter_matches` 回执直出 `tolerance_mm`、`effective_length_window_mm` 与实际 `matched_length_range_mm`，一眼即可发现扩窗误匹配；且开启 `propagate_tangent_chain=true` 时 `expected_count` 按**传播后总数**校验（报错会同时给出 `seed_matched_count`）。
 - **0.99.0 起（`BUG-332`）**：
   - **等径双圆柱相贯圆角（如 T PIPE R3）**：Creo 将完整圆柱沿接缝拆成两片半圆柱，两等径圆柱相贯线会被接缝切成 **4 段 G1 相切样条边**；只选其中 2 段半链会在 0.15 mm 接缝短边处失败。0.99.0 起 `adjacent_surface_types: ["cylinder", "cylinder"]` 按**多重集**严格匹配两条不同圆柱面（不再误命中 `plane+cylinder` 管口端缘），`near_point_mm` 支持样条边测距，且 `expected_count_mode="closest"` 与 `propagate_tangent_chain=true` 合用时会**先按 `near_point_mm` 选出种子边再沿 G1 相切链跨双圆柱接缝自动扩全 4 段样条**；也可直接用 `curve_type: "spline"` 或在 `round` op 上设 `propagate: "chain"`。若半链失败，`round_failure_summary` 会直接标出 `open_tangent_chain_detected: true` 与 `missing_tangent_neighbor_ids`。
   - **`near_point_mm` 准入规则**：`near_point_mm` 仅允许与 `expected_count_mode="closest"` 搭配（省略 `expected_count_mode` 时自动推导为 `"closest"`，但仍需提供 `expected_count`；显式传 `"exact"` 或 `"at_least"` 会直接拒收 `only meaningful with expected_count_mode='closest'`）；且 **`near_point_mm` 本身不算几何过滤判据**，`edge_filter` 必须至少同时包含一个几何判据（如 `adjacent_surface_types`、`curve_type`、`on_face`、`exclude_tangent_edges`、`x/y/z_range_mm` 等），否则报 `requires at least one filter criterion`。

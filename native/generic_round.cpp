@@ -607,7 +607,35 @@ J generic_round(const J &op, bool chamfer) {
             if (seq_ids.empty())
                 first_feat = sf;
             seq_ids.push_back(sf.id);
+            // BUG-333: verify solid mass properties and created surfaces stay valid after each
+            // sequential round so degenerate/self-overlapping fillets are caught immediately.
+            ProSolidRegenerate((ProSolid)board, PRO_REGEN_NO_FLAGS);
             J metrics = collect_created_surface_metrics(sf, mm_scale, false);
+            ProMassProperty post_mp = {};
+            const ProError post_mp_code = ProSolidMassPropertyWithDensityGet(
+                (ProSolid)board, nullptr, PRO_MP_DENS_USE_ALWAYS, 1.0, &post_mp);
+            const int eval_failed = metrics.value("created_surface_eval_failed_count", 0);
+            if (post_mp_code != PRO_TK_NO_ERROR || !std::isfinite(post_mp.volume) ||
+                post_mp.volume <= 0.0 || eval_failed > 0) {
+                delete_feature_quiet(sf.id);
+                J deg_diag = {{"reference_mode", "sequential"},
+                              {"failed_reference_index", (int)i},
+                              {"failure_class", "degenerate_round_geometry"},
+                              {"mass_property_code", (int)post_mp_code},
+                              {"created_surface_eval_failed_count", eval_failed},
+                              {"guidance",
+                               "Round created degenerate/self-overlapping solid geometry "
+                               "(mass property or surface evaluation failed); reduce the radius "
+                               "below opposing valley or adjacent surface width."}};
+                stage_operation_result({{"round_failure", deg_diag}});
+                throw std::runtime_error(
+                    "round produced degenerate/self-overlapping geometry at sequential "
+                    "reference_index=" +
+                    std::to_string(i) +
+                    " (mass_property_code=" + std::to_string((int)post_mp_code) +
+                    ", surface_eval_failed=" + std::to_string(eval_failed) +
+                    "); reduce the round radius");
+            }
             total_created_surfaces += metrics.value("created_surface_count", 0);
             if (metrics.contains("created_surface_area_mm2") &&
                 metrics["created_surface_area_mm2"].is_number())
@@ -1067,7 +1095,31 @@ J generic_round(const J &op, bool chamfer) {
     // BUG-281 (P1-3): regenerate solid before evaluating newly created round/chamfer
     // surface areas so PRO_FEAT_CR_DO_NOT_DISPLAY or full-thickness rounds never report 0.0.
     ProSolidRegenerate((ProSolid)board, PRO_REGEN_NO_FLAGS);
-    details.update(collect_created_surface_metrics(f, mm_scale, chamfer));
+    J created_metrics = collect_created_surface_metrics(f, mm_scale, chamfer);
+    // BUG-333: catch degenerate/self-overlapping solid rounds immediately before returning success.
+    if (!chamfer) {
+        ProMassProperty post_mp = {};
+        const ProError post_mp_code = ProSolidMassPropertyWithDensityGet(
+            (ProSolid)board, nullptr, PRO_MP_DENS_USE_ALWAYS, 1.0, &post_mp);
+        const int eval_failed = created_metrics.value("created_surface_eval_failed_count", 0);
+        if (post_mp_code != PRO_TK_NO_ERROR || !std::isfinite(post_mp.volume) ||
+            post_mp.volume <= 0.0 || eval_failed > 0) {
+            delete_feature_quiet(f.id);
+            J deg_diag = {{"failure_class", "degenerate_round_geometry"},
+                          {"mass_property_code", (int)post_mp_code},
+                          {"created_surface_eval_failed_count", eval_failed},
+                          {"guidance",
+                           "Round created degenerate/self-overlapping solid geometry (mass "
+                           "property or surface evaluation failed); reduce the radius below "
+                           "opposing valley distance or adjacent surface width."}};
+            stage_operation_result({{"round_failure", deg_diag}});
+            throw std::runtime_error(
+                "round produced degenerate/self-overlapping geometry (mass_property_code=" +
+                std::to_string((int)post_mp_code) + ", surface_eval_failed=" +
+                std::to_string(eval_failed) + "); reduce the round radius");
+        }
+    }
+    details.update(created_metrics);
     details["reference_application"] = round_reference_application(f, (int)resolved_refs.size());
     if (!dedup_receipt.empty())
         details["deduplicated_same_circle_refs"] = dedup_receipt;

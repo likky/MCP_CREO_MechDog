@@ -654,10 +654,27 @@ std::vector<int> expand_edge_filter_ids(const J &filter, const J &state, double 
                 {"scanned_edges", scanned},
                 {"matched_count", (int)matches.size()},
                 {"matched_edge_ids", J(matches)},
+                {"tolerance_mm", tol_mm},
                 {"expected_count_mode", count_mode},
                 {"merge_same_circle", merge_same_circle},
                 {"exclude_tangent_edges", exclude_tangent_edges},
                 {"propagate_tangent_chain", propagate_tangent_chain}};
+    if (has_len_range) {
+        diag_out["effective_length_window_mm"] =
+            J::array({filter["length_range_mm"][0].get<double>() - tol_mm,
+                      filter["length_range_mm"][1].get<double>() + tol_mm});
+    }
+    {
+        double m_min_len = 1e30, m_max_len = -1.0;
+        for (const auto &r : rows) {
+            if (r.length_mm >= 0.0) {
+                m_min_len = std::min(m_min_len, r.length_mm);
+                m_max_len = std::max(m_max_len, r.length_mm);
+            }
+        }
+        if (m_max_len >= 0.0)
+            diag_out["matched_length_range_mm"] = J::array({m_min_len, m_max_len});
+    }
     if (propagate_tangent_chain) {
         diag_out["seed_matched_count"] = seed_matched_count;
         diag_out["propagated_edge_count"] = (int)propagated_edge_ids.size();
@@ -720,10 +737,15 @@ std::vector<int> expand_edge_filter_ids(const J &filter, const J &state, double 
                     summaries_json(6).dump() + "; widen the filter ranges or tolerance_mm");
             }
         } else if ((int)matches.size() != expected) {
+            const std::string prop_note =
+                propagate_tangent_chain ? (" (after propagate_tangent_chain: seed_matched_count=" +
+                                           std::to_string(seed_matched_count) +
+                                           "; expected_count applies to post-propagation total)")
+                                        : "";
             throw std::runtime_error(
                 "edge_filter matched " + std::to_string(matches.size()) + " edges (ids " +
                 selector_id_list(matches) + "), but expected_count=" + std::to_string(expected) +
-                " (mode=exact)" + disambiguation_hint() +
+                " (mode=exact)" + prop_note + disambiguation_hint() +
                 "; first matches: " + summaries_json(6).dump() +
                 " (full list in edge_filter_matches); or set expected_count_mode='closest' with "
                 "near_point_mm to keep the " +

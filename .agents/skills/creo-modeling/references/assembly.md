@@ -5,7 +5,8 @@
 ## 13 元组位姿直传（`transform_13`，FEAT-183）
 
 - 跨软件规格书（如 SolidWorks `MathTransform.ArrayData`）给出 13 个数 `[r00,r01,r02, r10,r11,r12, r20,r21,r22, tx,ty,tz, scale]`。
-- **0.90.0 起直接传 `transform_13`**（无需手写拆矩阵脚本）：
+- **0.90.0 起直接传 `transform_13`**（无需手写拆矩阵脚本，也**无需手工转置**）：
+  - **行向量约定（默认 `rotation_convention="row"`）**：MCP 默认公式为 `p_parent = p_local * M + T`（矩阵行 = 局部轴在装配系的方向），与 SolidWorks `MathTransform.ArrayData` 表格一致，13 元组原值直接可用。验证转置对错的唯一可靠办法是拿规格书判别点（须选 **R 不对称** 的实例，对称矩阵转置不变）代入局部点算全局坐标，与 `creo_inspect_model(section="component_bounds")` 或质心比对。
   - 默认 `transform_13_length_unit="m"`（自动将 `tx,ty,tz` 乘以 `1000` 转为 mm）；若已是 mm 则显式传 `"mm"`。
   - 若来源表为列向量乘法（**`P_root = A · P_local + T`**，即使说明书把 3×3 矩阵 `A` 按“行主序”展开成 9 个数，只要点是右乘列向量），必须传 **`rotation_convention="column"`**（默认 `"row"` 是左乘行向量 `P_root = P_local · R + T`）；若平移单位已是 mm 须显式传 `transform_13_length_unit="mm"`。
   - 若来源表只保留 4–6 位小数（正交残差 `1e-6 ~ 1e-4`），同步传 `rotation_input="orthonormalize"`（Gram-Schmidt 清理至 `1e-16` 再过 Creo 10 的 `1e-7` 门禁）。

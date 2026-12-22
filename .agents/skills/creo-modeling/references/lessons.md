@@ -38,6 +38,13 @@
 
 ## 7. 代表性复杂项目实战备忘
 
-- **四旋翼无人机（11 件 / 24 实例）**：多零件共用规格时先建单件并逐件验体积/包围盒，再用 `axis_pattern`/`assembly_pattern` 批量布局；回转体与扫掠机身优先检查 `axis_auto_reordered` 回执。
+- **四旋翼无人机（11 件 / 24 实例，v0.99.0 实战 → v0.100.0 已修复并并入对应手册）**：
+  - **跨软件 13 元组位姿直接摄入（已并入 `assembly.md`）**：`assemble_component` 直接传 `transform_13` 原值 + `transform_13_length_unit="m"` + `rotation_input="orthonormalize"`，无需手工转置；用 R 不对称实例的规格书判别点验算全局坐标。
+  - **大半径凹圆角退化（已并入 `round.md`，v0.100.0 `BUG-333` 已拦截）**：对向凹谷 R177.8 导致圆角面重叠退化、STL 断链与切槽零去料误报；0.100.0 起 `dry_run` 报 `concave_fillet_overlap_risk`、`round` 落地自检质量属性与面求值、STL 失败附带断链锚点与排障提示。
+  - **`body_pattern`（flex_move）多实例修复（v0.100.0 `BUG-334` 已修复）**：0.99.0 及以前因未快照原体面列表导致 `b1→b2→b3` 指数翻倍报 `unregenerated`；0.100.0 已按组快照原体面列表修复，极复杂多特征体仍可退特征级 `axis_pattern`。
+  - **`round` 孪生边（已并入 `round.md`，v0.100.0 `BUG-335` 已收紧容差）**：0.100.0 起 2.54 厚板 R1.26 不再误报 `degenerate_full_round`；等半径满板厚开放端面直接用 `full_round` edge-pair。
+  - **`edge_filter` 长度扩窗（已并入 `round.md`，v0.100.0 `FEAT-215` 已增强回执）**：默认 `tolerance_mm=0.05` 双向扩窗，0.100.0 回执直出 `tolerance_mm`/`effective_length_window_mm`/`matched_length_range_mm`。
+  - **无图装配自检（已并入 `visual_check.md`）**：AI 无法看图时用 `creo_inspect_model(section="component_bounds")` 紧 AABB + 判别点验算替代视觉看图。
+  - **回转体与扫掠机身**优先检查 `axis_auto_reordered` 回执。
 - **H-845 斯图尔特平台（精密法兰与多面角倒角）**：环形台阶内凹倒角先核对 `radial_step_width_mm`，六角/多边形斜面倒角用 `distance_angle` + `sequential` 逐边指定邻面。
 - **火星车结构原型（17 零件 / 4 装配）**：轮胎人字花纹采用 `helical_sweep(constant_normal_follow_axis, points_per_turn=32, twist_segments=6)`（实测体积误差 `-0.024%`、质心误差 `<=0.001 mm`）+ `axis_pattern` + 同计划 `mirror` 一次成型；P14 `cup` 等自洽 TXT 坐标直接按原值执行无需手工重推；T PIPE 等径双圆柱相贯 R3 用 `adjacent_surface_types=["cylinder","cylinder"]` + `exclude_tangent_edges=true` + `propagate_tangent_chain=true` 一次过；跨零件装配走 `rotation_convention="column"`、`placement="fixed_with_constraints"`（保留配合且零漂移）与 `obb_corners_bounding_box_mm` / `check_interference` 闭环核验。

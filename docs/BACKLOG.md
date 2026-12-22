@@ -1,6 +1,6 @@
 # 统一开发台账（按功能域）
 
-最新正式版 **0.99.0**（2026-12-21 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。交付 `BUG-332`、`FEAT-212`、`FEAT-213`、`FEAT-214`：基于火星车结构原型（TXT v1.5，17 零件 + 4 装配）在 `0.98.0` 上的端到端 TXT-only 实机建模反馈，修复 `edge_filter` 邻面类型多重集匹配、样条边 `near_point_mm` 测距、`closest`+`propagate_tangent_chain` 执行顺序及双圆柱接缝 G1 传播，打通 T PIPE R3 相贯圆角并新增 `round.propagate="chain"` 与失败摘要 `open_tangent_chain_detected`；新增装配 `obb_corners_bounding_box_mm` 跨 CAD 包络对账口径、`placement="fixed_with_constraints"` 与 `component_constraints(preserve_fixed_pose=true)` 权威位姿+非求解配合记录，并同步更新 `creo-modeling` 手册。功能能力全景见[功能能力地图](CAPABILITY_MATRIX.md)，历史归档见[完成档案](BACKLOG_COMPLETED.md)与标签 `archive/pre-docs-cleanup-v0.96.1`。
+最新正式版 **0.100.0**（2026-12-22 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。交付 `BUG-333`、`BUG-334`、`BUG-335`、`FEAT-215`、`FEAT-216`：基于四旋翼无人机（TXT v1.4，11 零件 + 24 实例总装）在 `0.99.0` 上的端到端 TXT-only 实机建模反馈，新增大半径凹圆角对向重叠预警 `concave_fillet_overlap_risk`、圆角落地质量/面完整性自检、切槽退化诊断与 STL 断链锚点；通过 `surface_snapshot_group` 修复 `body_pattern` 多实例 `flex_move` 面数指数翻倍导致的 `unregenerated`；收紧 `degenerate_full_round` 间隙判据至 5 µm 消除 2.54 厚板 R1.26 误报并置顶 `full_round` 引导；补齐 `edge_filter` 长度容差窗口/匹配范围回执、`creo_erase_session_models`/`feature_state` 报错示例及 `creo_capabilities` 关键字分页与精确 op 优先，并同步更新 `creo-modeling` 手册。功能能力全景见[功能能力地图](CAPABILITY_MATRIX.md)，历史归档见[完成档案](BACKLOG_COMPLETED.md)与标签 `archive/pre-docs-cleanup-v0.96.1`。
 
 ## 使用与计数
 
@@ -80,6 +80,8 @@
 | FEAT-021 | P1 | 待规划 | 未排期 | 受控长任务安全取消契约与通道中断恢复状态机（如后续确有长操作刚需再实施）。 |
 
 ## 近期动态
+
+- 2026-12-22（v0.100.0）：发布 `v0.100.0` MINOR，交付 `BUG-333`、`BUG-334`、`BUG-335`、`FEAT-215`、`FEAT-216`（移入[完成档案](BACKLOG_COMPLETED.md)）并重编 `creo_worker.exe`：基于四旋翼无人机（TXT v1.4，11 零件 + 24 实例总装）在 `0.99.0` 上的端到端 TXT-only 实机建模反馈，新增大半径凹圆角对向重叠预警 `concave_fillet_overlap_risk`、圆角落地质量/面求值完整性自检、切槽退化诊断与 STL 断链锚点；修复 `body_pattern` 多实例 `flex_move` 累加翻倍导致 `BP_DISC_B3 unregenerated`；收紧 `degenerate_full_round` 5 µm 判据消除 R1.26 误报并置顶 `full_round` 引导；补齐 `edge_filter` 长度容差回执、`creo_erase_session_models`/`feature_state` 报错示例及 `creo_capabilities` 关键字分页与精确 op 优先，并同步 `creo-modeling` 手册；Creo 10 实机 `tools/live_tests/test_v0100_drone_feedback_live.py` 3/3 通过（`saved_file_reloaded_and_verified=true`）。
 
 - 2026-12-21（v0.99.0）：发布 `v0.99.0` MINOR，交付 `BUG-332`、`FEAT-212`、`FEAT-213`、`FEAT-214`（移入[完成档案](BACKLOG_COMPLETED.md)）并重编 `creo_worker.exe`：基于火星车结构原型（TXT v1.5，17 零件 + 4 装配）在 `0.98.0` 上的端到端 TXT-only 实机建模反馈，修复 `edge_filter.adjacent_surface_types` 多重集匹配、样条边 `near_point_mm` 测距、`closest`+`propagate_tangent_chain` 执行顺序与双圆柱接缝 G1 传播，新增 `curve_type="spline"`、`round.propagate="chain"` 与失败摘要 `open_tangent_chain_detected`（实机一次打通 T PIPE R3 相贯圆角）；新增装配 `obb_corners_bounding_box_mm` 跨 CAD 包络对账口径、`placement="fixed_with_constraints"` 与 `component_constraints(preserve_fixed_pose=true)`（`PRO_ASM_FIX` + `PRO_ASM_CONSTR_ATTR_INACTIVE` 零漂移保留配合），并同步更新 `creo-modeling` 手册；Creo 10 实机 `tools/live_tests/test_v099_rover_feedback_live.py` 3/3 通过（`saved_file_reloaded_and_verified=true`）。
 

@@ -109,6 +109,8 @@ def compact_precheck(block: dict[str, Any], *, op: str | None = None) -> dict[st
     if not is_round:
         return compact_loft_precheck(block)
     out = {key: block[key] for key in ROUND_PRECHECK_COMPACT_KEYS if key in block}
+    if "concave_overlap_risk" in block:
+        out["concave_overlap_risk"] = block["concave_overlap_risk"]
     tangent_ids = block.get("tangent_edge_ids")
     if isinstance(tangent_ids, list):
         out["tangent_edge_count"] = len(tangent_ids)
@@ -156,6 +158,9 @@ def compact_edge_filter_matches(matches: Any) -> Any:
                 "propagate_tangent_chain",
                 "seed_matched_count",
                 "propagated_edge_count",
+                "tolerance_mm",
+                "effective_length_window_mm",
+                "matched_length_range_mm",
                 "convexity",
                 "selected_count",
                 "excluded_tangent_count",

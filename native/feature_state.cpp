@@ -277,9 +277,9 @@ J generic_feature_state(const J &op) {
                 "feature_state targets do not cover every affected dependency; list these feature "
                 "IDs explicitly (no automatic cascade): " +
                 listed.dump() +
-                ". Append the feature_id values above to targets (or pass "
-                "include_dependencies=true) and resubmit the same action; auto-created support "
-                "datums carry no label, so their ids only appear here; suggested_targets=" +
+                ". Append the feature_id values above to targets, copy suggested_targets directly "
+                "as targets, or pass include_dependencies=true to apply in one call; auto-created "
+                "support datums carry no label, so their ids only appear here; suggested_targets=" +
                 suggested.dump());
         }
     }
@@ -432,8 +432,9 @@ J generic_feature_state(const J &op) {
                     std::string(action == "delete" ? "deleted" : "suppressed") +
                     " these features; list them explicitly (no automatic cascade): " +
                     listed.dump() +
-                    ". Append the feature_id values above to targets (or pass "
-                    "include_dependencies=true) and resubmit the same action; suggested_targets=" +
+                    ". Append the feature_id values above to targets, copy suggested_targets "
+                    "directly as targets, or pass include_dependencies=true to apply in one call; "
+                    "suggested_targets=" +
                     suggested.dump());
             }
         }

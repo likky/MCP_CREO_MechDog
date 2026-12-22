@@ -345,8 +345,9 @@ def _check_dependencies(
                 path,
                 f"delete/suppress targets do not cover every affected dependency; "
                 f"list these feature IDs explicitly (no automatic cascade): "
-                f"{_describe(model, features, ordered)}. Append these feature IDs to targets "
-                f"(or pass include_dependencies=true) and resubmit the same action; auto-created "
+                f"{_describe(model, features, ordered)}. Append these feature IDs to targets, "
+                f"copy suggested_targets directly as targets, or pass include_dependencies=true "
+                f"to apply in one call; auto-created "
                 f"support datums carry no label, so their ids only appear here; "
                 f"suggested_targets={suggested}",
             )

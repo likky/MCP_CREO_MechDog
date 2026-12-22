@@ -1352,6 +1352,7 @@ def expand_body_pattern(op: dict[str, Any]) -> list[dict[str, Any]]:
                     "rotation": rot,
                     "coordinate_system": csys,
                     "keep_original": True,
+                    "surface_snapshot_group": label,
                 }
             )
         else:
@@ -1366,6 +1367,7 @@ def expand_body_pattern(op: dict[str, Any]) -> list[dict[str, Any]]:
                     "rotation": [0.0, 0.0, 0.0],
                     "coordinate_system": csys,
                     "keep_original": True,
+                    "surface_snapshot_group": label,
                 }
             )
     return out

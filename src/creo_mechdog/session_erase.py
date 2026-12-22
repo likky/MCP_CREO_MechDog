@@ -50,7 +50,11 @@ def _registry() -> Path:
 
 def _validate_targets(targets: object) -> list[dict]:
     if not isinstance(targets, list) or not 1 <= len(targets) <= TARGET_LIMIT:
-        raise ValueError(f"targets must be a list of 1-{TARGET_LIMIT} entries")
+        raise ValueError(
+            f"targets must be a list of 1-{TARGET_LIMIT} entries, "
+            'e.g. [{"name": "part_name", "model_type": "part"}] '
+            f"(model_type in {', '.join(TARGET_TYPES)})"
+        )
     checked = []
     seen = set()
     for index, target in enumerate(targets):

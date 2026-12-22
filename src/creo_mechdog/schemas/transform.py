@@ -322,6 +322,7 @@ class GeometryTransformOp(StrictModel):
     rotation: Point3 = [0, 0, 0]
     coordinate_system: dict[str, Any] = {"kind": "default_csys"}
     keep_original: bool = False
+    surface_snapshot_group: str | None = None
 
     @model_validator(mode="after")
     def valid_transform(self):

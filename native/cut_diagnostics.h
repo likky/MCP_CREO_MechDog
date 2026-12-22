@@ -167,6 +167,12 @@ static std::string cut_no_material_failure(bool revolve, const J &context) {
     } else if (!regen_failed) {
         message += " Check the sketch position, direction and depth against existing geometry.";
     }
+    if (context.value("possible_geometry_degeneracy", false)) {
+        message += " Note: the cut feature regenerated active and its extent overlaps the solid "
+                   "bounding span yet volume remained unchanged; if the sketch clearly intersects "
+                   "material, inspect upstream large-radius rounds or boolean features for "
+                   "degenerate/self-overlapping surfaces.";
+    }
     const J &frame = context["sketch_frame"];
     if (frame.value("available", false)) {
         const J &origin = frame["origin_mm"], &normal = frame["normal"];

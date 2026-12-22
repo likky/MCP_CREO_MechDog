@@ -661,7 +661,23 @@ J extrude_or_revolve(const J &op, bool revolve) {
     if (sketch_points_axis)
         sketch_points_axis_drift_mm = ensure_revolve_sketch_centerline(op, sketch_f);
     bool cut = op.value("mode", "add") == "cut";
-    double before_volume = cut ? volume() : 0.0;
+    double before_volume = 0.0;
+    if (cut) {
+        ProMassProperty mp_before = {};
+        ProError mp_code = ProSolidMassPropertyWithDensityGet(
+            (ProSolid)board, nullptr, PRO_MP_DENS_USE_ALWAYS, 1.0, &mp_before);
+        if (mp_code != PRO_TK_NO_ERROR || !std::isfinite(mp_before.volume) ||
+            mp_before.volume <= 0.0) {
+            throw std::runtime_error(
+                "Solid geometry degeneracy before cut: ProSolidMassPropertyWithDensityGet failed "
+                "(code=" +
+                std::to_string((int)mp_code) +
+                "); solid topology is likely corrupted by an upstream large-radius round or "
+                "self-overlapping feature rather than an empty cut.");
+        }
+        before_volume = mp_before.volume;
+        log("volume_mm3=%.12f\n", before_volume);
+    }
     // B4/F08: the non-target comparison needs the state before the feature
     // exists; captured only for a scoped cut so unscoped plans pay nothing.
     J bodies_before = cut && op.contains("scope") ? body_fingerprints() : J(nullptr);
@@ -1048,7 +1064,21 @@ J extrude_or_revolve(const J &op, bool revolve) {
     }
     if (cut) {
         CK(ProSolidRegenerate((ProSolid)board, PRO_REGEN_NO_FLAGS));
-        double after_volume = volume();
+        ProMassProperty mp_after = {};
+        ProError mp_after_code = ProSolidMassPropertyWithDensityGet(
+            (ProSolid)board, nullptr, PRO_MP_DENS_USE_ALWAYS, 1.0, &mp_after);
+        if (mp_after_code != PRO_TK_NO_ERROR || !std::isfinite(mp_after.volume) ||
+            mp_after.volume < 0.0) {
+            throw std::runtime_error(
+                "Solid geometry degeneracy after cut: ProSolidMassPropertyWithDensityGet failed "
+                "(code=" +
+                std::to_string((int)mp_after_code) +
+                "); the cut intersected degenerate/self-overlapping solid geometry (check "
+                "upstream large-radius rounds or boolean features) rather than removing zero "
+                "material.");
+        }
+        double after_volume = mp_after.volume;
+        log("volume_mm3=%.12f\n", after_volume);
         double removed = before_volume - after_volume;
         log("CUT_MATERIAL_REMOVED_MM3=%.12f\n", removed);
         double threshold = std::max(1e-9, fabs(before_volume) * 1e-12);
@@ -1063,6 +1093,17 @@ J extrude_or_revolve(const J &op, bool revolve) {
             context["feature_regeneration_failed"] = (post_status != PRO_FEAT_ACTIVE);
             if (!fext.is_null())
                 context["feature_extent_mm"] = fext;
+            if (post_status == PRO_FEAT_ACTIVE && context.contains("material_interval_mm") &&
+                context["material_interval_mm"].is_object() &&
+                context["material_interval_mm"].value("available", false)) {
+                const bool side_has_mat =
+                    sign > 0
+                        ? context["material_interval_mm"].value("positive_side_has_material", false)
+                        : context["material_interval_mm"].value("negative_side_has_material",
+                                                                false);
+                if (side_has_mat && !fext.is_null())
+                    context["possible_geometry_degeneracy"] = true;
+            }
             if (!revolve) {
                 ProElement cut_tree = nullptr;
                 if (ProFeatureElemtreeExtract(&f, nullptr, PRO_FEAT_EXTRACT_NO_OPTS, &cut_tree) ==

@@ -430,9 +430,23 @@ def _category_capabilities_response(
     *,
     keyword: str | None = None,
     all_tool_entries: list[dict[str, Any]] | None = None,
+    limit: int = 50,
+    cursor: str | None = None,
 ) -> dict[str, Any]:
     """Return on-demand operation parameter syntax, hidden-tool routes, and recipes."""
     from creo_mechdog.schema import Operation
+
+    offset = 0
+    page_limit = max(1, min(200, int(limit))) if isinstance(limit, int) else 50
+    if isinstance(cursor, str) and cursor.strip():
+        cand = cursor.strip()
+        if ":" in cand:
+            parts = cand.split(":", 1)
+            if parts[0].isdigit() and parts[1].isdigit():
+                offset = int(parts[0])
+                page_limit = max(1, min(200, int(parts[1])))
+        elif cand.isdigit():
+            offset = int(cand)
 
     cat_key = category.strip().lower() if isinstance(category, str) and category.strip() else None
     cat_keywords = _CATEGORY_ALIASES.get(cat_key, (cat_key,)) if cat_key else ()
@@ -597,17 +611,41 @@ def _category_capabilities_response(
                 },
             ],
         }
+    kw_lower = kw_text.lower() if kw_text else ""
+    ordered_op_items = sorted(
+        matching_ops.items(),
+        key=lambda item: (
+            0
+            if (kw_lower and item[0].lower() == kw_lower)
+            else (1 if (kw_lower and item[0].lower().startswith(kw_lower)) else 2),
+            item[0],
+        ),
+    )
+    total_ops = len(ordered_op_items)
+    paged_ops = dict(ordered_op_items[offset : offset + page_limit])
+    total_tools = len(matching_tools)
+    paged_tools = matching_tools[offset : offset + page_limit]
+    has_more = (offset + page_limit) < max(total_ops, total_tools)
+
     result.update(
         {
             "matching_family_count": len(matching_families),
             "matching_families": matching_families,
-            "matching_operation_count": len(matching_ops),
-            "matching_operations": matching_ops,
-            "matching_tool_count": len(matching_tools),
-            "matching_tools": matching_tools,
+            "matching_operation_count": total_ops,
+            "matching_operations": paged_ops,
+            "matching_tool_count": total_tools,
+            "matching_tools": paged_tools,
             "recipes": matching_recipes,
         }
     )
+    if offset > 0 or has_more or page_limit < max(total_ops, total_tools):
+        result["pagination"] = {
+            "offset": offset,
+            "limit": page_limit,
+            "returned_operations": len(paged_ops),
+            "returned_tools": len(paged_tools),
+            "next_cursor": f"{offset + page_limit}:{page_limit}" if has_more else None,
+        }
     if matching_highlights:
         result["matching_boundary_highlight_count"] = len(matching_highlights)
         result["matching_boundary_highlights"] = matching_highlights
@@ -653,6 +691,8 @@ async def creo_capabilities(
                 _facade._capabilities_payload(tool_entries),
                 keyword=keyword if has_keyword else None,
                 all_tool_entries=all_tool_entries,
+                limit=limit,
+                cursor=cursor,
             )
         )
     return await _facade.invoke(

@@ -451,7 +451,15 @@ inline ProError stitch_boundaries(Context &context) {
         std::vector<std::size_t> cycle_edges{start_edge};
         if (!find_cycle(boundary[start_edge].first, boundary[start_edge].second, cycle_vertices,
                         cycle_edges)) {
-            context.error = "stitch: cannot form a boundary cycle";
+            const auto &stuck_pt = context.welded_points[boundary[start_edge].first];
+            char err_buf[384];
+            std::snprintf(
+                err_buf, sizeof(err_buf),
+                "stitch: cannot form a boundary cycle (open_boundary_edges=%zu, "
+                "anchor_mm=[%.3f, %.3f, %.3f]; solid likely contains degenerate or "
+                "self-overlapping surfaces - inspect recent large-radius rounds or boolean cuts)",
+                boundary.size(), stuck_pt[0], stuck_pt[1], stuck_pt[2]);
+            context.error = err_buf;
             return PRO_TK_GENERAL_ERROR;
         }
         for (std::size_t edge_index : cycle_edges)

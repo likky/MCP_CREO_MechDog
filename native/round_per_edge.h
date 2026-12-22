@@ -114,7 +114,10 @@ static std::vector<DegenerateRoundPair> find_all_degenerate_full_round_pairs(con
     for (size_t i = 0; i < ids.size(); ++i)
         sample_edge_points(ids[i], mm_scale, samples[i]);
     const double target = 2.0 * size_mm;
-    const double tol = std::max(0.05, 0.02 * target);
+    // BUG-335: only classify opposing twin edges as degenerate_full_round when 2*R actually
+    // reaches/exceeds the edge separation (within 5 um), not when 2*R leaves a valid flat land
+    // (e.g. R1.26 on a 2.54 mm plate has 0.02 mm land and must not be misclassified).
+    const double tol_over = std::max(0.05, 0.02 * target);
     struct RankedPair {
         double miss;
         DegenerateRoundPair pair;
@@ -135,11 +138,12 @@ static std::vector<DegenerateRoundPair> find_all_degenerate_full_round_pairs(con
             }
             if (!std::isfinite(min_distance) || min_distance <= 1e-6)
                 continue;
-            const double miss = std::fabs(min_distance - target);
-            if (miss <= tol) {
+            const double gap = min_distance - target;
+            if (gap <= 0.005 && gap >= -tol_over) {
                 int shared_sid = -1;
                 const bool same_plane = check_same_planar_circular_pair(ids[i], ids[j], shared_sid);
-                ranked.push_back({miss, {ids[i], ids[j], min_distance, same_plane, shared_sid}});
+                ranked.push_back(
+                    {std::fabs(gap), {ids[i], ids[j], min_distance, same_plane, shared_sid}});
             }
         }
     }
@@ -357,16 +361,14 @@ static std::string degenerate_full_round_guidance(double size_mm, const Degenera
     char buf[960];
     std::snprintf(
         buf, sizeof(buf),
-        "edges %d and %d are %.4g mm apart, which is 2*requested size (%.4g mm%s): these "
-        "opposing twin edges are mutually exclusive in the same round feature/batch because the "
-        "radius consumes the full local width (degenerate full round). Preferred fix for "
-        "thin-plate perimeters: split opposing edges by adjacent face into separate creo_round "
-        "calls (one face loop per call), or use reference_mode='sequential' with "
-        "on_reference_failure='skip_failed' and inspect per_edge. For simple straight/open end "
-        "faces only, you may resubmit with surface_type='full_round' and references=[{\"edges\": "
-        "[{\"kind\": \"edge\", \"id\": %d}, {\"kind\": \"edge\", \"id\": %d}]}] (omit size "
-        "or keep it only as an echo), or supply the three surfaces [side1, side2, end_band] "
-        "for a surface full round; alternatively reduce size below %.4g mm.",
+        "edges %d and %d are %.4g mm apart, which is ~2*requested size (%.4g mm%s): these "
+        "opposing twin edges consume the full local width (degenerate full round). "
+        "For equal-radius opposing twin edges on an open end face, use surface_type='full_round' "
+        "with references=[{\"edges\": [{\"kind\": \"edge\", \"id\": %d}, {\"kind\": \"edge\", "
+        "\"id\": %d}]}] (or 3 surfaces [side1, side2, end_band]). For thin-plate perimeters "
+        "with closed loops, split opposing edges by adjacent face into separate creo_round calls "
+        "(or use reference_mode='sequential' with on_reference_failure='skip_failed'), "
+        "or reduce size strictly below %.4g mm.",
         pair.a, pair.b, pair.distance_mm, size_mm, count_note, pair.a, pair.b,
         pair.distance_mm * 0.5);
     return buf;
@@ -624,6 +626,96 @@ static J build_round_precheck_metrics(const J &edge_diags,
     return out;
 }
 
+// BUG-333: detect large-radius concave fillets whose opposing valleys are closer than 2*R
+// or whose radius greatly exceeds adjacent surface width (high risk of self-overlapping
+// degenerate faces that silently corrupt STL export and downstream boolean cuts).
+static J detect_concave_fillet_overlap_risks(const J &edge_diags, double req_size,
+                                             double mm_scale) {
+    J risks = J::array();
+    if (!(req_size > 0.0) || !edge_diags.is_array())
+        return risks;
+    struct ConcaveEdge {
+        int id;
+        std::vector<std::array<double, 3>> pts;
+    };
+    std::vector<ConcaveEdge> concave_edges;
+    for (const auto &ed : edge_diags) {
+        if (!ed.is_object() || ed.value("edge_convexity", std::string("")) != "concave")
+            continue;
+        int eid = ed.value("edge_id", -1);
+        if (eid <= 0)
+            continue;
+        std::vector<std::array<double, 3>> pts;
+        if (sample_edge_points(eid, mm_scale, pts) && !pts.empty())
+            concave_edges.push_back({eid, std::move(pts)});
+        if (ed.contains("adjacent_surfaces") && ed["adjacent_surfaces"].is_array()) {
+            double min_w = -1.0;
+            int narrow_sid = -1;
+            for (const auto &sf : ed["adjacent_surfaces"]) {
+                if (sf.is_object() && sf.contains("approx_width_mm") &&
+                    sf["approx_width_mm"].is_number()) {
+                    double w = sf["approx_width_mm"].get<double>();
+                    if (w > 1e-6 && (min_w < 0.0 || w < min_w)) {
+                        min_w = w;
+                        narrow_sid = sf.value("id", -1);
+                    }
+                }
+            }
+            if (min_w > 0.0 && req_size > min_w * 1.5) {
+                risks.push_back(
+                    {{"edge_id", eid},
+                     {"surface_id", narrow_sid},
+                     {"kind", "concave_fillet_overlap_risk"},
+                     {"severity", "error"},
+                     {"advisory", false},
+                     {"requested_size_mm", req_size},
+                     {"approx_surface_width_mm", min_w},
+                     {"limiting_geometry_mm", min_w},
+                     {"max_feasible_size_mm",
+                      round_preview::conservative_max_feasible_size_mm(min_w)},
+                     {"note",
+                      "Requested concave round radius greatly exceeds adjacent surface width "
+                      "(R > 1.5 * approx_width_mm); Creo may accept the feature with overlapping/"
+                      "degenerate fillet faces that break STL export and downstream cuts. "
+                      "Reduce radius below limiting_geometry_mm."}});
+            }
+        }
+    }
+    const double two_r = 2.0 * req_size;
+    for (size_t i = 0; i < concave_edges.size(); ++i) {
+        for (size_t j = i + 1; j < concave_edges.size(); ++j) {
+            double min_dist = std::numeric_limits<double>::infinity();
+            for (const auto &pa : concave_edges[i].pts) {
+                for (const auto &pb : concave_edges[j].pts) {
+                    const double dx = pa[0] - pb[0], dy = pa[1] - pb[1], dz = pa[2] - pb[2];
+                    min_dist = std::min(min_dist, std::sqrt(dx * dx + dy * dy + dz * dz));
+                }
+            }
+            if (std::isfinite(min_dist) && min_dist > 1e-3 && min_dist < two_r * 0.95) {
+                risks.push_back(
+                    {{"edge_id_1", concave_edges[i].id},
+                     {"edge_id_2", concave_edges[j].id},
+                     {"kind", "concave_fillet_overlap_risk"},
+                     {"severity", "error"},
+                     {"advisory", false},
+                     {"requested_size_mm", req_size},
+                     {"opposing_concave_distance_mm", min_dist},
+                     {"limiting_geometry_mm", min_dist * 0.5},
+                     {"max_feasible_size_mm",
+                      round_preview::conservative_max_feasible_size_mm(min_dist * 0.5)},
+                     {"note",
+                      "Opposing concave edges are closer than 2*R; applying this round radius "
+                      "causes opposing concave fillet faces to overlap/self-intersect, risking "
+                      "degenerate solid topology, STL boundary-cycle failure, and broken cuts. "
+                      "Reduce radius below half the opposing edge distance."}});
+                if (risks.size() >= 16)
+                    return risks;
+            }
+        }
+    }
+    return risks;
+}
+
 static J build_round_dry_run_preview(const J &op, const J &resolved_refs,
                                      const J &edge_filter_receipts, bool chamfer) {
     const MillimeterScale preview_scale =
@@ -641,6 +733,16 @@ static J build_round_dry_run_preview(const J &op, const J &resolved_refs,
         edge_diags.push_back(full_diags[di]);
     J feasibility_warnings =
         round_preview::collect_feasibility_warnings(full_diags, req_size, chamfer);
+    bool has_concave_overlap_risk = false;
+    if (!chamfer && req_size > 0.0 && !full_diags.empty()) {
+        J concave_risks =
+            detect_concave_fillet_overlap_risks(full_diags, req_size, preview_mm_scale);
+        if (!concave_risks.empty()) {
+            has_concave_overlap_risk = true;
+            for (auto &cr : concave_risks)
+                feasibility_warnings.push_back(std::move(cr));
+        }
+    }
     if (!chamfer && !resolved_refs.empty()) {
         J tangent_warns =
             find_open_tangent_chain_warnings(resolved_refs, inspection(), preview_mm_scale);
@@ -673,6 +775,9 @@ static J build_round_dry_run_preview(const J &op, const J &resolved_refs,
                 opposing, req_size,
                 degenerate_full_round_guidance(req_size, opposing.front(), opposing.size()));
     }
-    preview["precheck"] = build_round_precheck_metrics(full_diags, deg_pairs, req_size, chamfer);
+    J precheck = build_round_precheck_metrics(full_diags, deg_pairs, req_size, chamfer);
+    if (has_concave_overlap_risk)
+        precheck["concave_overlap_risk"] = true;
+    preview["precheck"] = std::move(precheck);
     return preview;
 }
