@@ -4,7 +4,7 @@
   "previous_version": "0.102.0",
   "previous_release_tag": "v0.102.0",
   "previous_release_commit": "5f2c38e2d66d2fafb01c805d66e3032933a73e2d",
-  "remote_verification": "pending",
+  "remote_verification": "verified",
   "delivery_ids": [
     "BUG-339",
     "BUG-340",

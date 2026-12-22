@@ -4,15 +4,20 @@
 
 ## v0.103.0
 
-### v0.103.0 发布前打包快照
+### v0.103.0 发布后核对
 
-- Release URL 模板: https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.103.0
-- 计划附件：
-  - `MCP_CREO_MechDog-0.103.0-source.zip`
-  - `MCP_CREO_MechDog-0.103.0-source.zip.sha256`（对应 `source.zip` 的 SHA256 sidecar）
-  - `MCP_CREO_MechDog-0.103.0-seed-library.zip`（SHA256 `8a2c7a0200877187875fc1b9b5ad1231093d97bdc0f2cec781902b2caa96c902`）
-  - `MCP_CREO_MechDog-0.103.0-seed-library.zip.sha256`（对应 `seed-library.zip` 的 SHA256 sidecar）
-- 远端核对状态：发布后执行，当前未验证。
+- Release: https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.103.0
+
+2026-12-22（发布时间 `2026-12-22T10:01:09Z` / 北京时间 `2026-12-22T18:01:09+08:00`；核对时间 `2026-12-22T10:02:00Z` / `2026-12-22T18:02:00+08:00`）核对 GitHub Release（Release `492592126`，非草稿、非 Pre-release；附注标签 `v0.103.0` 解引用为目标提交 `647cd6eaeee427a00f43d7f44f83d1ba9b51cf4e`）：四附件与 Release 正文均已通过 `tools/check_release_assets.py --tag v0.103.0` 从远端逐个下载复核并退出码 0，输出 `v0.103.0: four assets downloaded and verified; both sidecars match; release body self-proof verified`。
+
+| 附件 | 字节数 | 远端 API SHA256 |
+| --- | ---: | --- |
+| `MCP_CREO_MechDog-0.103.0-source.zip` | 5,441,159 | `e85d1de453b84fb5f214f6cf1a86e95f3480f5ab2527cb632e4c435933b9125d` |
+| `MCP_CREO_MechDog-0.103.0-source.zip.sha256` | 102 | `af8560c9ca6d8f9912d759dd12536ef26681bb281b9347dd5e275b635849a30d` |
+| `MCP_CREO_MechDog-0.103.0-seed-library.zip` | 672,555 | `8a2c7a0200877187875fc1b9b5ad1231093d97bdc0f2cec781902b2caa96c902` |
+| `MCP_CREO_MechDog-0.103.0-seed-library.zip.sha256` | 108 | `b6e0fb0d3392c05a9932ab297522eaaffd399b9394162c28c8ccf3691ea4c96e` |
+
+发布提交 `647cd6eaeee427a00f43d7f44f83d1ba9b51cf4e` 上运行 `tools/dev_check.py --skip-unit` 与 `tools/test_unit.py`（单测报告 `run_id=258bdd78af4047e9ada2d5a05cdb7828`）共登记 5879 项，其中 14 项跳过，失败与错误均为 0；`CLEAN_TREE_SMOKE_MODULES` 5 套件解压冒烟在 `tools/package.py` 内实跑通过；Creo 10 实机 `tools/live_tests/test_v0103_hummingbird_feedback_live.py` 3/3 全项通过。`tools/check_release_records.py --version 0.103.0` 与 `--post-release` 均通过。
 
 ## v0.102.0
 
