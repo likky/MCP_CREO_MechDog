@@ -8,7 +8,16 @@
 
 - Release: https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.101.0
 
-发布后执行，当前未验证（预发布快照：四附件为 `MCP_CREO_MechDog-0.101.0-source.zip`、`MCP_CREO_MechDog-0.101.0-source.zip.sha256`、`MCP_CREO_MechDog-0.101.0-seed-library.zip`、`MCP_CREO_MechDog-0.101.0-seed-library.zip.sha256`；种子包 SHA256 为 `3b2435eff44bb2d47926762098adda1227ff67b9825a6c6edfcc890a23e9831d`，两份 sidecar 分别为各自 ZIP 的摘要）。
+2026-12-22（发布时间 `2026-12-22T03:52:59Z` / 北京时间 `2026-12-22T11:52:59+08:00`；核对时间 `2026-12-22T03:53:51Z` / `2026-12-22T11:53:51+08:00`）核对 GitHub Release（Release `492224839`，非草稿、非 Pre-release；附注标签 `v0.101.0` 解引用为目标提交 `8dfc920603dd00186fed0c1366b666abe635e21f`）：四附件与 Release 正文均已通过 `tools/check_release_assets.py --tag v0.101.0` 从远端逐个下载复核并退出码 0，输出 `v0.101.0: four assets downloaded and verified; both sidecars match; release body self-proof verified`。
+
+| 附件 | 字节数 | 远端 API SHA256 |
+| --- | ---: | --- |
+| `MCP_CREO_MechDog-0.101.0-source.zip` | 5,391,093 | `2c2799eb7fc3d14b426bc14d4c019b5ed2721e819e7ed79dc9cb7ed1a011ac08` |
+| `MCP_CREO_MechDog-0.101.0-source.zip.sha256` | 102 | `dac0c89989b8e34bbb32ffb1e741365253d6f492f58b87ee2cd64ebe59a85121` |
+| `MCP_CREO_MechDog-0.101.0-seed-library.zip` | 672,555 | `3b2435eff44bb2d47926762098adda1227ff67b9825a6c6edfcc890a23e9831d` |
+| `MCP_CREO_MechDog-0.101.0-seed-library.zip.sha256` | 108 | `7202273dc7e2eb2c440bca18fe8959ddfbb1dff9b2ba2a9f2492ce9a1a98456b` |
+
+发布提交 `8dfc920603dd00186fed0c1366b666abe635e21f` 上运行 `tools/dev_check.py --skip-unit` 与 `tools/test_unit.py`（单测报告 `run_id=7de231ef438b477d84c1d082085c5966`）共登记 5861 项，其中 14 项跳过，失败与错误均为 0；`CLEAN_TREE_SMOKE_MODULES` 5 套件解压冒烟在 `tools/package.py` 内实跑通过；Creo 10 实机 `tools/live_tests/test_v0101_track_feedback_live.py` 全项通过。`tools/check_release_records.py --version 0.101.0` 与 `--post-release` 均通过。
 
 ## v0.100.0
 

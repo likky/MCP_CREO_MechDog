@@ -4,7 +4,7 @@
   "previous_version": "0.100.0",
   "previous_release_tag": "v0.100.0",
   "previous_release_commit": "0af14616c93bbfde048f4208eba80de992fed83f",
-  "remote_verification": "pending",
+  "remote_verification": "verified",
   "delivery_ids": [
     "FEAT-217",
     "BUG-336",
