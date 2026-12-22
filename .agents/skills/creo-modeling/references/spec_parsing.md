@@ -32,6 +32,7 @@
    - `MirrorPattern`（镜像特征）：保持 `1` 体（同计划 `extrude`/`revolve`/`round`/`chamfer` 可用 `mirror` op 或 `extrude.mirror_plane` 展开）；
    - `MirrorComponent`（镜像组件，`det = -1`）：装配层必须另建手性相反的 `.prt`（见 [assembly.md](assembly.md)）。
 7. **钣金边线法兰选错附着边**：注意核对 `bend_outside`、内外圆柱半径差等于板厚以及外缘世界坐标，不要仅凭体积接近判断方向正确。
+8. **闭环扫掠截面零点基准换算**：规格书常把扫掠截面 `v=0` 定义在世界基准面（如 `Y=0`）而非轨迹起点（如 `Y=-28.46`）；`sweep` 截面原点固定在轨迹起点，须先做 `v_local = v_txt - y_start` 换算、显式传 `profile_frame`（允许 `det=-1` 自动对齐），并用回执 `sample_points_world_mm` 首点与 `bounding_box_mm` 验算（详见 [sweep.md](sweep.md)）。
 
 ## L1–L4 验收等级与 `surface_type_summary` 对账
 

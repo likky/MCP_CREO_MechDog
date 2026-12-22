@@ -1,8 +1,8 @@
-# MCP_CREO_MechDog 0.100.0
+# MCP_CREO_MechDog 0.101.0
 
-![version](https://img.shields.io/badge/version-0.100.0-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey) ![python](https://img.shields.io/badge/python-3.12%2B-blue) ![Creo](https://img.shields.io/badge/Creo-9%20%2F%2010%20%2F%2012-orange) ![MCP](https://img.shields.io/badge/MCP-stdio-purple)
+![version](https://img.shields.io/badge/version-0.101.0-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey) ![python](https://img.shields.io/badge/python-3.12%2B-blue) ![Creo](https://img.shields.io/badge/Creo-9%20%2F%2010%20%2F%2012-orange) ![MCP](https://img.shields.io/badge/MCP-stdio-purple)
 
-当前正式版 **0.100.0**（2026-12-22 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。本版基于四旋翼无人机（TXT v1.4，11 零件 + 24 实例总装）在 `0.99.0` 上的端到端 TXT-only 实机建模反馈，交付 `BUG-333`、`BUG-334`、`BUG-335`、`FEAT-215`、`FEAT-216`：新增大半径凹圆角对向重叠预警 `concave_fillet_overlap_risk`、圆角落地质量/面求值完整性自检、切槽退化诊断与 STL 断链锚点；修复 `body_pattern` 多实例 `flex_move` 累加翻倍导致 `unregenerated`；收紧孪生边 `degenerate_full_round` 5 µm 判据消除 R1.26 误报并置顶 `full_round` 引导；补齐 `edge_filter` 长度容差回执、`creo_erase_session_models`/`feature_state` 报错示例及 `creo_capabilities` 关键字分页与精确 op 优先，并同步更新 `creo-modeling` 手册（[功能能力地图](docs/CAPABILITY_MATRIX.md)）。[版本说明](docs/release-notes/RELEASE_NOTES_0.100.0.md) · [GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.100.0)
+当前正式版 **0.101.0**（2026-12-22 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。本版基于履带（节距 86 mm / 63 节 / 30 站 90 块胎面凸台）在 `0.100.0` 上的端到端 TXT-only 实机建模反馈，交付 `FEAT-217`、`BUG-336`、`FEAT-218`、`FEAT-219`：将 `curve_array_extrude` 路径点上限提至 2000 并新增不重叠切除默认单草图批处理 `batch_mode` 与径向法向平面阵列 `plane_mode="radial"`（含 `station_profiles` 周期交替站型）；补齐 `probe_points` 世界坐标区间与口径说明；精简 `creo_capabilities` 精确 op 匹配输出并澄清 `execute_plan` 25 s 排队回执层级，同步更新 `creo-modeling` 手册（[功能能力地图](docs/CAPABILITY_MATRIX.md)）。[版本说明](docs/release-notes/RELEASE_NOTES_0.101.0.md) · [GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.101.0)
 
 > 让 AI 客户端通过 MCP，直接在 Creo Parametric 里创建**原生可编辑的参数化特征**——不是导出死网格，也不是脚本录屏模拟。
 

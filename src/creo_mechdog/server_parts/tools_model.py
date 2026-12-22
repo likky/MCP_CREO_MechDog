@@ -114,7 +114,9 @@ async def creo_new_loft_part(
         result.setdefault(
             "response_detail_note",
             f"Queued submit receipts use {result.get('response_detail', 'compact')} shape while "
-            f"the job is running; pass detail='{response_detail}' to creo_get_job once completed.",
+            "the job is running (wait_seconds max is 25s; volume_mm3/bounding_box_mm are omitted "
+            f"until completion); poll creo_get_job(job_id=..., detail='{response_detail}') once "
+            "completed to read top-level result.volume_mm3/bounding_box_mm/center_of_gravity_mm.",
         )
     return result
 
@@ -369,7 +371,9 @@ async def creo_execute_plan(
         result.setdefault(
             "response_detail_note",
             f"Queued submit receipts use {result.get('response_detail', 'compact')} shape while "
-            f"the job is running; pass detail='{response_detail}' to creo_get_job once completed.",
+            "the job is running (wait_seconds max is 25s; volume_mm3/bounding_box_mm are omitted "
+            f"until completion); poll creo_get_job(job_id=..., detail='{response_detail}') once "
+            "completed to read top-level result.volume_mm3/bounding_box_mm/center_of_gravity_mm.",
         )
     return result
 

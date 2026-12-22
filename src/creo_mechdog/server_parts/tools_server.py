@@ -432,6 +432,7 @@ def _category_capabilities_response(
     all_tool_entries: list[dict[str, Any]] | None = None,
     limit: int = 50,
     cursor: str | None = None,
+    verbose: bool = False,
 ) -> dict[str, Any]:
     """Return on-demand operation parameter syntax, hidden-tool routes, and recipes."""
     from creo_mechdog.schema import Operation
@@ -621,6 +622,60 @@ def _category_capabilities_response(
             item[0],
         ),
     )
+
+    # FEAT-218: when keyword matches an exact op name and verbose=False (without explicit
+    # paging override), return only that op's fields + summary and list related ops/families
+    # by name instead of dumping ~14 KB of fuzzy-matched ops and family prose.
+    exact_op_name = (
+        ordered_op_items[0][0]
+        if (kw_lower and ordered_op_items and ordered_op_items[0][0].lower() == kw_lower)
+        else None
+    )
+    use_exact_compact = (
+        exact_op_name is not None
+        and not verbose
+        and cursor is None
+        and offset == 0
+        and page_limit == 50
+    )
+
+    if use_exact_compact:
+        related_ops = [name for name, _ in ordered_op_items[1:]]
+        related_families = sorted(matching_families.keys())
+        exact_tools = [
+            item
+            for item in matching_tools
+            if item.get("tool") == f"creo_{exact_op_name}"
+            or (isinstance(item.get("route"), dict) and item["route"].get("op") == exact_op_name)
+        ]
+        result.update(
+            {
+                "exact_match": True,
+                "matching_family_count": 0,
+                "matching_families": {},
+                "related_families": related_families,
+                "matching_operation_count": 1,
+                "matching_operations": {exact_op_name: matching_ops[exact_op_name]},
+                "related_operations": related_ops,
+                "matching_tool_count": len(exact_tools),
+                "matching_tools": exact_tools,
+                "recipes": [
+                    {k: item[k] for k in ("topic", "title", "resource_uri") if k in item}
+                    if isinstance(item, dict)
+                    else item
+                    for item in matching_recipes
+                ],
+                "verbose_hint": (
+                    "Exact op match returned in compact form; pass verbose=true (or detail='full') "
+                    "to expand matching_families and fuzzy-matched operations."
+                ),
+            }
+        )
+        if matching_highlights:
+            result["matching_boundary_highlight_count"] = len(matching_highlights)
+            result["matching_boundary_highlights"] = matching_highlights
+        return _enforce_capabilities_query_budget(result)
+
     total_ops = len(ordered_op_items)
     paged_ops = dict(ordered_op_items[offset : offset + page_limit])
     total_tools = len(matching_tools)
@@ -669,8 +724,9 @@ async def creo_capabilities(
     cursor: str | None = None,
     category: str | None = None,
     keyword: str | None = None,
+    verbose: bool = False,
 ) -> dict[str, Any]:
-    """Describe capability boundaries, tool families, operation syntax, and hidden-tool routes. Default detail=compact returns one bounded summary page. Pass category ('surface', 'solid', 'sketch', 'sheetmetal', 'assembly', 'drawing', 'pattern', 'datum', 'feature') and/or keyword (e.g. 'flange', 'drawing', 'airfoil') to search execute_plan operation fields, recipes, matching boundary highlights, and compact/full routing on demand. detail=full pages one section at a time with limit and next_cursor."""
+    """Describe capability boundaries, tool families, operation syntax, and hidden-tool routes. Default detail=compact returns one bounded summary page. Pass category ('surface', 'solid', 'sketch', 'sheetmetal', 'assembly', 'drawing', 'pattern', 'datum', 'feature') and/or keyword (e.g. 'flange', 'drawing', 'airfoil') to search execute_plan operation fields, recipes, matching boundary highlights, and compact/full routing on demand; exact op keyword matches default to compact output (pass verbose=true or detail='full' to expand matching_families and fuzzy matches). detail=full pages one section at a time with limit and next_cursor."""
     tool_entries = [
         {"name": tool.name, "description": tool.description}
         for tool in await _facade.mcp.list_tools()
@@ -693,6 +749,7 @@ async def creo_capabilities(
                 all_tool_entries=all_tool_entries,
                 limit=limit,
                 cursor=cursor,
+                verbose=bool(verbose or detail == "full"),
             )
         )
     return await _facade.invoke(

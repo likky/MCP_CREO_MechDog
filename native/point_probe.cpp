@@ -138,6 +138,9 @@ J generic_probe_points(const J &op) {
         {"units", units.code == PRO_TK_NO_ERROR ? J(utf8(units.length.name)) : J(nullptr)},
         {"scale_to_mm", scale.known ? J(scale.scale) : J(nullptr)},
         {"direction", has_dir ? J::array({user_dir[0], user_dir[1], user_dir[2]}) : J(nullptr)},
+        {"inside_solid_method", "three_non_axis_ray_majority_vote"},
+        {"interval_basis",
+         has_dir ? J("signed_offset_along_unit_direction_from_point_mm") : J(nullptr)},
         {"active_solid_surface_count", 0},
         {"results", J::array()},
     };
@@ -242,8 +245,10 @@ J generic_probe_points(const J &op) {
             entry["ray_query_code"] = (int)first_ray_err;
 
         if (has_dir) {
+            entry["interval_origin_mm"] = J::array({p_mm[0], p_mm[1], p_mm[2]});
             if (solid_surfaces.empty()) {
                 entry["material_intervals_mm"] = J::array();
+                entry["material_intervals_world_mm"] = J::array();
                 entry["ray_hits_mm"] = J::array();
             } else {
                 RayCastHits dh = cast_solid_ray(p_native, user_dir, solid_surfaces, aperture_pixels,
@@ -253,11 +258,24 @@ J generic_probe_points(const J &op) {
                     hits_mm.push_back(t * scale.scale);
                 entry["ray_hits_mm"] = hits_mm;
                 J intervals = J::array();
+                J world_intervals = J::array();
                 for (size_t k = 0; k + 1 < dh.signed_t_native.size(); k += 2) {
-                    intervals.push_back(J::array({dh.signed_t_native[k] * scale.scale,
-                                                  dh.signed_t_native[k + 1] * scale.scale}));
+                    const double t0_mm = dh.signed_t_native[k] * scale.scale;
+                    const double t1_mm = dh.signed_t_native[k + 1] * scale.scale;
+                    intervals.push_back(J::array({t0_mm, t1_mm}));
+                    world_intervals.push_back({
+                        {"start_mm",
+                         J::array({p_mm[0] + t0_mm * user_dir[0], p_mm[1] + t0_mm * user_dir[1],
+                                   p_mm[2] + t0_mm * user_dir[2]})},
+                        {"end_mm",
+                         J::array({p_mm[0] + t1_mm * user_dir[0], p_mm[1] + t1_mm * user_dir[1],
+                                   p_mm[2] + t1_mm * user_dir[2]})},
+                        {"offset_mm", J::array({t0_mm, t1_mm})},
+                        {"length_mm", t1_mm - t0_mm},
+                    });
                 }
                 entry["material_intervals_mm"] = intervals;
+                entry["material_intervals_world_mm"] = world_intervals;
                 if (dh.query_code != PRO_TK_NO_ERROR)
                     entry["direction_query_code"] = (int)dh.query_code;
             }

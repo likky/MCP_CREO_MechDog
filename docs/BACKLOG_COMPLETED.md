@@ -6,6 +6,10 @@
 
 | ID | 优先级 | 状态 | 目标版本 | 完成摘要与证据 |
 | --- | --- | --- | --- | --- |
+| FEAT-217 | P0 | 已完成（0.101.0 交付） | 0.101.0 | `curve_array_extrude` 将 `path_points` 上限提升至 2000 并明文标注折线弧长采样与局部坐标系；新增 `batch_mode` 默认将不重叠平面切除合并为单张多轮廓草图 + 1 次拉伸；新增 `plane_mode="radial"`、`radial_side`、`radial_offset` 与 `station_profiles` 周期交替径向拔模凸台阵列；Creo 10 实机（`job_id=55d5898963f142eabf973583ecb9c576`、`58e8f601b91c4a7e8ea5671258686d12`）验证通过。 |
+| BUG-336 | P1 | 已完成（0.101.0 交付） | 0.101.0 | `native/point_probe.cpp` 在保留 `material_intervals_mm` 向后兼容的基础上新增 `interval_basis`、`inside_solid_method`、`interval_origin_mm` 与 `material_intervals_world_mm`，消除相对偏移与世界坐标口径歧义；Creo 10 实机（`job_id=1d6ca7a1e85f4ba6b72618dd8d8a13d7`）验证通过。 |
+| FEAT-218 | P1 | 已完成（0.101.0 交付） | 0.101.0 | `creo_capabilities(keyword=...)` 新增 `verbose: bool = False`，精确命中 op 名时默认返回精简单 op 回执（~2 KB，传 `verbose=true` 或 `detail="full"` 展开模糊家族）；`execute_plan`/`new_loft_part` 排队回执说明 `wait_seconds` 25 s 上限与 `creo_get_job(detail="summary")` 顶层字段口径。 |
+| FEAT-219 | P1 | 已完成（0.101.0 交付） | 0.101.0 | 同步 `creo-modeling` 手册（`SKILL.md`/`features.md`/`sweep.md`/`spec_parsing.md`/`visual_check.md`/`job_results.md`）至 `0.101.0`，补齐 `curve_array_extrude` 完整口径、`sweep` 闭环截面基准换算、`probe_points` 判读与无图探点组合矩阵、以及 `summary` 字段层级说明。 |
 | BUG-333 | P0 | 已完成（0.100.0 交付） | 0.100.0 | 新增 `round dry_run` 对向凹谷与超宽凹圆角重叠检测 `concave_fillet_overlap_risk` / `precheck.concave_overlap_risk`、圆角落地质量与新建面求值完整性校验、切槽退化区分与 STL 断链锚点/排障提示；Creo 10 实机 `test_v0100_drone_feedback_live.py` 验证通过。 |
 | BUG-334 | P0 | 已完成（0.100.0 交付） | 0.100.0 | 修复 `body_pattern` 展开多条 `geometry_transform(keep_original=true)` 时因未快照原体面列表导致 `flex_move` 面数指数翻倍报 `unregenerated`（新增 `surface_snapshot_group` 一次性快照与失败时 `axis_pattern`/`linear_pattern` 指引）；Creo 10 实机圆周 4×（`8000.000 mm³`，`job_id=4aa95097353f45319033c948132f299b`）与线性 3×（`3000.000 mm³`，`job_id=8187a0d95a2844569fa459ee65eadf79`）均一次通过。 |
 | BUG-335 | P1 | 已完成（0.100.0 交付） | 0.100.0 | 收紧 `find_all_degenerate_full_round_pairs` 间隙容差至 5 µm 消除 2.54 mm 厚板 R1.26 误报并置顶开放端面 `full_round` 边对指引；Creo 10 实机（`job_id=63e235a8620b4a77a8ec2cb836a3ffe9`，`2018.154755 mm³` 零误差）验证通过。 |

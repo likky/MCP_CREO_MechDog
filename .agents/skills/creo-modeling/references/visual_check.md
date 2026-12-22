@@ -1,12 +1,14 @@
 # 建模后视觉与几何自检清单
 
-面向上游 AI 调用端：画完自己看图纠偏，按「先软件契约 → 再几何锚点 → 再看多视角图（或无图数值闭环） → 最后查局部」闭环，不靠猜。基线 0.100.0（含无图环境 `component_bounds` + 判别点替代路径、大半径凹圆角退化与 STL 断链自愈；此前 0.91.0 含 `FEAT-182`/`FEAT-187`/`FEAT-189`/`BUG-316`）。参数以工具 schema 与 `creo_get_recipe` 为准。
+面向上游 AI 调用端：画完自己看图纠偏，按「先软件契约 → 再几何锚点 → 再看多视角图（或无图数值闭环） → 最后查局部」闭环，不靠猜。基线 0.101.0（含 `BUG-336` `probe_points` 射线区间相对偏移/世界坐标口径与无图探点组合矩阵；此前 0.100.0 含无图环境 `component_bounds` + 判别点替代路径、大半径凹圆角退化与 STL 断链自愈，0.91.0 含 `FEAT-182`/`FEAT-187`/`FEAT-189`/`BUG-316`）。参数以工具 schema 与 `creo_get_recipe` 为准。
 
 ## 0. 一轮自检的固定顺序
 
 1. **契约**：job `status="succeeded"`，正式交付要求 `saved_file_reloaded_and_verified=true`（仅在 `verify_mode="memory"` 的中间草稿迭代时可暂时为 false）；留意 `zero_material_delta_count`、`warnings`、`degraded`。
 2. **数值锚点**：拿 `response_detail="summary"` 顶层直出的 `volume_mm3`、`bounding_box_mm`、`center_of_gravity_mm`、`counts` 对照事先按解析式算好的锚点表（实测 vs 估算分开记）。
-3. **多视角看图（或无图替代路径）**：用 `creo_export_model(format="jpeg")` 导出正交 + 等轴测视图，实际打开/读取 `preview.path` 图像检查形状、朝向、缺件、多料。**若调用端环境无法看图（纯文本 Agent）**：改为调用 `creo_inspect_model(detail="full", section="component_bounds")` 取得每个组件旋转后的紧 AABB（与 STL 紧包络等价），配合规格书判别点（用 R 不对称实例验算 `p_parent = p_local * M + T`）+ 整机标量极值断言 + `creo_check_interference` 完成等价闭环，并仍导出 1 张等轴测 JPEG 留档。
+3. **多视角看图（或无图替代路径）**：用 `creo_export_model(format="jpeg")` 导出正交 + 等轴测视图，实际打开/读取 `preview.path` 图像检查形状、朝向、缺件、多料。**若调用端环境无法看图（纯文本 Agent）**：
+   - 装配体：调用 `creo_inspect_model(detail="full", section="component_bounds")` 取得每个组件旋转后的紧 AABB（与 STL 紧包络等价），配合规格书判别点（用 R 不对称实例验算 `p_parent = p_local * M + T`）+ 整机标量极值断言 + `creo_check_interference` 完成等价闭环；
+   - 复杂单零件（如多孔/槽/阵列凸台）：用 `creo_inspect_model`（体积/包络/质心/计数/`outline_vs_tessellation`）+ `probe_points` **探点组合矩阵**（≤64 点/次，经 `creo_execute_plan(operations=[{"op":"probe_points",...}])` 只读调用不升 revision：批量验证孔心/槽底=空、站间壁/凸台脊背=实、射线区间世界坐标命中设计范围）完成闭环，并仍导出多视角 JPEG 留档。
 4. **局部核对**：按需查孔/圆柱面、特征范围、探点空腔、装配干涉（见下文）。
 5. **不符就自愈**：同一假设最多试 1 次；失败 2 次必须换策略（读诊断 → `dry_run` → 查配方/references），不要微调参数重交第 3 次。
 
@@ -71,7 +73,7 @@
 | 近距离找边/面 | `creo_inspect_model(detail="full", section="edges"|"surfaces", near=[x,y,z], max_distance_mm=...)` |
 | 查大边集（压缩载荷） | `creo_inspect_model(detail="full", section="edges", limit=200, fields=["id","type_name","length_mm","midpoint_mm"])`（`FEAT-187`/`FEAT-189` 字段投影与统一边摘要） |
 | 质量/密度/惯量 | `creo_get_mass_properties(model_id, density_g_cm3=7.85)` → `volume_mm3`、`surface_area_mm2`、`mass_g`、`density_source`、`center_of_mass_mm`、`center_of_volume_mm`、`inertia.about_cg`/`principal_moments`；未指定密度且无材料时 `mass_g=null` 并给出 `mass_unavailable_reason`，不要假定质量 |
-| 实体内部/空腔/壁厚 | `creo_probe_points(model_id, points=[[x,y,z],...], direction=[0,0,1])` → `results[].inside_solid`、`on_boundary`、`material_intervals_mm` |
+| 实体内部/空腔/壁厚 | `creo_probe_points`（或 compact 下 `creo_execute_plan(operations=[{"op":"probe_points","points":[[x,y,z],...],"direction":[0,0,1]}])`，≤64 点/次，只读不升 revision）→ `results[].inside_solid`（三非轴向射线投票）、`on_boundary`、`material_intervals_mm`（**沿单位射线相对探点 `point_mm` 的有符号偏移 `t`，非全局坐标**）、`interval_origin_mm` 与 **`material_intervals_world_mm`**（0.101.0 `BUG-336` 起直出世界坐标 `start_mm`/`end_mm`/`length_mm`） |
 | 装配干涉 | `creo_check_interference(model_id)`（**默认 `compact` 模式未暴露独立工具，改走 `creo_execute_plan(model_id=..., expected_revision=..., operations=[{"op": "check_interference"}])`**） → `method`、`exact_check_available`、`has_interference`、`interference_count`、`total_interference_volume_mm3`、`interferences[].part_1/part_2`（`label`/`source_model_id`/`source_revision`/`label_state`） |
 | 装配组件包围盒/位姿 | `creo_inspect_model(detail="full", section="component_bounds", limit=..., cursor=...)`；或 `creo_list_components(model_id, fields=["label","source_model_id","transform"], limit=..., cursor=...)`，翻页到 `complete=true` |
 | 尺寸修改与再生（低频） | `creo_lookup_constants(prefix=...)` 查常量；`creo_create_feature_tree` 属高级低层入口，普通建模优先 `creo_execute_plan` |

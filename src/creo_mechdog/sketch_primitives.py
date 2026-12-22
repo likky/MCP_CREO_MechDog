@@ -1086,11 +1086,16 @@ def _transform_2d_entity(
     elif kind == "circle":
         e["center"] = _pt(e["center"])
     elif kind == "arc":
-        e["center"] = _pt(e["center"])
-        if e.get("start_angle") is not None:
-            e["start_angle"] = float(e["start_angle"]) + math.degrees(angle_rad)
-        if e.get("end_angle") is not None:
-            e["end_angle"] = float(e["end_angle"]) + math.degrees(angle_rad)
+        if "center" in e and e.get("center") is not None:
+            e["center"] = _pt(e["center"])
+            if e.get("start_angle") is not None:
+                e["start_angle"] = float(e["start_angle"]) + math.degrees(angle_rad)
+            if e.get("end_angle") is not None:
+                e["end_angle"] = float(e["end_angle"]) + math.degrees(angle_rad)
+        else:
+            for key in ("start", "mid", "end"):
+                if key in e and e.get(key) is not None:
+                    e[key] = _pt(e[key])
     elif kind in ("polyline", "spline"):
         e["points"] = [_pt(p) for p in e["points"]]
     elif kind == "b_spline":
@@ -1108,8 +1113,146 @@ def _transform_2d_entity(
     return e
 
 
+def _entity_2d_bbox(entity: dict[str, Any]) -> tuple[float, float, float, float] | None:
+    """Return 2D AABB (min_x, min_y, max_x, max_y) for an expanded sketch entity, or None if unknown."""
+    kind = entity.get("type")
+    pts: list[list[float]] = []
+    if kind in ("line", "centerline"):
+        pts = [entity["start"], entity["end"]]
+    elif kind == "circle":
+        cx, cy = float(entity["center"][0]), float(entity["center"][1])
+        r = float(entity["radius"])
+        return (cx - r, cy - r, cx + r, cy + r)
+    elif kind == "arc":
+        if "center" in entity and entity.get("center") is not None and "radius" in entity:
+            cx, cy = float(entity["center"][0]), float(entity["center"][1])
+            r = float(entity["radius"])
+            return (cx - r, cy - r, cx + r, cy + r)
+        for key in ("start", "mid", "end"):
+            if key in entity and entity.get(key) is not None:
+                pts.append(entity[key])
+    elif kind in ("polyline", "spline"):
+        pts = list(entity.get("points") or [])
+    elif kind == "b_spline":
+        pts = list(entity.get("control_points") or [])
+    elif kind == "rectangle":
+        pts = [entity["min"], entity["max"]]
+    else:
+        return None
+    if not pts:
+        return None
+    xs = [float(p[0]) for p in pts]
+    ys = [float(p[1]) for p in pts]
+    return (min(xs), min(ys), max(xs), max(ys))
+
+
+def _station_entities_bbox(
+    entities: list[dict[str, Any]],
+) -> tuple[float, float, float, float] | None:
+    boxes: list[tuple[float, float, float, float]] = []
+    for ent in entities:
+        if ent.get("construction"):
+            continue
+        box = _entity_2d_bbox(ent)
+        if box is None:
+            return None
+        boxes.append(box)
+    if not boxes:
+        return None
+    return (
+        min(b[0] for b in boxes),
+        min(b[1] for b in boxes),
+        max(b[2] for b in boxes),
+        max(b[3] for b in boxes),
+    )
+
+
+def _station_bboxes_overlap(
+    bboxes: list[tuple[float, float, float, float] | None], tol: float = 1e-5
+) -> bool:
+    for i, a in enumerate(bboxes):
+        if a is None:
+            return True
+        for b in bboxes[i + 1 :]:
+            if b is None:
+                return True
+            if (
+                a[0] <= b[2] + tol
+                and b[0] <= a[2] + tol
+                and a[1] <= b[3] + tol
+                and b[1] <= a[3] + tol
+            ):
+                return True
+    return False
+
+
+def _vec3_norm(v: list[float]) -> list[float]:
+    n = math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+    if n <= 1e-12:
+        raise ValueError("Zero-length 3D axis vector in curve_array_extrude plane")
+    return [v[0] / n, v[1] / n, v[2] / n]
+
+
+def _vec3_cross(a: list[float], b: list[float]) -> list[float]:
+    return [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+
+
+def _resolve_base_plane_frame(
+    plane: str | dict[str, Any], offset: float
+) -> tuple[list[float], list[float], list[float], list[float]]:
+    """Return (origin, u_axis, v_axis, w_axis) right-handed 3D frame for base plane."""
+    if plane == "XY":
+        return ([0.0, 0.0, offset], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0])
+    if plane == "XZ":
+        return ([0.0, offset, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0])
+    if plane == "YZ":
+        return ([offset, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0])
+    if isinstance(plane, dict) and "origin" in plane:
+        origin = [float(c) for c in plane["origin"]]
+        u_raw = plane.get("u_axis")
+        v_raw = plane.get("v_axis")
+        n_raw = plane.get("normal")
+        if u_raw is not None and v_raw is not None:
+            u = _vec3_norm([float(c) for c in u_raw])
+            v = _vec3_norm([float(c) for c in v_raw])
+            w = _vec3_norm(_vec3_cross(u, v))
+        elif n_raw is not None:
+            w = _vec3_norm([float(c) for c in n_raw])
+            if u_raw is not None:
+                u = _vec3_norm([float(c) for c in u_raw])
+                v = _vec3_norm(_vec3_cross(w, u))
+            elif v_raw is not None:
+                v = _vec3_norm([float(c) for c in v_raw])
+                u = _vec3_norm(_vec3_cross(v, w))
+            else:
+                ref = [1.0, 0.0, 0.0] if abs(w[0]) < 0.9 else [0.0, 1.0, 0.0]
+                u = _vec3_norm(_vec3_cross(ref, w))
+                v = _vec3_norm(_vec3_cross(w, u))
+        else:
+            raise ValueError(
+                "curve_array_extrude plane_mode='radial' requires 'XY'|'XZ'|'YZ' or an analytic plane dict with origin + normal (or u_axis+v_axis)"
+            )
+        if offset != 0.0:
+            origin = [origin[i] + offset * w[i] for i in range(3)]
+        return (origin, u, v, w)
+    raise ValueError(
+        "curve_array_extrude plane_mode='radial' requires 'XY'|'XZ'|'YZ' or an analytic plane dict"
+    )
+
+
+def _polygon_signed_area(pts: list[list[float]]) -> float:
+    area2 = 0.0
+    for i in range(len(pts) - 1):
+        area2 += pts[i][0] * pts[i + 1][1] - pts[i + 1][0] * pts[i][1]
+    return 0.5 * area2
+
+
 def expand_curve_array_extrude(op: dict[str, Any]) -> list[dict[str, Any]]:
-    """Expand curve_array_extrude into one native sketch + extrude (FEAT-032)."""
+    """Expand curve_array_extrude into native sketch + extrude op(s) (FEAT-032 / FEAT-217)."""
     label = str(op["label"])
     raw_pts = [[float(p[0]), float(p[1])] for p in op["path_points"]]
     closed = bool(op.get("closed", False))
@@ -1139,7 +1282,13 @@ def expand_curve_array_extrude(op: dict[str, Any]) -> list[dict[str, Any]]:
 
     skip = set(int(i) for i in (op.get("skip_instances") or []))
     align = bool(op.get("align_tangent", True))
-    base_profile = expand_entity_list(list(op["profile"]))
+    plane_mode = str(op.get("plane_mode", "planar"))
+    batch_mode = str(op.get("batch_mode", "auto"))
+
+    if op.get("station_profiles") is not None:
+        profile_bank = [expand_entity_list(list(p)) for p in op["station_profiles"]]
+    else:
+        profile_bank = [expand_entity_list(list(op["profile"]))]
 
     active_stations: list[tuple[int, float, float, float]] = []
     for station_idx, s in enumerate(distances, start=1):
@@ -1161,16 +1310,7 @@ def expand_curve_array_extrude(op: dict[str, Any]) -> list[dict[str, Any]]:
     if not active_stations:
         raise ValueError("curve_array_extrude has no active stations after skip_instances")
 
-    # Emit one sketch + extrude per active station so Creo never rejects
-    # multi-island extrudes when no base solid connects the stations.
-    out_ops: list[dict[str, Any]] = []
-    for idx_in_active, (station_idx, tx, ty, ang) in enumerate(active_stations):
-        station_entities = [
-            _transform_2d_entity(ent, f"s{station_idx}", tx, ty, ang) for ent in base_profile
-        ]
-        sk_label = f"{label[:19]}_s{station_idx}_k"
-        is_last = idx_in_active == len(active_stations) - 1
-        ext_label = label if is_last else f"{label[:21]}_s{station_idx}"
+    def _build_extrude(ext_label: str, sk_label: str) -> dict[str, Any]:
         ext_op: dict[str, Any] = {
             "op": "extrude",
             "label": ext_label,
@@ -1183,6 +1323,105 @@ def expand_curve_array_extrude(op: dict[str, Any]) -> list[dict[str, Any]]:
             ext_op["depth"] = float(op.get("depth", 10.0))
         if op.get("draft_angle") is not None:
             ext_op["draft_angle"] = float(op["draft_angle"])
+        return ext_op
+
+    # Radial normal-plane mode (FEAT-217): each station gets its own analytic plane
+    # perpendicular to the path tangent, shifted by radial_offset along radial_side.
+    if plane_mode == "radial":
+        base_origin, base_u, base_v, base_w = _resolve_base_plane_frame(
+            op.get("plane", "XY"), float(op.get("offset", 0.0))
+        )
+        radial_side = str(op.get("radial_side", "outer"))
+        radial_offset = float(op.get("radial_offset", 0.0))
+        signed_area = _polygon_signed_area(pts) if closed else 1.0
+        if radial_side == "right":
+            use_right = True
+        elif radial_side == "left":
+            use_right = False
+        elif radial_side == "outer":
+            use_right = signed_area >= 0.0
+        else:  # "inner"
+            use_right = signed_area < 0.0
+
+        out_ops: list[dict[str, Any]] = []
+        for idx_in_active, (station_idx, px, py, ang) in enumerate(active_stations):
+            cos_a = math.cos(ang)
+            sin_a = math.sin(ang)
+            t_3d = [cos_a * base_u[i] + sin_a * base_v[i] for i in range(3)]
+            if use_right:
+                n_3d = [sin_a * base_u[i] - cos_a * base_v[i] for i in range(3)]
+                u_3d = t_3d
+            else:
+                n_3d = [-sin_a * base_u[i] + cos_a * base_v[i] for i in range(3)]
+                u_3d = [-t_3d[i] for i in range(3)]
+            v_3d = list(base_w)
+            p_3d = [
+                base_origin[i] + px * base_u[i] + py * base_v[i] + radial_offset * n_3d[i]
+                for i in range(3)
+            ]
+            station_profile = profile_bank[(station_idx - 1) % len(profile_bank)]
+            station_entities = [
+                {**ent, "name": f"{ent['name']}_s{station_idx}"} for ent in station_profile
+            ]
+            sk_label = f"{label[:19]}_s{station_idx}_k"
+            is_last = idx_in_active == len(active_stations) - 1
+            ext_label = label if is_last else f"{label[:21]}_s{station_idx}"
+            out_ops.append(
+                {
+                    "op": "sketch",
+                    "label": sk_label,
+                    "plane": {
+                        "origin": [round(c, 9) for c in p_3d],
+                        "normal": [round(c, 9) for c in n_3d],
+                        "u_axis": [round(c, 9) for c in u_3d],
+                        "v_axis": [round(c, 9) for c in v_3d],
+                    },
+                    "offset": 0.0,
+                    "entities": station_entities,
+                }
+            )
+            out_ops.append(_build_extrude(ext_label, sk_label))
+        return out_ops
+
+    # Planar mode: transform each station's profile into base plane 2D coordinates.
+    per_station_entities: list[tuple[int, list[dict[str, Any]]]] = []
+    for station_idx, tx, ty, ang in active_stations:
+        station_profile = profile_bank[(station_idx - 1) % len(profile_bank)]
+        ents = [
+            _transform_2d_entity(ent, f"s{station_idx}", tx, ty, ang) for ent in station_profile
+        ]
+        per_station_entities.append((station_idx, ents))
+
+    use_single_sketch = False
+    if batch_mode == "single_sketch":
+        use_single_sketch = True
+    elif batch_mode == "auto" and op.get("mode", "add") == "cut":
+        bboxes = [_station_entities_bbox(ents) for _, ents in per_station_entities]
+        use_single_sketch = not _station_bboxes_overlap(bboxes)
+
+    if use_single_sketch:
+        merged_entities: list[dict[str, Any]] = []
+        for _, ents in per_station_entities:
+            merged_entities.extend(ents)
+        sk_label = f"{label[:26]}_k"
+        return [
+            {
+                "op": "sketch",
+                "label": sk_label,
+                "plane": op.get("plane", "XY"),
+                "offset": float(op.get("offset", 0.0)),
+                "entities": merged_entities,
+            },
+            _build_extrude(label, sk_label),
+        ]
+
+    # Emit one sketch + extrude per active station so Creo never rejects
+    # multi-island extrudes when no base solid connects the stations.
+    out_ops = []
+    for idx_in_active, (station_idx, station_entities) in enumerate(per_station_entities):
+        sk_label = f"{label[:19]}_s{station_idx}_k"
+        is_last = idx_in_active == len(per_station_entities) - 1
+        ext_label = label if is_last else f"{label[:21]}_s{station_idx}"
         out_ops.append(
             {
                 "op": "sketch",
@@ -1192,7 +1431,7 @@ def expand_curve_array_extrude(op: dict[str, Any]) -> list[dict[str, Any]]:
                 "entities": station_entities,
             }
         )
-        out_ops.append(ext_op)
+        out_ops.append(_build_extrude(ext_label, sk_label))
     return out_ops
 
 

@@ -33,7 +33,9 @@
 
 ## 版本约定
 
-当前版本为 0.100.0（2026-12-22 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。交付 `BUG-333`、`BUG-334`、`BUG-335`、`FEAT-215`、`FEAT-216`：基于四旋翼无人机（TXT v1.4，11 零件 + 24 实例总装）在 `0.99.0` 上的端到端 TXT-only 实机建模反馈，新增大半径凹圆角退化重叠拦截与切槽/STL 连锁诊断、修复 `body_pattern` 多实例 `flex_move` 面数翻倍、收紧孪生边 `degenerate_full_round` 5 µm 容差、补齐 `edge_filter` 长度容差回执/报错示例/`creo_capabilities` 关键字分页，并同步更新 `creo-modeling` 手册。[版本说明](../release-notes/RELEASE_NOTES_0.100.0.md) · [发布记录](../validation/RELEASE-0.100.0.md)
+当前版本为 0.101.0（2026-12-22 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。交付 `FEAT-217`、`BUG-336`、`FEAT-218`、`FEAT-219`：基于履带（节距 86 mm / 63 节 / 30 站 90 块胎面凸台）在 `0.100.0` 上的端到端 TXT-only 实机建模反馈，增强 `curve_array_extrude`（2000 点上限、不重叠切除默认单草图批处理 `batch_mode`、径向法向平面阵列 `plane_mode="radial"` 与周期多站型 `station_profiles`）、补齐 `probe_points` 世界坐标区间与口径说明、精简 `creo_capabilities` 精确 op 匹配输出并澄清 `execute_plan` 25 s 排队回执层级，同步更新 `creo-modeling` 手册。[版本说明](../release-notes/RELEASE_NOTES_0.101.0.md) · [发布记录](../validation/RELEASE-0.101.0.md)
+
+此前的 0.100.0（2026-12-22 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。交付 `BUG-333`、`BUG-334`、`BUG-335`、`FEAT-215`、`FEAT-216`：基于四旋翼无人机（TXT v1.4，11 零件 + 24 实例总装）在 `0.99.0` 上的端到端 TXT-only 实机建模反馈，新增大半径凹圆角退化重叠拦截与切槽/STL 连锁诊断、修复 `body_pattern` 多实例 `flex_move` 面数翻倍、收紧孪生边 `degenerate_full_round` 5 µm 容差、补齐 `edge_filter` 长度容差回执/报错示例/`creo_capabilities` 关键字分页，并同步更新 `creo-modeling` 手册。[版本说明](../release-notes/RELEASE_NOTES_0.100.0.md) · [发布记录](../validation/RELEASE-0.100.0.md)
 
 此前的 0.99.0（2026-12-21 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。交付 `BUG-332`、`FEAT-212`、`FEAT-213`、`FEAT-214`：基于火星车结构原型（TXT v1.5，17 零件 + 4 装配）在 `0.98.0` 上的端到端 TXT-only 实机建模反馈，修复 `edge_filter` 邻面类型多重集匹配、样条边 `near_point_mm` 测距、`closest`+`propagate_tangent_chain` 顺序与双圆柱接缝 G1 传播，打通 T PIPE R3 相贯圆角并新增 `round.propagate="chain"` 与 `open_tangent_chain_detected` 失败摘要；新增装配 `obb_corners_bounding_box_mm` 跨 CAD 包络对账口径与 `fixed_with_constraints`/`preserve_fixed_pose` 非求解配合记录，并同步更新 `creo-modeling` 手册。[版本说明](../release-notes/RELEASE_NOTES_0.99.0.md) · [发布记录](../validation/RELEASE-0.99.0.md)
 

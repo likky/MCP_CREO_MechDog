@@ -20,7 +20,7 @@
 
 ## 每次必看字段
 
-- **常规批量建模首提传 `response_detail="summary"`（0.82.0+，2026-12-17 实战建议）**：`summary` 顶层直出 `center_of_gravity_mm`、`bounding_box_mm`、`counts`、`saved_file_reloaded_and_verified`，体量最小不落盘；`compact` 完整回执在多 op 作业下仍可能超 30 KB 被宿主截断落盘，只在要看逐 op 细节时切 `detail="compact", sections=["operations"]`。
+- **常规批量建模首提传 `response_detail="summary"`（0.82.0+，0.101.0 口径澄清）**：`creo_execute_plan` 的 `wait_seconds` 上限为 **25 s**——仅当任务在 25 s 内完成（`inline_completed=true`）时，提交回执才直接在顶层出 `volume_mm3`/`center_of_gravity_mm`/`bounding_box_mm`；多数复杂计划耗时 >25 s，首提先返回 `status="running"` 的 compact 排队回执（不含 `volume_mm3`），需等终态后调 **`creo_get_job(job_id, detail="summary")`** 在 `result` 顶层读取上述标量（若用 `detail="poll", sections=["inspection_summary"]`，这些量位于 `result.inspection_summary`）；只在要看逐 op 细节时切 `detail="compact", sections=["operations"]`。
 
 - 每个 op：`execution_status` / `effect_status`、`material_delta_mm3`（或 `material_removed_mm3`）
 - 草图：`section_area_agreement`（**注意盲区**：解析面积与内核面积用同一份输入计算，若 180° 半圆弧方向反转形成合法凹轮廓，两者会一起算错且 `section_area_agreement` 仍通过——它只证明求解器未漂移，不能代替体积/面积锚点核对）；解析平面草图同时核对 `plane_reused` / `origin_normal_offset_mm` 与拉伸后的 `feature_extent_mm`

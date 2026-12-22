@@ -231,35 +231,139 @@ class CurvePatternOp(StrictModel):
 
 
 class CurveArrayExtrudeOp(StrictModel):
-    """FEAT-032: arc-length curve array with tangent alignment and skip_instances.
+    """FEAT-032 / FEAT-217: arc-length curve array with tangent alignment, single-sketch batching, and radial normal-plane mode.
 
-    Samples stations along an open or closed 2D ``path_points`` polyline by
-    ``count`` or ``spacing``, drops 1-based ``skip_instances``, transforms the
-    2D ``profile`` entities into each active station (optionally rotating to the
-    local curve tangent), and emits one native ``sketch`` + ``extrude``.
+    Samples stations along an open or closed 2D ``path_points`` polyline (2..2000 points)
+    by arc length (``count`` or ``spacing``), drops 1-based ``skip_instances``, and either:
+    - ``plane_mode="planar"`` (default): transforms 2D ``profile`` entities into each station
+      in the base ``plane`` (local +x = path tangent, +y = left normal (-ty, tx)) and emits
+      either a single multi-contour sketch + extrude (``batch_mode="single_sketch"``, or
+      ``"auto"`` for non-overlapping cuts) or one sketch + extrude per station.
+    - ``plane_mode="radial"``: builds one analytic normal plane per station perpendicular to
+      the path tangent (origin shifted by ``radial_offset`` along ``radial_side``) and extrudes
+      ``profile`` or cyclic ``station_profiles`` with optional ``draft_angle``.
     """
 
     op: Literal["curve_array_extrude"]
     label: Label
-    plane: Literal["XY", "XZ", "YZ"] | dict[str, Any] = "XY"
-    offset: float = 0.0
-    path_points: Annotated[list[list[float]], Field(min_length=2, max_length=500)]
-    closed: bool = False
-    count: Annotated[int | None, Field(default=None, ge=2, le=200)] = None
-    spacing: Annotated[float | None, Field(default=None, gt=0, le=100000)] = None
-    align_tangent: bool = True
-    skip_instances: list[Annotated[int, Field(ge=1, le=200)]] = []
-    profile: Annotated[list[dict[str, Any]], Field(min_length=1, max_length=50)]
-    depth: Annotated[float, Field(gt=0, le=100000)] = 10.0
-    mode: Literal["add", "cut"] = "add"
-    direction: Literal["positive", "negative", "symmetric"] = "positive"
-    depth_type: Literal["blind", "through_all"] = "blind"
-    draft_angle: Annotated[float | None, Field(default=None, gt=-85, lt=85)] = None
+    plane: Literal["XY", "XZ", "YZ"] | dict[str, Any] = Field(
+        default="XY",
+        description="Base 2D path plane ('XY'|'XZ'|'YZ' or analytic plane dict).",
+    )
+    offset: float = Field(
+        default=0.0,
+        description="Offset of base plane along its normal in mm.",
+    )
+    path_points: Annotated[
+        list[list[float]],
+        Field(
+            min_length=2,
+            max_length=2000,
+            description=(
+                "2..2000 [x,y] mm points defining the 2D polyline path sampled by polyline arc length; "
+                "resample locally if >2000 points."
+            ),
+        ),
+    ]
+    closed: bool = Field(
+        default=False,
+        description="Close path_points end-to-start; count divides full perimeter into count equal intervals.",
+    )
+    count: Annotated[
+        int | None,
+        Field(
+            default=None,
+            ge=2,
+            le=200,
+            description="Station count (2..200); mutually exclusive with spacing.",
+        ),
+    ] = None
+    spacing: Annotated[
+        float | None,
+        Field(
+            default=None,
+            gt=0,
+            le=100000,
+            description="Arc-length spacing in mm; mutually exclusive with count.",
+        ),
+    ] = None
+    align_tangent: bool = Field(
+        default=True,
+        description="Rotate planar profile so local +x follows path tangent and +y follows left normal (-ty,tx).",
+    )
+    skip_instances: list[Annotated[int, Field(ge=1, le=200)]] = Field(
+        default_factory=list,
+        description="1-based station indices to omit.",
+    )
+    plane_mode: Literal["planar", "radial"] = Field(
+        default="planar",
+        description="'planar': 2D profile in base plane; 'radial': sketch on each station's radial normal plane.",
+    )
+    batch_mode: Literal["auto", "single_sketch", "per_instance"] = Field(
+        default="auto",
+        description="'auto' merges non-overlapping planar cuts into 1 sketch+extrude; 'single_sketch' forces 1; 'per_instance' splits.",
+    )
+    radial_side: Literal["outer", "inner", "left", "right"] = Field(
+        default="outer",
+        description="Radial plane normal side for plane_mode='radial' ('outer'/'inner' auto-detect closed winding).",
+    )
+    radial_offset: float = Field(
+        default=0.0,
+        description="Offset in mm from path point along radial_side normal for plane_mode='radial'.",
+    )
+    profile: Annotated[
+        list[dict[str, Any]] | None,
+        Field(
+            default=None,
+            min_length=1,
+            max_length=50,
+            description="2D sketch entities in station local (u,v); planar: +u=tangent,+v=left_normal; radial: +u=+/-tangent,+v=plane_normal.",
+        ),
+    ] = None
+    station_profiles: Annotated[
+        list[Annotated[list[dict[str, Any]], Field(min_length=1, max_length=50)]] | None,
+        Field(
+            default=None,
+            min_length=1,
+            max_length=16,
+            description="Optional cyclic list of per-station profile lists (e.g. [type_A, type_B] alternating stations).",
+        ),
+    ] = None
+    depth: Annotated[float, Field(gt=0, le=100000, description="Blind extrude depth in mm.")] = 10.0
+    mode: Literal["add", "cut"] = Field(
+        default="add",
+        description="Solid extrude mode ('add' or 'cut').",
+    )
+    direction: Literal["positive", "negative", "symmetric"] = Field(
+        default="positive",
+        description="Extrude direction relative to sketch plane normal ('positive', 'negative', or 'symmetric').",
+    )
+    depth_type: Literal["blind", "through_all"] = Field(
+        default="blind",
+        description="Extrude depth type ('blind' or 'through_all').",
+    )
+    draft_angle: Annotated[
+        float | None,
+        Field(
+            default=None,
+            gt=-85,
+            lt=85,
+            description="Optional extrude draft angle in degrees (-85..85).",
+        ),
+    ] = None
 
     @model_validator(mode="after")
     def valid_array(self):
         if (self.count is None) == (self.spacing is None):
             raise ValueError("Provide either count or spacing for curve_array_extrude, not both")
+        if (self.profile is None) == (self.station_profiles is None):
+            raise ValueError(
+                "Provide either profile or station_profiles for curve_array_extrude, not both"
+            )
+        if self.plane_mode == "radial" and self.batch_mode == "single_sketch":
+            raise ValueError(
+                "curve_array_extrude batch_mode='single_sketch' is only supported for plane_mode='planar'"
+            )
         return self
 
 

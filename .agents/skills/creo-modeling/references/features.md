@@ -1,6 +1,6 @@
 # 常用特征与工艺配方索引（features）
 
-基线 0.91.0。覆盖 23 份说明书与 H-845 实机复建中高频出现的草图图元、实体特征、阵列、钣金与机械常用件写法。
+基线 0.101.0。覆盖 23 份说明书与 H-845 / 履带等实机复建中高频出现的草图图元、实体特征、阵列、钣金与机械常用件写法。
 
 ## 草图高阶图元（Python 侧零歧义展开）
 
@@ -36,9 +36,20 @@
 | --- | --- | --- |
 | 圆周特征阵列 | `axis_pattern` | **0.90.0 支持 `full_circle=true` 或 `total_angle_deg`**（自动算 `increment_deg`）；引用独立 `datum_axis` 自动前置重排；不支持圆角/倒角作 leader |
 | 1D/2D 线性特征阵列 | `linear_pattern` | `direction`/`spacing`/`count` + 可选 `direction2`/`spacing2`/`count2` + `skip_instances` |
-| 沿 2D 路径切向阵列（履带/防滑齿/筋排） | `curve_array_extrude` | `path_points`, `closed`, `count`/`spacing`, `align_tangent=true`, `skip_instances`（1-based） |
+| 沿 2D 路径切向/径向阵列（履带窗口/分切/防滑凸台） | `curve_array_extrude` | `path_points`（2–2000 点折线弧长等分）, `closed`, `count`/`spacing`, `align_tangent`, `batch_mode`, `plane_mode="planar"\|"radial"`, `radial_side`, `radial_offset`, `station_profiles`, `draft_angle`, `skip_instances`（1-based） |
 | 多实体拷贝阵列 | `body_pattern` | `body_id`, `mode="circular"|"linear"`（展开为 `geometry_transform(keep_original=true)`） |
 | 装配组件阵列 | `assembly_pattern` | **0.90.0 SO(3) 精确旋转合成**、`rotation_matrix` 保留、`full_circle`/`total_angle_deg`/`skip_instances` |
+
+### `curve_array_extrude` 详细口径（0.101.0 / `FEAT-217`）
+
+- **路径采样上限与语义**：`path_points` 接受 **2–2000 个 `[x, y]` mm 点**（0.100.0 及更早上限为 500 点），内核按**折线弧长等分**采样站位；若上游曲线采样超 2000 点，先在本地按曲率/弦高重采样。`closed=true` 自动首尾闭合并将整周长等分为 `count` 段（不重复起点）。
+- **平面模式（`plane_mode="planar"`，默认）局部坐标系与批处理**：
+  - 轮廓 `(x, y)` 原点在站心路径点，**`+x` 沿路径切向、`+y` 沿切向左法向 `(-t_y, t_x)`**（例如 XY 平面底直段切向 `+X` 时，`+y = +Y` 指向闭环内侧）。
+  - `batch_mode` 默认 `"auto"`：当 `mode="cut"` 且各站 2D 轮廓包围盒互不重叠时，自动合并为 **1 张多轮廓草图 + 1 次 `extrude`**（2 个 op，避免 63 站展开为 126 个 op 导致特征树与耗时线性膨胀）；传 `batch_mode="single_sketch"` 可强制单草图（`add`/`cut` 均可），传 `batch_mode="per_instance"` 强制逐站独立 `sketch`+`extrude`。
+- **径向/法向平面模式（`plane_mode="radial"`，履带胎面凸台/履齿/防滑块）**：
+  - 每站在路径站心处自动构造垂直路径切向的右手解析平面 `{origin, normal, u_axis, v_axis}`：`normal` 沿 `radial_side`（`"outer"`/`"inner"` 对闭合路径自动按带符号面积判绕向，也支持显式 `"left"`/`"right"`），`origin = P + radial_offset * normal`，`v_axis` 沿基面法向（XY 路径即 `[0,0,1]` 带宽方向），`u_axis` 沿 `±tangent`（满足 `u × v = normal`）。
+  - 支持 `draft_angle`（如 `direction="negative", draft_angle=25` 向带体拔模）与 `station_profiles`（周期交替多组站型，如 `[甲型轮廓列表, 乙型轮廓列表]`，一次 op 声明交错胎面阵列，无需手算 30 组解析平面）。
+- **与 `sweep` 选型边界**：沿路径连续等截面扫出主体（如履带带体、管件）用 `sweep`；沿路径在离散站位切窗口/节距槽或做径向带拔模凸台阵列用 `curve_array_extrude`。
 
 ## 钣金与典型机械件边界
 

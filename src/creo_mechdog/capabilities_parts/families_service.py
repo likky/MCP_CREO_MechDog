@@ -82,7 +82,8 @@ def service_families() -> dict:
                 "Read-only point-in-solid and ray-material-interval probe using "
                 "ProSolidRayIntersectionCompute against active solid body surfaces; "
                 "three non-axis-aligned rays vote on inside_solid and on_boundary, and an "
-                "optional direction reports signed material_intervals_mm along that ray"
+                "optional direction reports signed material_intervals_mm (offset along unit "
+                "direction from point_mm) plus material_intervals_world_mm and interval_origin_mm"
             ),
             "limits": (
                 "active solid bodies only (datum planes and open quilts are excluded); "

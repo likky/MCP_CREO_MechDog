@@ -96,9 +96,10 @@
         "limit",
         "cursor",
         "category",
-        "keyword"
+        "keyword",
+        "verbose"
       ],
-      "schema_sha256": "dc43c7b780b63d1c87c820c44949708c81887fba6fe28d539de19c135cbcabaf"
+      "schema_sha256": "e3d00ce87c061e5bbfdcaa81f72ce610df6f8f8202a17faa3019ef24fd75fbca"
     },
     {
       "description_sha256": "dda3ea232b3c3e59d4ec6f1b2a92a9d8d4a8cd1faf68512a3e1c2eb806b0cdfc",

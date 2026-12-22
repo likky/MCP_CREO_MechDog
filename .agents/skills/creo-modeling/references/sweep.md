@@ -18,6 +18,10 @@
   - 传入 `profile_frame={"u_axis":[...], "v_axis":[...]}` 可让原生执行器在写草图前自动按 Creo 实际截面系做精确 2×2 正交对齐（回执见 `sweep_geometry.profile_frame_alignment`；0.94.0 `FEAT-196` 起 `sweep_geometry` 额外直出 `section_frame.origin_mm`/`u_world`/`v_world`/`normal_world` 与 `profile_point_to_world_mapping`，含公式 `P_world = origin_mm + u * effective_u_world + v * effective_v_world` 及前 3 个截面顶点的实际 3D 世界坐标 `sample_points_world_mm`，无需再试错猜轴向）。
 
 - **连续折线 / 弧线轨迹**：多段首尾相接的 `polyline` / `line` + `arc` 可作为单条轨迹一次扫出 U 形圆杆（如护板 Ø60 外框，实测 `afa5d2cc…`）或曲面薄墙（实测 `e6f104df…`）。
+- **闭环平面轨迹 + 跨软件截面 `v` 基准换算固定检查步骤**：
+  1. `sweep` 的 `profile` 始终是**轨迹起点截面系内相对轨迹起点**的局部 `(u, v)`，不是相对世界原点 `(0, 0, 0)`。当规格书说明“截面 `v=0` 在世界 `Y=0`（而轨迹起点在 `Y=-28.46`）”时，必须先平移：`v_local = v_txt - y_start`（即 `v_txt + 28.460`）。
+  2. 显式传 `profile_frame={"u_axis":..., "v_axis":...}`（如 XY 平面轨迹底段切向 `+X` 时传 `{"u_axis":[0,0,1],"v_axis":[0,1,0]}`）；即使目标系与 Creo 实际截面系手性相反（回执 `profile_frame_alignment.det=-1`），执行器也会自动完成 2×2 正交对齐。
+  3. 扫掠完成后**立即核对两项**：① `sweep_geometry.profile_point_to_world_mapping.sample_points_world_mm[0]` 首点世界坐标与预期截面顶点一致；② `bounding_box_mm` 在径向/带宽极值与规格书实测锚点一致。
 - **与 `extrude(thin=...)` 的选型**：等高竖直折线薄墙优先用 `extrude(thin=厚度)`（无需换算 section frame）；需要沿 3D/曲线扫出圆杆或非竖直截面时用 `sweep`。
 
 ## `helical_sweep` 与真实 3D 螺纹（BUG-298 / FEAT-174）

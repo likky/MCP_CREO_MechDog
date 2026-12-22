@@ -246,8 +246,9 @@ async def creo_probe_points(
             default=None,
             description=(
                 "Optional [dx, dy, dz] ray direction vector. When provided, each point result "
-                "also includes signed ray_hits_mm and paired material_intervals_mm [[t0, t1], ...] "
-                "showing where solid material exists along that ray relative to the point."
+                "includes signed ray_hits_mm and material_intervals_mm [[t0, t1], ...] measured as "
+                "signed offsets along the unit direction from point_mm (NOT global coordinates), "
+                "plus interval_origin_mm and material_intervals_world_mm [{start_mm, end_mm, offset_mm, length_mm}]."
             ),
         ),
     ] = None,

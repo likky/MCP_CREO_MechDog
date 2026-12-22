@@ -1311,11 +1311,27 @@ PROBE_POINTS_MAX_POINTS = 64
 
 
 class ProbePointsOp(StrictModel):
-    """Read-only point-in-solid and ray-material-interval probe (P1-6 / FEAT-129)."""
+    """Read-only point-in-solid and ray-material-interval probe (P1-6 / FEAT-129 / BUG-336)."""
 
     op: Literal["probe_points"]
-    points: Annotated[list[Point3], Field(min_length=1, max_length=PROBE_POINTS_MAX_POINTS)]
-    direction: Point3 | None = None
+    points: Annotated[
+        list[Point3],
+        Field(
+            min_length=1,
+            max_length=PROBE_POINTS_MAX_POINTS,
+            description="1..64 3D points [x,y,z] in mm; inside_solid uses three non-axis rays majority vote.",
+        ),
+    ]
+    direction: Annotated[
+        Point3 | None,
+        Field(
+            default=None,
+            description=(
+                "Optional ray [dx,dy,dz]; material_intervals_mm are signed offsets from point_mm along unit direction, "
+                "paired with interval_origin_mm and material_intervals_world_mm."
+            ),
+        ),
+    ] = None
 
     @field_validator("points", mode="before")
     @classmethod
