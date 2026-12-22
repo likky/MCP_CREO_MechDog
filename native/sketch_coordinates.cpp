@@ -41,8 +41,8 @@ static constexpr double DEFAULT_COORDINATE_TOLERANCE_MM = 1e-5;
 // own, so a solve may translate it, and the whole profile with it. Pin it
 // against the projected reference lines when both section axes are covered; a
 // partial or unavailable frame is reported and the previous behaviour is kept.
-static void pin_coordinate_origin(ProSection section, int origin, const std::vector<int> &anchors,
-                                  J &dimensions) {
+void pin_coordinate_origin(ProSection section, int origin, const std::vector<int> &anchors,
+                           J &dimensions) {
     Pro2dEntdef *entity = nullptr;
     if (ProSectionEntityGet(section, origin, &entity) != PRO_TK_NO_ERROR || !entity) {
         log("SKETCH_ORIGIN_PIN_UNAVAILABLE reason=origin_not_readable\n");
@@ -106,7 +106,8 @@ static void pin_coordinate_origin(ProSection section, int origin, const std::vec
     }
 }
 J coordinate_dimensions(ProSection section, int origin, const std::map<std::string, int> &entities,
-                        const std::array<int, 2> &axes, const std::vector<int> &anchors) {
+                        const std::array<int, 2> &axes, const std::vector<int> &anchors,
+                        bool origin_already_pinned) {
     CK(ProSectionEpsilonSet(section, 0.000000001));
     J dimensions = J::object(), snapshot = J::array();
     for (auto item : entities) {
@@ -184,7 +185,8 @@ J coordinate_dimensions(ProSection section, int origin, const std::map<std::stri
     // pin only its offset from a projected datum line. Shared polyline vertices
     // are dimensioned once so adjacent segments cannot over-constrain them.
     std::vector<std::array<double, 2>> placed;
-    pin_coordinate_origin(section, origin, anchors, dimensions);
+    if (!origin_already_pinned)
+        pin_coordinate_origin(section, origin, anchors, dimensions);
     for (auto row : snapshot) {
         int entity = row["id"];
         std::string prefix = "coord_" + row["name"].get<std::string>();
@@ -1250,6 +1252,22 @@ void enforce_geometry_deviation(const J &report, const DeviationPolicy &policy,
                            std::to_string(stage["translation_magnitude_mm"].get<double>()) +
                            " mm, beyond the rigid translation limit of " +
                            std::to_string(RIGID_TRANSLATION_LIMIT_MM) + " mm)";
+            std::string worst_entity;
+            if (stage.contains("samples") && stage["samples"].is_array()) {
+                double worst_val = -1.0;
+                for (const auto &sample : stage["samples"]) {
+                    if (!sample.is_object())
+                        continue;
+                    const double dev = sample.value("deviation_mm", -1.0);
+                    const std::string ent = sample.value("entity", "");
+                    if (!ent.empty() && dev > worst_val) {
+                        worst_val = dev;
+                        worst_entity = ent;
+                    }
+                }
+            }
+            if (!worst_entity.empty())
+                message += ", worst_entity=" + worst_entity;
             const double measured_dev = stage["max_deviation_mm"].get<double>();
             const double suggested_tol = suggest_geometry_tolerance_mm(measured_dev);
             const std::string suggested_str = format_suggested_tolerance(suggested_tol);
@@ -1257,11 +1275,14 @@ void enforce_geometry_deviation(const J &report, const DeviationPolicy &policy,
             if (tol_source == "default_coordinates" || tol_source == "input_precision" ||
                 tol_source == "inclined_plane_default" || tol_source == "request")
                 message += "; hint: retry with geometry_tolerance_mm=" + suggested_str +
-                           " to accept this measured drift (or pass dimensioning='autodim' "
-                           "to accept with a 1e-3 mm warning)";
+                           " to accept this measured drift, split large-radius/tangent arcs into "
+                           "shorter three_points segments, or pass dimensioning='autodim' "
+                           "to accept with a 1e-3 mm warning";
             {
                 J report_with_hint = report;
                 report_with_hint["suggested_geometry_tolerance_mm"] = suggested_tol;
+                if (!worst_entity.empty())
+                    report_with_hint["worst_entity"] = worst_entity;
                 J staged = has_staged_operation_result ? staged_operation_result : J::object();
                 staged["geometry_deviation"] = report_with_hint;
                 stage_operation_result(staged);

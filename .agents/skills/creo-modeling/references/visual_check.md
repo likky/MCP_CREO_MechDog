@@ -1,6 +1,6 @@
 # 建模后视觉与几何自检清单
 
-面向上游 AI 调用端：画完自己看图纠偏，按「先软件契约 → 再几何锚点 → 再看多视角图（或无图数值闭环） → 最后查局部」闭环，不靠猜。基线 0.102.0（含 `BUG-338` `probe_points` compact 直出结果与 `FEAT-221` 装配体世界坐标跨组件探点；此前 0.101.0 含 `BUG-336` `probe_points` 世界坐标区间，0.100.0 含无图环境 `component_bounds` + 判别点替代路径与凹圆角退化诊断，0.91.0 含 `FEAT-182`/`FEAT-187`/`FEAT-189`/`BUG-316`）。参数以工具 schema 与 `creo_get_recipe` 为准。
+面向上游 AI 调用端：画完自己看图纠偏，按「先软件契约 → 再几何锚点 → 再看多视角图（或无图数值闭环） → 最后查局部」闭环，不靠猜。基线 0.103.0（含 `FEAT-226` `creo_export_model(response_detail="summary")` 精简预览回执与 `creo_inspect_model(include_summary=false)`、`FEAT-224` `body_counts.connected_lumps` 孤立块检测、`BUG-340` `dry_run` 只读失败无误报保护；此前 0.102.0 含 `BUG-338`/`FEAT-221`，0.101.0 含 `BUG-336`，0.100.0 含无图环境 `component_bounds` 替代路径，0.91.0 含 `FEAT-182`/`FEAT-187`/`FEAT-189`/`BUG-316`）。参数以工具 schema 与 `creo_get_recipe` 为准。
 
 ## 0. 一轮自检的固定顺序
 
@@ -18,6 +18,7 @@
 {
   "model_id": "<model_id>",
   "format": "jpeg",
+  "response_detail": "summary",
   "jpeg_options": {
     "view": "isometric",
     "fit": "tight",
@@ -71,7 +72,7 @@
 | 逐特征范围 | `creo_inspect_model(detail="full", section="features", label="<label>", include_extent=true)` → `extent_mm`（按当前合并后的 owned surfaces；单步刚建完的局部包络看作业回执 `feature_extent_mm`） |
 | 孔位 / 圆柱面 | `creo_inspect_model(detail="full", section="surfaces", surface_filter={"type":"cylinder","radius_mm":R,"axis":[0,0,1],"axis_tolerance_deg":0.5})`；读 `axis_start_mm`/`axis_end_mm`/`axis_midpoint_mm`/`axis_span_mm`，不要用 `origin` 当孔心 |
 | 近距离找边/面 | `creo_inspect_model(detail="full", section="edges"|"surfaces", near=[x,y,z], max_distance_mm=...)` |
-| 查大边集（压缩载荷） | `creo_inspect_model(detail="full", section="edges", limit=200, fields=["id","type_name","length_mm","midpoint_mm"])`（`FEAT-187`/`FEAT-189` 字段投影与统一边摘要） |
+| 查大边集（压缩载荷） | `creo_inspect_model(detail="full", section="edges", limit=200, fields=["id","type_name","length_mm","midpoint_mm"], include_summary=false)`（`FEAT-187`/`FEAT-189`/`FEAT-226` 字段投影、省略重复 ~8 KiB 摘要，且翻页 cursor 不再绑定 `fields`） |
 | 质量/密度/惯量 | `creo_get_mass_properties(model_id, density_g_cm3=7.85)` → `volume_mm3`、`surface_area_mm2`、`mass_g`、`density_source`、`center_of_mass_mm`、`center_of_volume_mm`、`inertia.about_cg`/`principal_moments`；未指定密度且无材料时 `mass_g=null` 并给出 `mass_unavailable_reason`，不要假定质量 |
 | 实体内部/空腔/壁厚 | `creo_probe_points`（或 compact 下 `creo_execute_plan(operations=[{"op":"probe_points","points":[[x,y,z],...],"direction":[0,0,1]}])`，≤64 点/次，只读不升 revision；**0.102.0 `FEAT-221`/`BUG-338` 起同时支持零件与装配体并在 compact 回执直接保留 `probe_points`**；≤0.101.0 仅支持 part 且需 `creo_get_job(detail="full", section="operations_result[0]")` 读取）→ `results[].inside_solid`（三非轴向射线投票）、`on_boundary`、装配模式额外返回 `hit_components`、`material_intervals_mm`（**沿单位射线相对探点 `point_mm` 的有符号偏移 `t`，非全局坐标**）、`interval_origin_mm` 与 **`material_intervals_world_mm`**（`start_mm`/`end_mm`/`length_mm`） |
 | 装配干涉 | `creo_check_interference(model_id)`（**默认 `compact` 模式未暴露独立工具，改走 `creo_execute_plan(model_id=..., expected_revision=..., operations=[{"op": "check_interference"}])`**） → `method`、`exact_check_available`、`has_interference`、`interference_count`、`total_interference_volume_mm3`、`interferences[].part_1/part_2`（`label`/`source_model_id`/`source_revision`/`label_state`） |

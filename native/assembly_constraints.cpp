@@ -410,7 +410,17 @@ static J component_constraints(ProAsmcomp *c, const J &constraints,
     last_constraint_failure.reason = "constraint_rejected";
     ConstraintArray list;
     CK(ProArrayAlloc(0, sizeof(ProAsmcompconstraint), 1, (ProArray *)&list.value));
-    if (preserve_fixed_pose) {
+    bool has_fix = false;
+    int lock_constraint_count = 0;
+    bool effective_preserve_fixed = preserve_fixed_pose;
+    for (size_t i = 0; i < constraints.size(); i++) {
+        const std::string t = constraints[i].value("type", "");
+        if (t == "lock" || t == "fixed") {
+            lock_constraint_count++;
+            effective_preserve_fixed = true;
+        }
+    }
+    if (effective_preserve_fixed) {
         ProAsmcompconstraint fix_entry = nullptr;
         CK(ProAsmcompconstraintAlloc(&fix_entry));
         ProError appended = ProArrayObjectAdd((ProArray *)&list.value, -1, 1, &fix_entry);
@@ -418,6 +428,7 @@ static J component_constraints(ProAsmcomp *c, const J &constraints,
             ProAsmcompconstraintFree(fix_entry);
         check(appended, "ProArrayObjectAddFix");
         CK(ProAsmcompconstraintTypeSet(fix_entry, PRO_ASM_FIX));
+        has_fix = true;
     }
     PendingConstraintPlacement pending{operation_position, J::array(), {}};
     std::map<std::string, ProAsmcompConstrType> types = {{"mate", PRO_ASM_MATE},
@@ -435,6 +446,11 @@ static J component_constraints(ProAsmcomp *c, const J &constraints,
         const std::string type = spec.value("type", "");
         last_constraint_failure.type = type;
         last_constraint_failure.stage = "type";
+        if (type == "lock" || type == "fixed") {
+            // FEAT-225: folded into the leading PRO_ASM_FIX entry above.
+            (void)has_fix;
+            continue;
+        }
         auto found = types.find(type);
         if (found == types.end())
             throw std::runtime_error("Unsupported assembly constraint type: " + type);
@@ -500,7 +516,7 @@ static J component_constraints(ProAsmcomp *c, const J &constraints,
                                     {"offset_mm", requested_offset}});
         last_constraint_failure.stage = "offset_write";
         CK(ProAsmcompconstraintOffsetSet(entry, requested_offset));
-        if (preserve_fixed_pose) {
+        if (effective_preserve_fixed) {
             last_constraint_failure.stage = "attributes";
             CK(ProAsmcompconstraintAttributesSet(entry, PRO_ASM_CONSTR_ATTR_INACTIVE));
         }
@@ -514,10 +530,15 @@ static J component_constraints(ProAsmcomp *c, const J &constraints,
     CK(ProAsmcompConstraintsSet(nullptr, c, list.value));
     pending_constraint_placements.erase(c->id);
     last_constraint_failure = AssemblyConstraintFailure();
-    if (preserve_fixed_pose) {
-        return {{"preserve_fixed_pose", true},
-                {"recorded_constraint_count", (int)constraints.size()},
-                {"attribute", "PRO_ASM_CONSTR_ATTR_INACTIVE"}};
+    if (effective_preserve_fixed) {
+        J receipt = {{"preserve_fixed_pose", true},
+                     {"recorded_constraint_count", (int)constraints.size() - lock_constraint_count},
+                     {"attribute", "PRO_ASM_CONSTR_ATTR_INACTIVE"}};
+        if (lock_constraint_count > 0) {
+            receipt["lock_as_fixed"] = true;
+            receipt["lock_constraint_count"] = lock_constraint_count;
+        }
+        return receipt;
     }
     if (pending.planar_slots.empty())
         return nullptr;

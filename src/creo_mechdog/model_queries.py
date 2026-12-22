@@ -809,6 +809,7 @@ def inspect_page(
     surface_filter: dict[str, Any] | None = None,
     include_extent: bool = False,
     fields: list[str] | None = None,
+    include_summary: bool = True,
 ) -> dict[str, Any]:
     if detail not in ("compact", "full"):
         raise ValueError("detail must be compact or full")
@@ -932,8 +933,8 @@ def inspect_page(
         identity["near"] = near_point
         if near_limit is not None:
             identity["max_distance_mm"] = near_limit
-    if normalized_fields is not None:
-        identity["fields"] = normalized_fields
+    # FEAT-226: cursor is intentionally NOT bound to `fields` because field
+    # projection only filters keys after slicing and never changes item order.
     if token and any(token.get(key) != value for key, value in identity.items()):
         raise ValueError("Snapshot or query changed; restart inspection without cursor")
     # Small legacy full snapshots remain available without collection reshaping.
@@ -1166,7 +1167,24 @@ def inspect_page(
                 name for name in names if section_records(model, name) is None
             ],
         }
-        ordered.update(response)
+        if include_summary:
+            ordered.update(response)
+        else:
+            # FEAT-226: omit repeated ~8 KiB inspection summary & sections_available on paged section reads.
+            for keep_key in (
+                "model_id",
+                "model_name",
+                "revision",
+                "status",
+                "detail",
+                "fields",
+                "near_filter",
+                "label_filter",
+                "surface_filter",
+            ):
+                if keep_key in response:
+                    ordered[keep_key] = response[keep_key]
+            ordered["include_summary"] = False
         response = ordered
     else:
         response.update(

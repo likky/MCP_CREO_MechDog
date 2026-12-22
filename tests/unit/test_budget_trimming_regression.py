@@ -230,6 +230,7 @@ EXPECTED_OUTCOME_OPERATION_KEYS = frozenset(
         "section_area_agreement",
         "material_removed_mm3",
         "probe_points",
+        "connectivity",
     }
 )
 

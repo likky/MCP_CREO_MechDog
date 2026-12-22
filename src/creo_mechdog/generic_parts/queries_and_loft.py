@@ -573,6 +573,7 @@ def inspect_model(
     surface_filter: dict | None = None,
     include_extent: bool = False,
     fields: list[str] | None = None,
+    include_summary: bool = True,
 ) -> dict:
     return _gb().inspect_page(
         _gb().model_info(model_id),
@@ -586,6 +587,7 @@ def inspect_model(
         surface_filter=surface_filter,
         include_extent=include_extent,
         fields=fields,
+        include_summary=include_summary,
     )
 
 

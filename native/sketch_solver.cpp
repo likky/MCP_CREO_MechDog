@@ -22,6 +22,8 @@ J sketch_solver_receipt(const J &info) {
         out["fallback_from"] = info["fallback_from"];
     if (info.contains("autodim_error"))
         out["autodim_error"] = info["autodim_error"];
+    if (info.contains("rigid_solve"))
+        out["rigid_solve"] = info["rigid_solve"];
     return out;
 }
 static void section_errors(ProWSecerror error, const char *phase) {

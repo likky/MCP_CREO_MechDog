@@ -1061,32 +1061,63 @@ static J sketch_attempt(const J &op, const J &approximations, const char *force_
             // coordinate dimensions, matching arc/b_spline profiles.
             const bool prefer_rigid_solve = has_arc_or_bspline || !frame.orientation_exact;
             bool rigid_solved = false;
+            bool origin_pinned_for_rigid = false;
+            ProError last_rigid_code = PRO_TK_NO_ERROR;
+            J rigid_error_messages = J::array();
             J pre_rigid_targets = nullptr;
+            auto capture_rigid_errors = [&](ProWSecerror err, const char *tag) {
+                int err_count = 0;
+                if (!err || ProSecerrorCount(&err, &err_count) != PRO_TK_NO_ERROR)
+                    return;
+                log("SKETCH_RIGID_ERRORS tag=%s count=%d\n", tag, err_count);
+                for (int i = 0; i < err_count && i < 5; i++) {
+                    ProMsg msg = {};
+                    if (ProSecerrorMsgGet(err, i, msg) == PRO_TK_NO_ERROR) {
+                        char utf8[4096] = {};
+                        WideCharToMultiByte(CP_UTF8, 0, msg, -1, utf8, sizeof(utf8), nullptr,
+                                            nullptr);
+                        log("SKETCH_RIGID_ERROR tag=%s message=%s\n", tag, utf8);
+                        if (rigid_error_messages.size() < 5)
+                            rigid_error_messages.push_back(std::string(utf8));
+                    }
+                }
+            };
             if (prefer_rigid_solve) {
                 // BUG-278: set tight 1e-9 mm epsilon BEFORE ProSectionSolveRigid
                 // so high-precision (6-decimal) arc centres, B-spline control points,
                 // and inclined-plane vertices are not shifted by Creo's looser default epsilon.
                 CK(ProSectionEpsilonSet(section, 0.000000001));
                 pre_rigid_targets = section_target_snapshot(section, entities);
-                ProWSecerror rigid_error = nullptr;
-                if (ProSecerrorAlloc(&rigid_error) == PRO_TK_NO_ERROR) {
-                    ProError rigid_code = ProSectionSolveRigid(section, &rigid_error);
-                    log("SKETCH_RIGID_SOLVE=%d\n", (int)rigid_code);
-                    if (rigid_code != PRO_TK_NO_ERROR) {
-                        // BUG-295: on meter-scale sketches (e.g. 4.5 m frigate plates at
-                        // X=80 m), 1e-9 mm epsilon can underflow Creo's rigid solver; retry
-                        // with 1e-4 mm epsilon before falling back to coordinate dimensions.
-                        CK(ProSectionEpsilonSet(section, 0.0001));
-                        ProSecerrorFree(&rigid_error);
-                        if (ProSecerrorAlloc(&rigid_error) == PRO_TK_NO_ERROR) {
-                            rigid_code = ProSectionSolveRigid(section, &rigid_error);
-                            log("SKETCH_RIGID_SOLVE_RELAXED=%d\n", (int)rigid_code);
-                        }
-                    }
-                    rigid_solved = rigid_code == PRO_TK_NO_ERROR;
-                    if (rigid_error)
-                        ProSecerrorFree(&rigid_error);
+                auto run_rigid_once = [&](const char *tag) -> ProError {
+                    ProWSecerror rigid_error = nullptr;
+                    if (ProSecerrorAlloc(&rigid_error) != PRO_TK_NO_ERROR)
+                        return PRO_TK_GENERAL_ERROR;
+                    ProError code = ProSectionSolveRigid(section, &rigid_error);
+                    log("SKETCH_RIGID_SOLVE tag=%s code=%d\n", tag, (int)code);
+                    if (code != PRO_TK_NO_ERROR)
+                        capture_rigid_errors(rigid_error, tag);
+                    ProSecerrorFree(&rigid_error);
+                    return code;
+                };
+                last_rigid_code = run_rigid_once("initial");
+                if (last_rigid_code != PRO_TK_NO_ERROR) {
+                    // BUG-339: on inclined analytical planes where a helper anchor plane
+                    // passes through the profile centroid rather than section (0,0), the
+                    // coordinate system csid is unpinned along that anchor axis; pin csid
+                    // to the projected reference lines and retry rigid solve before falling
+                    // back to coordinate dimensions.
+                    pin_coordinate_origin(section, csid, coordinate_anchors, dims);
+                    origin_pinned_for_rigid = true;
+                    last_rigid_code = run_rigid_once("pinned_origin");
                 }
+                if (last_rigid_code != PRO_TK_NO_ERROR) {
+                    // BUG-295: on meter-scale sketches (e.g. 4.5 m frigate plates at
+                    // X=80 m), 1e-9 mm epsilon can underflow Creo's rigid solver; retry
+                    // with 1e-4 mm epsilon before falling back to coordinate dimensions.
+                    CK(ProSectionEpsilonSet(section, 0.0001));
+                    last_rigid_code = run_rigid_once("relaxed_epsilon");
+                }
+                rigid_solved = last_rigid_code == PRO_TK_NO_ERROR;
             }
             if (rigid_solved) {
                 pre_solved_with_autodim = true;
@@ -1094,11 +1125,21 @@ static J sketch_attempt(const J &op, const J &approximations, const char *force_
                 coordinate_plan = {
                     {"dimension_ids", dims}, {"targets", deviation_targets}, {"origin_id", csid}};
             } else {
-                coordinate_plan =
-                    coordinate_dimensions(section, csid, entities, axes, coordinate_anchors);
+                coordinate_plan = coordinate_dimensions(
+                    section, csid, entities, axes, coordinate_anchors, origin_pinned_for_rigid);
+                if (origin_pinned_for_rigid && dims.is_object()) {
+                    for (auto it = dims.begin(); it != dims.end(); ++it)
+                        coordinate_plan["dimension_ids"][it.key()] = it.value();
+                }
                 dims = coordinate_plan["dimension_ids"];
                 deviation_targets = coordinate_plan["targets"];
             }
+            last_sketch_solver_info["rigid_solve"] = {
+                {"attempted", prefer_rigid_solve},
+                {"succeeded", rigid_solved},
+                {"code", (int)last_rigid_code},
+                {"pinned_origin_retry", origin_pinned_for_rigid},
+                {"error_messages", rigid_error_messages}};
         } else if (op.value("dimensions", J::array()).empty() &&
                    op.value("constraints", J::array()).empty()) {
             // BUG-278: unconstrained interpolating spline profiles in autodim
@@ -1147,6 +1188,8 @@ static J sketch_attempt(const J &op, const J &approximations, const char *force_
         J solver_info = solve_profile(section, solving_op);
         in_solve = false;
         solver_info["requested"] = op.value("dimensioning", "auto");
+        if (last_sketch_solver_info.is_object() && last_sketch_solver_info.contains("rigid_solve"))
+            solver_info["rigid_solve"] = last_sketch_solver_info["rigid_solve"];
         if (!fallback_from.empty()) {
             solver_info["fallback_from"] = fallback_from;
             solver_info["autodim_error"] = autodim_error;

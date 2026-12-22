@@ -417,6 +417,17 @@ async def creo_inspect_model(
             ),
         ),
     ] = None,
+    include_summary: Annotated[
+        bool,
+        Field(
+            default=True,
+            description=(
+                "FEAT-226: when detail='full' and a specific section is requested, set "
+                "include_summary=false to omit the repeated top-level inspection summary block "
+                "(~8 KiB per page) and return only pagination metadata plus data.<section>."
+            ),
+        ),
+    ] = True,
 ) -> dict[str, Any]:
     """Read a saved verified snapshot, compact by default (identity/revision/status/volume/total_surface_area_mm2/bounding_box_mm/counts/merged_counts).
 
@@ -496,6 +507,7 @@ async def creo_inspect_model(
         surface_filter,
         include_extent,
         fields,
+        include_summary,
     )
     if detail != "full" or not isinstance(response, dict):
         return response

@@ -178,6 +178,63 @@ ZERO_MATERIAL_ADD_WARNING_THRESHOLD_MM3 = 1e-6
 _ADD_MATERIAL_OPS = frozenset({"extrude", "revolve", "sweep", "rib", "thicken"})
 
 
+def annotate_disconnected_lumps(result: dict[str, Any]) -> None:
+    """FEAT-224: surface top-level warnings when a single body holds disconnected solid lumps."""
+    warnings = result.get("warnings")
+    if not isinstance(warnings, list):
+        warnings = []
+        created_list = True
+    else:
+        created_list = False
+    added = False
+    for operation in result.get("operations") or []:
+        if not isinstance(operation, dict):
+            continue
+        conn = operation.get("connectivity")
+        if isinstance(conn, dict) and conn.get("new_disconnected_lump") is True:
+            msg = (
+                f"Operation '{operation.get('label', '')}' ({operation.get('op', '')}) created a "
+                f"disconnected solid lump inside an existing body "
+                f"(connected_lumps {conn.get('lumps_before')} -> {conn.get('lumps_after')}). "
+                "Verify extrude direction / face-sketch outward normal chirality and total surface area."
+            )
+            entry = {
+                "code": "DISCONNECTED_LUMP_DETECTED",
+                "severity": "warning",
+                "label": operation.get("label"),
+                "lumps_before": conn.get("lumps_before"),
+                "lumps_after": conn.get("lumps_after"),
+                "message": msg,
+            }
+            op_warnings = operation.get("warnings")
+            if not isinstance(op_warnings, list):
+                op_warnings = []
+                operation["warnings"] = op_warnings
+            op_warnings.append(entry)
+            warnings.append(entry)
+            added = True
+    insp = result.get("inspection")
+    bc = insp.get("body_counts") if isinstance(insp, dict) else None
+    if not added and isinstance(bc, dict) and bc.get("disconnected_lump_detected") is True:
+        msg = (
+            f"Model has {bc.get('connected_lumps')} disconnected solid lumps across "
+            f"{bc.get('with_material')} material body object(s). Verify extrude directions and "
+            "surface contact/area."
+        )
+        warnings.append(
+            {
+                "code": "DISCONNECTED_LUMP_DETECTED",
+                "severity": "warning",
+                "connected_lumps": bc.get("connected_lumps"),
+                "with_material": bc.get("with_material"),
+                "message": msg,
+            }
+        )
+        added = True
+    if added and created_list:
+        result["warnings"] = warnings
+
+
 def annotate_zero_material_add_warnings(
     result: dict[str, Any], inputs: list[dict[str, Any]] | None = None
 ) -> None:
@@ -360,6 +417,7 @@ def annotate_native_result(
     attach_failed_operation_geometry_deviation(result)
     annotate_material_effect(result)
     annotate_zero_material_add_warnings(result, inputs)
+    annotate_disconnected_lumps(result)
     if inputs is not None:
         annotate_profiles(result, inputs)
         annotate_cut_volume_check(result, inputs)
@@ -763,6 +821,7 @@ def annotate_profiles(result: dict[str, Any], inputs: list[dict[str, Any]]) -> d
                     "status": status,
                 }
                 if status == "mismatch":
+                    agreement["severity"] = "error"
                     msg = (
                         f"Sketch '{operation.get('label', '')}' analytic area ({analytic_area:.4f} mm2) "
                         f"diverges from Creo kernel solved area ({kernel_area:.4f} mm2) by "
@@ -775,6 +834,39 @@ def annotate_profiles(result: dict[str, Any], inputs: list[dict[str, Any]]) -> d
                     agreement["warning"] = msg
                     warn_entry = {
                         "code": "SKETCH_AREA_MISMATCH",
+                        "severity": "error",
+                        "label": operation.get("label"),
+                        "analytic_mm2": round(analytic_area, 6),
+                        "kernel_mm2": round(kernel_area, 6),
+                        "delta_pct": round(delta_pct, 4),
+                        "message": msg,
+                    }
+                    op_warnings = operation.get("warnings")
+                    if not isinstance(op_warnings, list):
+                        op_warnings = []
+                        operation["warnings"] = op_warnings
+                    op_warnings.append(warn_entry)
+                    res_warnings = result.get("warnings")
+                    if not isinstance(res_warnings, list):
+                        res_warnings = []
+                        result["warnings"] = res_warnings
+                    res_warnings.append(warn_entry)
+                elif abs(delta_pct) > 0.05:
+                    # BUG-339: surface subtle >0.05% solved-section area drift
+                    # (e.g. autodim or relaxed geometry_tolerance_mm on curved
+                    # profiles) as a top-level warning while preserving status='ok'.
+                    agreement["severity"] = "warning"
+                    msg = (
+                        f"Sketch '{operation.get('label', '')}' analytic area ({analytic_area:.4f} mm2) "
+                        f"drifted from Creo kernel solved area ({kernel_area:.4f} mm2) by "
+                        f"{delta_pct:+.4f}% (>0.05% precision notice). Check solver.geometry_deviation "
+                        "and solver.rigid_solve; consider splitting large-radius/tangent arcs or "
+                        "tightening geometry_tolerance_mm if sub-0.05% fidelity is required."
+                    )
+                    agreement["warning"] = msg
+                    warn_entry = {
+                        "code": "SKETCH_AREA_DRIFT_WARNING",
+                        "severity": "warning",
                         "label": operation.get("label"),
                         "analytic_mm2": round(analytic_area, 6),
                         "kernel_mm2": round(kernel_area, 6),

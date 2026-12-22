@@ -113,6 +113,18 @@ async def creo_export_model(
         Field(strict=True, ge=60, le=7200, description="Optional hard executor budget in seconds"),
     ]
     | None = None,
+    response_detail: Annotated[
+        Literal["summary", "compact", "full"] | None,
+        Field(
+            default=None,
+            description=(
+                "FEAT-226: optional response projection. Pass 'summary' (recommended for "
+                "format='jpeg' visual self-checks) to return only job_id, status, format, "
+                "success, preview/export path and byte size without the full inspection block. "
+                "Omit or pass 'full' for the complete job receipt."
+            ),
+        ),
+    ] = None,
 ) -> dict[str, Any]:
     """Export STEP/STL/IGES/JPEG, drawing PDF/JPEG, or an explicit native assembly bundle.
 
@@ -123,6 +135,7 @@ async def creo_export_model(
     ``status="skipped_no_geometry"`` and a render failure reports ``status="failed"``
     with ``failed_step``/``failed_code`` instead of a picture.
     Part and assembly JPEG exports accept ``jpeg_options`` with a view and dimensions in pixels.
+    Pass ``response_detail="summary"`` to get a compact receipt with ``preview.path`` directly.
 
     ``stl_options`` is accepted only with ``format="stl"``. Unknown keys,
     booleans, NaN/Inf, a non-positive chord height, or an angle control outside
@@ -139,17 +152,65 @@ async def creo_export_model(
     if jpeg_options is not None:
         operation["jpeg_options"] = jpeg_options
     if timeout_seconds is None:
-        return await _facade.invoke(general.submit, [operation], model_id, None, None, None, True)
-    return await _facade.invoke(
-        general.submit,
-        [operation],
-        model_id,
-        None,
-        None,
-        None,
-        True,
-        timeout_seconds=timeout_seconds,
-    )
+        payload = await _facade.invoke(
+            general.submit, [operation], model_id, None, None, None, True
+        )
+    else:
+        payload = await _facade.invoke(
+            general.submit,
+            [operation],
+            model_id,
+            None,
+            None,
+            None,
+            True,
+            timeout_seconds=timeout_seconds,
+        )
+    if response_detail not in ("summary", "compact") or not isinstance(payload, dict):
+        return payload
+    res = payload.get("result") if isinstance(payload.get("result"), dict) else {}
+    summary: dict[str, Any] = {
+        "job_id": payload.get("job_id"),
+        "status": payload.get("status"),
+        "model_id": payload.get("model_id", model_id),
+        "format": format,
+        "response_detail": response_detail,
+    }
+    if "success" in res:
+        summary["success"] = res["success"]
+    if isinstance(res.get("preview"), dict):
+        summary["preview"] = res["preview"]
+    elif isinstance(payload.get("preview"), dict):
+        summary["preview"] = payload["preview"]
+    ops = res.get("operations") if isinstance(res.get("operations"), list) else []
+    if ops and isinstance(ops[0], dict):
+        op0 = ops[0]
+        export_info = {
+            k: op0[k]
+            for k in (
+                "path",
+                "output_path",
+                "bytes",
+                "size_bytes",
+                "format",
+                "status",
+                "effective_zoom",
+                "aspect_crop_applied",
+                "view",
+                "width_px",
+                "height_px",
+                "stl_options",
+                "jpeg_options",
+            )
+            if k in op0
+        }
+        if export_info:
+            summary["export"] = export_info
+    if payload.get("error") or res.get("error"):
+        summary["error"] = payload.get("error") or res.get("error")
+    if payload.get("message") or res.get("message"):
+        summary["message"] = payload.get("message") or res.get("message")
+    return summary
 
 
 async def creo_dump_feature_tree(model_id: str, feature: str | int) -> dict[str, Any]:

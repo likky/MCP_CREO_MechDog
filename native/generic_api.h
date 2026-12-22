@@ -174,8 +174,11 @@ J model_vector_to_assembly(const J &item, const ProMatrix &position);
 // --- sketch_coordinates.cpp -------------------------------------------------
 extern J last_sketch_reference_info;
 J profile_dimensioning_choice(const J &op);
+void pin_coordinate_origin(ProSection section, int origin, const std::vector<int> &anchors,
+                           J &dimensions);
 J coordinate_dimensions(ProSection section, int origin, const std::map<std::string, int> &entities,
-                        const std::array<int, 2> &axes, const std::vector<int> &anchors);
+                        const std::array<int, 2> &axes, const std::vector<int> &anchors,
+                        bool origin_already_pinned = false);
 J verify_coordinate_plan(ProSection section, const J &targets, int origin,
                          const DeviationPolicy &policy);
 J sketch_shift_block(const J &verification, const DeviationPolicy &policy);

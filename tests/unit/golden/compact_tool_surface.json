@@ -242,9 +242,10 @@
         "label",
         "surface_filter",
         "include_extent",
-        "fields"
+        "fields",
+        "include_summary"
       ],
-      "schema_sha256": "5978434144e57b1be1b675115666045eb2224aa212e992203e3eb15d938b16f0"
+      "schema_sha256": "69f35943ccef7a3e9ec172a4a530129ab4406d1c7125c068a869e90c0284f4b5"
     },
     {
       "description_sha256": "b1006d354f8a9343740f8c172c3d78bb66848402b510ccb2dc43062f96bb22b9",
@@ -254,9 +255,10 @@
         "format",
         "stl_options",
         "jpeg_options",
-        "timeout_seconds"
+        "timeout_seconds",
+        "response_detail"
       ],
-      "schema_sha256": "86dca4cafb83240dadbb66287c5fd907e9b9e1e043c0b452a50eee7762ef4f75"
+      "schema_sha256": "d850fd820a175778166dcb8605c5fe7eae5e24de5ae315919b55abc05386ff50"
     }
   ]
 }

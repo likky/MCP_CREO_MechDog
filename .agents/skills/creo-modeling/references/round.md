@@ -60,6 +60,8 @@
 - **一个 op 倒多组不同参考面（FEAT-177 / FEAT-189）**：`reference_mode="sequential"` 下每条 `references[]` 可自带 `reference_surface`（`d1_d2`）或 `angle_reference`（`distance_angle`）（set 值优先，操作级值兜底）；非 sequential 下 set 级键会被拒。
 - **跨多面批量 `distance_angle` 倒角（0.91.0 / FEAT-189）**：六角/圆周阵列上数十条朝向各异的边，直接传 `angle_reference="auto_planar_neighbor"`（或 `{"kind":"auto_planar_neighbor","prefer":"largest_area"|"smallest_area"|"planar","prefer_normal":[nx,ny,nz]}`）+ `reference_mode="sequential"`，由原生按每条边的邻接平面自动选择参考面。
 - **同一平面被空腔切成多块分离面（FEAT-180）**：`reference_surface` 传 `{kind:"plane", normal:[…], offset:N}` 时，0.87.0 起按**每条待倒角边自身的两个相邻面**消歧——每条边唯一命中自己那块共面面片，一个 op 即可同时处理上下两条棱，不必再拆两个 `chamfer` op 用 `semantic_ref`+`bbox_mm` 分别锚定。相邻面 0 个或 2 个命中仍会拒绝并列出相邻面 id 与法向；要指名具体面片用 `{kind:"surface", id:N}`。`round`（圆角）无参考面概念，不受影响。
+- **延后倒角/圆角时的 `near` 点重算（0.103.0 实战）**：若上游 IR 中倒角/圆角位于某切除特征之前，而调用端把它延后到切除之后执行，原边的 `near` 锚点可能正好落在被切掉的缺口中段，导致 `geometry_selector(point_mm)` 命中 0 条边；此时应按**当前剩余短边的中点**重新选边（用 `creo_inspect_model(detail="full", section="edges", near=[...], include_summary=false)` 查找最近边）。
+- **SolidWorks 倒角相切传播**：SolidWorks 倒角默认沿 G1 相切边自动传播到相连圆弧（例如只给直边 `near` 点但实测把指尖半圆弧一起倒成锥面）；Creo 倒角默认不自动传播相切弧，复现时须把同一链上的 `直边 + 相切圆弧 + 直边` 一并选入（或配合 `edge_filter.propagate_tangent_chain=true`）。
 
 ## 反例（P02 压力杆，R0.5，板厚 1.0）
 

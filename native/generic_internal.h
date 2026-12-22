@@ -198,6 +198,7 @@ J material_observation_json(const VolumeProbe &before, bool after_ran, const Vol
                             bool no_solid_confirmed);
 long long milliseconds_between(const std::chrono::steady_clock::time_point &from);
 bool model_has_solid();
+int count_solid_lumps_quick(bool *disconnected_out = nullptr);
 std::string native_exception_text(const std::exception_ptr &error);
 J non_target_bodies_unchanged(const J &before, const J &after, const J &requested);
 V normalized(const V &a);

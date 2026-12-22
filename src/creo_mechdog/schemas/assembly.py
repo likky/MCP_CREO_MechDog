@@ -35,9 +35,12 @@ class AssemblyConstraint(StrictModel):
         "angle",
         "tangent",
         "perpendicular",
+        # FEAT-225: SolidWorks lock / fixed pose semantic alias -> PRO_ASM_FIX
+        "lock",
+        "fixed",
     ]
-    assembly_reference: dict[str, Any]
-    component_reference: dict[str, Any]
+    assembly_reference: dict[str, Any] | None = None
+    component_reference: dict[str, Any] | None = None
     offset: float = 0
     assembly_side: Literal["yellow", "red", "none"] = "yellow"
     component_side: Literal["yellow", "red", "none"] = "yellow"
@@ -67,6 +70,19 @@ class AssemblyConstraint(StrictModel):
 
     @model_validator(mode="after")
     def offset_matches_type(self):
+        # FEAT-225: 'lock' / 'fixed' folds into PRO_ASM_FIX without requiring
+        # face/edge references; reject non-zero offsets.
+        if self.type in ("lock", "fixed"):
+            if abs(self.offset) > 1e-12:
+                raise ValueError(
+                    f"Assembly constraint type '{self.type}' has no offset; remove offset or set 0"
+                )
+            return self
+        if self.assembly_reference is None or self.component_reference is None:
+            raise ValueError(
+                f"Assembly constraint type '{self.type}' requires both assembly_reference "
+                "and component_reference"
+            )
         # DEV-089 T5: relationship words become a proven native type, or are
         # refused with the specific missing evidence. Normalize before the
         # offset rule so "coincident with offset" is judged as mate, not as a

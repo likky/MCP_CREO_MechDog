@@ -33,6 +33,7 @@
    - `MirrorComponent`（镜像组件，`det = -1`）：装配层必须另建手性相反的 `.prt`（见 [assembly.md](assembly.md)）。
 7. **钣金边线法兰选错附着边**：注意核对 `bend_outside`、内外圆柱半径差等于板厚以及外缘世界坐标，不要仅凭体积接近判断方向正确。
 8. **闭环扫掠截面零点基准换算**：规格书常把扫掠截面 `v=0` 定义在世界基准面（如 `Y=0`）而非轨迹起点（如 `Y=-28.46`）；`sweep` 截面原点固定在轨迹起点，须先做 `v_local = v_txt - y_start` 换算、显式传 `profile_frame`（允许 `det=-1` 自动对齐），并用回执 `sample_points_world_mm` 首点与 `bounding_box_mm` 验算（详见 [sweep.md](sweep.md)）。
+9. **面草图（face-anchored）外法向与 `frame.xdir × ydir` 手性核对（0.103.0）**：SolidWorks 面草图默认拉伸方向为**面外法向**，并不保证等于 IR 的 `xdir × ydir`。遇到面草图 + `reversed` 时，先用 `ref.face.near` 与既有实体侧/相切配合件判定外法向再定 `direction`；加料后必须核对 `body_counts.connected_lumps` / `DISCONNECTED_LUMP_DETECTED` 告警、`total_surface_area_mm2` 与 `counts.surfaces`（放反形成悬空独立块时体积差极小，只有连通块数与表面积/面数能立即暴露）。
 
 ## L1–L4 验收等级与 `surface_type_summary` 对账
 

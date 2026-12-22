@@ -112,10 +112,13 @@ def ensure_native_outcome(manifest: dict) -> None:
     cleanup = result.get("failed_model_cleanup")
     cleanup_erased = isinstance(cleanup, dict) and cleanup.get("status") == "erased"
     term = result.get("terminal_effect")
+    managed_model = term.get("managed_model") if isinstance(term, dict) else None
     managed_clean = (
-        isinstance(term, dict)
-        and isinstance(term.get("managed_model"), dict)
-        and term["managed_model"].get("reason") == "new_model_cleanup_confirmed"
+        isinstance(managed_model, dict)
+        and managed_model.get("reason") == "new_model_cleanup_confirmed"
+    )
+    readonly_or_no_effect = result.get("readonly") is True or (
+        isinstance(managed_model, dict) and managed_model.get("effect") == "no_effect"
     )
     if (
         outcome == NATIVE_OUTCOME_FAILED
@@ -123,11 +126,21 @@ def ensure_native_outcome(manifest: dict) -> None:
         and not cleanup_erased
         and not managed_clean
     ):
-        guidance = (
-            "The native executor reported a definite failure, so this job's outcome is not "
-            "unknown; the model is still protected because the rollback to the last saved "
-            f"checkpoint did not complete. {RECOVERY_GUIDANCE}"
-        )
+        if readonly_or_no_effect:
+            # BUG-340: a failed read-only dry-run (e.g. chamfer/round dry_run=true
+            # missing expected_count) never mutates or protects the model. Do not
+            # misreport it as a locked model requiring creo_reconcile_model.
+            guidance = (
+                "This read-only dry-run or no-effect operation failed without modifying the "
+                "model; the model is unchanged and is NOT protected. Adjust the filter or "
+                "parameters and retry directly without calling creo_reconcile_model."
+            )
+        else:
+            guidance = (
+                "The native executor reported a definite failure, so this job's outcome is not "
+                "unknown; the model is still protected because the rollback to the last saved "
+                f"checkpoint did not complete. {RECOVERY_GUIDANCE}"
+            )
         manifest["recovery_guidance"] = guidance
         result["recovery_guidance"] = guidance
 

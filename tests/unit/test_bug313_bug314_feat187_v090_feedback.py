@@ -87,16 +87,19 @@ class TestFeat187InspectModelFields(unittest.TestCase):
         self.assertEqual(dists, sorted(dists))
         self.assertEqual(sorted(page1["data"]["edges"][0].keys()), ["distance_mm", "id"])
 
-        with self.assertRaises(ValueError):
-            model_queries.inspect_page(
-                model,
-                detail="full",
-                section="edges",
-                limit=10,
-                near=[5.0, 0.0, 0.0],
-                cursor=page1["next_cursor"],
-                fields=["id", "length_mm"],
-            )
+        # FEAT-226: cursor is intentionally decoupled from `fields` because field
+        # projection only filters keys after slicing and never changes item order.
+        page2 = model_queries.inspect_page(
+            model,
+            detail="full",
+            section="edges",
+            limit=10,
+            near=[5.0, 0.0, 0.0],
+            cursor=page1["next_cursor"],
+            fields=["id", "length_mm"],
+        )
+        self.assertEqual(page2["returned_count"], 10)
+        self.assertEqual(sorted(page2["data"]["edges"][0].keys()), ["id", "length_mm"])
 
     def test_fields_validation_rejects_invalid_combinations(self) -> None:
         model = _sample_part_model(edge_count=5)

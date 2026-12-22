@@ -219,6 +219,12 @@ def body_counts(value: Any) -> dict[str, Any] | None:
     for key in BODY_COUNT_KEYS:
         item = value.get(key)
         counts[key] = item if type(item) is int and item >= 0 else None
+    for opt_int_key in ("connected_lumps", "connected_shells"):
+        item = value.get(opt_int_key)
+        if type(item) is int and item >= 0:
+            counts[opt_int_key] = item
+    if isinstance(value.get("disconnected_lump_detected"), bool):
+        counts["disconnected_lump_detected"] = value["disconnected_lump_detected"]
     meaning = value.get("counts_meaning")
     if isinstance(meaning, dict):
         counts["counts_meaning"] = {

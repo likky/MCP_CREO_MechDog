@@ -591,6 +591,22 @@ def normalize_solver_receipt(block: Any) -> dict[str, Any] | None:
     }
     for key in ("completed", "recovered"):
         result[key] = block[key] if type(block.get(key)) is bool else None
+    rigid = block.get("rigid_solve")
+    if isinstance(rigid, dict):
+        errs = rigid.get("error_messages")
+        result["rigid_solve"] = {
+            "attempted": rigid["attempted"] if type(rigid.get("attempted")) is bool else None,
+            "succeeded": rigid["succeeded"] if type(rigid.get("succeeded")) is bool else None,
+            "code": rigid["code"] if type(rigid.get("code")) is int else None,
+            "pinned_origin_retry": (
+                rigid["pinned_origin_retry"]
+                if type(rigid.get("pinned_origin_retry")) is bool
+                else None
+            ),
+            "error_messages": (
+                [str(item)[:256] for item in errs[:5]] if isinstance(errs, list) else []
+            ),
+        }
     return result
 
 
@@ -603,6 +619,7 @@ COMPACT_GEOMETRY_DEVIATION_KEYS = (
     "measurement_scope",
     "warning_threshold_mm",
     "max_deviation_mm",
+    "worst_entity",
     "exceeds_warning",
     "enforced",
     "tolerance_source",
@@ -621,6 +638,7 @@ COMPACT_GEOMETRY_DEVIATION_KEYS = (
 COMPACT_STAGE_KEYS = (
     "available",
     "max_deviation_mm",
+    "worst_entity",
     "total",
     "truncated",
     "unavailable_reason",

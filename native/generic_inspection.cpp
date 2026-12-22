@@ -3,6 +3,7 @@
 #include "pch.h"
 #include "generic_api.h"
 #include "generic_internal.h"
+#include "lump_connectivity.h"
 
 static ProError dimension_cb(ProDimension *dim, ProError status, ProAppData data) {
     if (status)
@@ -1397,6 +1398,14 @@ bool model_has_solid() {
     return solid;
 }
 
+int count_solid_lumps_quick(bool *disconnected_out) {
+    if (disconnected_out)
+        *disconnected_out = false;
+    if (assembly_model())
+        return -1;
+    return count_solid_lumps_from_board(board, disconnected_out);
+}
+
 int active_body_count() {
     if (assembly_model())
         return 0;
@@ -1691,6 +1700,12 @@ J inspection(bool require_healthy) {
     // Coordinates/dimensions retain model units. Do not label native in^3 as mm^3.
     J units = length_units.code || !length_units.length.name[0] ? J(nullptr)
                                                                 : J(utf8(length_units.length.name));
+    BodyConnectivitySummary conn_summary;
+    if (!isasm && !gsurfaces.empty())
+        conn_summary = analyze_body_connectivity(gsurfaces, gedges, bodies);
+    const int total_connected_lumps = conn_summary.total_connected_lumps;
+    const int total_connected_shells = conn_summary.total_connected_shells;
+    const bool disconnected_lump_detected = conn_summary.disconnected_lump_detected;
     // Two different counts, kept apart (BUG-040): `bodies` / `counts.bodies` is
     // the number of enumerated body objects, including non-active records that
     // hold no material; `body_counts` separates objects, active bodies and the
@@ -1698,14 +1713,18 @@ J inspection(bool require_healthy) {
     // block is null instead of a zero that would look like an empty solid.
     J body_counts = nullptr;
     if (!isasm) {
-        body_counts = {
-            {"objects", n},
-            {"records", (int)bodies.size()},
-            {"active", active_bodies},
-            {"with_material", material_bodies},
-            {"without_material", (int)bodies.size() - material_bodies},
-            {"counts_meaning",
-             {{"bodies", "body_objects"}, {"with_material", "active_bodies_with_surfaces"}}}};
+        body_counts = {{"objects", n},
+                       {"records", (int)bodies.size()},
+                       {"active", active_bodies},
+                       {"with_material", material_bodies},
+                       {"without_material", (int)bodies.size() - material_bodies},
+                       {"connected_lumps", total_connected_lumps},
+                       {"connected_shells", total_connected_shells},
+                       {"disconnected_lump_detected", disconnected_lump_detected},
+                       {"counts_meaning",
+                        {{"bodies", "body_objects"},
+                         {"with_material", "active_bodies_with_surfaces"},
+                         {"connected_lumps", "independent_outer_solid_shells_via_shared_edges"}}}};
     }
     J result = {{"features", gfeatures},
                 {"surfaces", gsurfaces},

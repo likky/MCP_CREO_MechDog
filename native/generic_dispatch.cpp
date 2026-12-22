@@ -708,6 +708,11 @@ static void execute_operation_body(const J &op) {
                            kind == "draft" || kind == "surface_round" || kind == "axis_pattern" ||
                            kind == "linear_pattern" || kind == "curve_pattern");
     const bool had_solid = additive_op && model_has_solid();
+    const bool check_extrude_connectivity = kind == "extrude" && op.value("mode", "add") == "add" &&
+                                            !op.value("new_body", false) && had_solid;
+    int lumps_before = -1;
+    if (check_extrude_connectivity)
+        lumps_before = count_solid_lumps_quick();
     material_probe_active = material_op;
     material_probe_before = VolumeProbe{};
     if (material_op)
@@ -770,6 +775,18 @@ static void execute_operation_body(const J &op) {
         result.update(mat);
         if (additive_op)
             verify_add_volume(result, had_solid, post_has_solid);
+        if (check_extrude_connectivity && post_has_solid && lumps_before >= 0) {
+            bool disconnected_after = false;
+            const int lumps_after = count_solid_lumps_quick(&disconnected_after);
+            if (lumps_after >= 0) {
+                const bool new_disconnected = lumps_after > lumps_before;
+                result["connectivity"] = {
+                    {"lumps_before", lumps_before},
+                    {"lumps_after", lumps_after},
+                    {"disconnected_lump_detected", disconnected_after || new_disconnected},
+                    {"new_disconnected_lump", new_disconnected}};
+            }
+        }
         if (kind == "axis_pattern" || kind == "linear_pattern") {
             const J &delta = mat["material_delta_mm3"];
             result["volume_delta_mm3"] = delta;

@@ -404,6 +404,8 @@ OPERATION_KEYS = (
     "material_area_basis",
     # BUG-338: preserve probe_points results in compact/poll sections=['operations'] views.
     "probe_points",
+    # FEAT-224: preserve extrude(mode="add") disconnected lump connectivity check.
+    "connectivity",
 )
 
 #: Selectable per-operation blocks; identity, status, message and failure
