@@ -63,8 +63,12 @@ def boss_extrude(**overrides) -> dict:
 
 
 def paged_manifest(reloaded: bool | None) -> dict:
-    """A succeeded generic plan large enough to page at detail=full."""
-    count = 120
+    """A succeeded generic plan large enough to page at detail=full.
+
+    Must exceed ``job_pages.INLINE_WHOLE_BUDGET`` (64 KiB), otherwise the whole
+    view is served inline and there is no page to carry the flag.
+    """
+    count = 200
     operations = [
         {"op": "extrude", "label": f"ex_{i:03d}", "sketch": f"sk_{i:03d}", "depth": 25.0}
         for i in range(count)

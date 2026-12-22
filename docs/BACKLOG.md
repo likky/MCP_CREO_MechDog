@@ -7,7 +7,7 @@
 - **轻量规则（DEV-140）**：本台账只追踪**真正待办或尚未合入发版**的事项，按 9 大功能域分组；日常小缺陷/小改进直接记一行（可不建独立 `docs/work-items/<ID>.md`），仅跨模块/大改动按需建卡。
 - **验收标准**：本地自动化门禁（`tools/dev_check.py` + `tools/blackbox/` 公开 MCP 黑盒 / Creo 10 实机）+ AI Agent 实际建新模型、视觉与几何合理即可关闭；已取消 WorkBuddy 人工黑盒与 Creo 9/12.4 跨版本对照门槛（收到新反馈再开新缺陷）。
 
-当前唯一 ID **13**（BUG **1**、FEAT **12**、DEV **0**）；按功能域统计如下（供 `tools/check_backlog_counts.py` 自检）：
+当前唯一 ID **14**（BUG **2**、FEAT **12**、DEV **0**）；按功能域统计如下（供 `tools/check_backlog_counts.py` 自检）：
 
 | 当前分类 | 唯一 ID 数 |
 | --- | --- |
@@ -19,7 +19,7 @@
 | 钣金 | 1 |
 | 装配与干涉 | 1 |
 | 工程图、检测与视觉预览 | 1 |
-| MCP 协议、IR 与工程治理 | 1 |
+| MCP 协议、IR 与工程治理 | 2 |
 
 ## 草图与约束
 
@@ -78,8 +78,11 @@
 | ID | 优先级 | 状态 | 目标版本 | 简短目标 / 下一步 |
 | --- | --- | --- | --- | --- |
 | FEAT-021 | P1 | 待规划 | 未排期 | 受控长任务安全取消契约与通道中断恢复状态机（如后续确有长操作刚需再实施）。 |
+| [BUG-341](work-items/BUG-341.md) | P1 | 已有修复但待验收 | 未排期 | 本地 Creo 11 修复重放到 0.103.0：环境块补 `PTCNMSPORT`/`PRO_DIRECTORY`，`job_pages.INLINE_WHOLE_BUDGET`(64 KiB) 只放宽整份内联门槛。剩：Creo 11 实机复验与 Creo 10/12 回归。 |
 
 ## 近期动态
+
+- 2026-12-22（本地 Creo 11 回流，未发版）：随 v0.103.0 同步重放本地 Creo 11 实测修复，登记 [BUG-341](work-items/BUG-341.md)：`bridge_parts/environment.py::windows_process_environment()` 白名单补 `PTCNMSPORT`/`PRO_DIRECTORY`，`job_pages.INLINE_WHOLE_BUDGET`(64 KiB) 只放宽整份内联门槛；Creo 11 报告、钣金手册与工具目录在 `docs/archive/creo11-2026-11/`，两个钣金演示在 `tools/`。
 
 - 2026-12-22（v0.103.0）：发布 `v0.103.0` MINOR，交付 `BUG-339`、`BUG-340`、`FEAT-224`、`FEAT-225`、`FEAT-226`、`FEAT-227`（移入[完成档案](BACKLOG_COMPLETED.md)）并重编 `creo_worker.exe`：基于蜂鸟翅膀扑动机（8 零件 + 23 组件总装）两份 `0.102.0` 实机建模反馈，修复倾斜解析平面含大半径/相切圆弧链草图因辅助锚定面偏离截面原点导致 `ProSectionSolveRigid` 返回 `-1` 退化漂移 0.157 mm 的缺陷（先钉住 `csid` 原点重试后漂移降至 `1.97e-13 mm`），并补齐 `rigid_solve`/`worst_entity`/>0.05% `SKETCH_AREA_DRIFT_WARNING`；修复只读 `dry_run` 失败时 `recovery_guidance` 误报“模型被锁定保护需 reconcile”；新增 `body_counts.connected_lumps` 与 `extrude(mode="add")` 悬空不连通实体块检测及 `DISCONNECTED_LUMP_DETECTED` 顶层告警；新增 `component_constraints` `lock`/`fixed` 语义别名自动折叠为 `PRO_ASM_FIX` 并回执 `lock_as_fixed=true`；新增 `creo_export_model(response_detail="summary")` 精简预览回执、`creo_inspect_model(include_summary=false)` 与游标解耦 `fields`；同步更新 `creo-modeling` 手册；Creo 10 实机 `tools/live_tests/test_v0103_hummingbird_feedback_live.py` 3/3 全项通过（全部 `saved_file_reloaded_and_verified=true`）。
 

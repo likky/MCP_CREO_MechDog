@@ -173,8 +173,9 @@ class TestWeldDefaultAndRotationDocs(unittest.TestCase):
 
 class TestFullDetailPageOneOperationsSummary(unittest.TestCase):
     def test_paginated_full_response_pins_operations_summary_on_page_1(self) -> None:
-        # Build a synthetic manifest larger than RESPONSE_BUDGET so detail='full' paginates.
-        big_payload = "x" * 12000
+        # Build a synthetic manifest larger than job_pages.INLINE_WHOLE_BUDGET so
+        # detail='full' paginates instead of returning the whole view inline.
+        big_payload = "x" * 25000
         manifest = {
             "job_id": "job_test_p24",
             "status": "succeeded",
