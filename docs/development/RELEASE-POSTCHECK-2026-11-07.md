@@ -4,12 +4,20 @@
 
 ## v0.102.0
 
-### v0.102.0 发布前快照
+### v0.102.0 发布后核对
 
-- Release URL 模板: https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.102.0
-- 计划附件：`MCP_CREO_MechDog-0.102.0-source.zip`、`MCP_CREO_MechDog-0.102.0-source.zip.sha256`、`MCP_CREO_MechDog-0.102.0-seed-library.zip`、`MCP_CREO_MechDog-0.102.0-seed-library.zip.sha256`（两份 sidecar 分别为对应 ZIP 的 SHA256 摘要）。
-- 种子包 SHA256：`670993db819e1d10499387555593d70399fb67d76f2ada2dcb686e120cd6dc48`。
-- 远端核对状态：发布后执行，当前未验证。
+- Release: https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.102.0
+
+2026-12-22（发布时间 `2026-12-22T07:51:10Z` / 北京时间 `2026-12-22T15:51:10+08:00`；核对时间 `2026-12-22T07:52:00Z` / `2026-12-22T15:52:00+08:00`）核对 GitHub Release（Release `492435897`，非草稿、非 Pre-release；附注标签 `v0.102.0` 解引用为目标提交 `5f2c38e2d66d2fafb01c805d66e3032933a73e2d`）：四附件与 Release 正文均已通过 `tools/check_release_assets.py --tag v0.102.0` 从远端逐个下载复核并退出码 0，输出 `v0.102.0: four assets downloaded and verified; both sidecars match; release body self-proof verified`。
+
+| 附件 | 字节数 | 远端 API SHA256 |
+| --- | ---: | --- |
+| `MCP_CREO_MechDog-0.102.0-source.zip` | 5,415,878 | `a5503a257a92a1d06ee3ffe261b2fa02e94e321f2da4b1b2228125181a203322` |
+| `MCP_CREO_MechDog-0.102.0-source.zip.sha256` | 102 | `cfc1d215aefd6c9ae318d841966417c81ef592d5e0145ce1d0664f4cb160aa3e` |
+| `MCP_CREO_MechDog-0.102.0-seed-library.zip` | 672,554 | `670993db819e1d10499387555593d70399fb67d76f2ada2dcb686e120cd6dc48` |
+| `MCP_CREO_MechDog-0.102.0-seed-library.zip.sha256` | 108 | `e6a772e3964abec9ab0fcaef3ae8e7d276aaeaf6c64bc8e429ddf478c1b28abe` |
+
+发布提交 `5f2c38e2d66d2fafb01c805d66e3032933a73e2d` 上运行 `tools/dev_check.py --skip-unit` 与 `tools/test_unit.py`（单测报告 `run_id=e23d9d6455a84b798d560ca9f1c3e206`）共登记 5868 项，其中 14 项跳过，失败与错误均为 0；`CLEAN_TREE_SMOKE_MODULES` 5 套件解压冒烟在 `tools/package.py` 内实跑通过；Creo 10 实机 `tools/live_tests/test_v0102_claw_feedback_live.py` 3/3 全项通过。`tools/check_release_records.py --version 0.102.0` 与 `--post-release` 均通过。
 
 ## v0.101.0
 
