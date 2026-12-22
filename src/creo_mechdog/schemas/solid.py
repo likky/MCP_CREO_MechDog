@@ -856,14 +856,6 @@ class RoundOp(StrictModel):
         if self.surface_type == "full_round":
             if self.curvature_continuous is not None:
                 raise ValueError("surface_type='full_round' does not accept curvature_continuous")
-            if self.reference_mode is not None:
-                raise ValueError(
-                    "surface_type='full_round' is a single set; reference_mode does not apply"
-                )
-            if self.on_reference_failure is not None:
-                raise ValueError(
-                    "surface_type='full_round' is a single set; on_reference_failure does not apply"
-                )
             if self.expected_round_kind is not None:
                 raise ValueError(
                     "surface_type='full_round' always produces round_kind='full'; "

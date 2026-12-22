@@ -24,7 +24,7 @@
 | `reference_mode="single_feature"`（默认） | 所有边一个特征；任一边失败则整组回滚 |
 | `reference_mode="sequential"` | 每条边一个特征，按顺序建；任一失败仍整体回滚 |
 | `on_reference_failure="skip_failed"` | 能单独再生的边保留；回执 `degraded=true`、`skipped_reference_count`、`failed_references`，**0.70.0 起**统一带 `per_edge: [{index, edge_id, status, feature_id?, reason?, error?}]`（`compact` 可见）。与 `single_feature` 合用时会退化为**逐边特征**，特征数会暴涨 |
-| `surface_type="full_round"` | 只接受一组边对或三面组；**0.70.0 起**失败时回显 `edge_distance_min_mm`、`shared_surface_ids` 与三面指引（0.69.0 诊断很少） |
+| `surface_type="full_round"` | **0.102.0 `FEAT-222` 起**支持 `references[]` 传多组边对/三面组、`edge_filter` 选边（匹配 2 条边构成一组，或匹配 `2k` 条对称端面孪生边时自动按共享平面配对为 `k` 组）及 `reference_mode="sequential"`；≤0.101.0 仅接受 1 组显式 `{kind:"edge",id}` 边对且拒绝 `edge_filter`（需先 `creo_inspect_model(detail="full", section="edges", fields=[...])` 取 id 再分 job 执行）。失败时回显 `edge_distance_min_mm`、`shared_surface_ids` 与三面指引 |
 
 - 整圆边：Creo 会拆成两段半圆弧。**0.72.0 起用 `geometry_selector + full_circle:true` 一次锁一个整圆**；不写 `full_circle` 会报下面这条错，且**收紧 `tolerance_mm` 完全无效**（两段弧本来就同圆心同半径）：
   ```

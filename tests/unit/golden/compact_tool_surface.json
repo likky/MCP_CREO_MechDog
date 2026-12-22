@@ -199,12 +199,13 @@
       "schema_sha256": "b4222a5cf978b7d4ac9b54f4db4bf591e2d3e05b52588fb45f7551e941f55fcc"
     },
     {
-      "description_sha256": "dae4d1f3b3b857dd44b02af0e766d20d37e97bd7a0b8867aca09fc3e7fa2d7d8",
+      "description_sha256": "6179aafbbedf3f170b3ddf960be7b71bbf11c207ad4d0af8804cf0aa82605c1a",
       "name": "creo_new_assembly",
       "property_names": [
-        "model_name"
+        "model_name",
+        "replace_if_exists"
       ],
-      "schema_sha256": "6cf1147ccafe952e9bb928c939e1f635ad5fb9767a0fa407894199bdb05ac413"
+      "schema_sha256": "e33ed80d7037ae04d89876df4b38a90d56fa65f5e5fd718cbe84465adf902ef6"
     },
     {
       "description_sha256": "7c991299ac074f869e5b82c884551639965cc4b289138dcae22c9f1742b506fc",

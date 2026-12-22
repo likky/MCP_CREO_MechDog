@@ -48,3 +48,11 @@
   - **回转体与扫掠机身**优先检查 `axis_auto_reordered` 回执。
 - **H-845 斯图尔特平台（精密法兰与多面角倒角）**：环形台阶内凹倒角先核对 `radial_step_width_mm`，六角/多边形斜面倒角用 `distance_angle` + `sequential` 逐边指定邻面。
 - **火星车结构原型（17 零件 / 4 装配）**：轮胎人字花纹采用 `helical_sweep(constant_normal_follow_axis, points_per_turn=32, twist_segments=6)`（实测体积误差 `-0.024%`、质心误差 `<=0.001 mm`）+ `axis_pattern` + 同计划 `mirror` 一次成型；P14 `cup` 等自洽 TXT 坐标直接按原值执行无需手工重推；T PIPE 等径双圆柱相贯 R3 用 `adjacent_surface_types=["cylinder","cylinder"]` + `exclude_tangent_edges=true` + `propagate_tangent_chain=true` 一次过；跨零件装配走 `rotation_convention="column"`、`placement="fixed_with_constraints"`（保留配合且零漂移）与 `obb_corners_bounding_box_mm` / `check_interference` 闭环核验。
+
+- **简易机械爪夹具（11 零件 / 25 实例，v0.101.0 实战 → v0.102.0 已修）**：
+  - **`sweep` 起扫端反转与 `profile_frame`（已并入 `sweep.md`，v0.102.0 `BUG-337` 已修）**：0.102.0 起 `profile_frame_alignment.applied=false` 直接失败回滚并报出实际 `section_frame` 与 `trajectory_reversed`；≤0.101.0 须人工核对 `section_frame.origin`、`applied=true` 与 `sample_points_world_mm`。
+  - **贴面凸台先精确试建（已并入 `spec_parsing.md`）**：耳板 5 mm 与扫掠臂 Y=±4 贴面精确并合 `bodies=1`；盲目微伸 0.25 mm 挤入 8 mm 连杆空档导致 50.80 mm³ 干涉，去微伸后 0 干涉。
+  - **`full_round` 选边与多组（已并入 `round.md`，v0.102.0 `FEAT-222` 已支持）**：0.102.0 起支持 `edge_filter`、2k 对称孪生边自动配对与多组 `references[]`；≤0.101.0 需先查边 id 再分 job 提交。
+  - **`probe_points` compact 与装配支持（已并入 `visual_check.md`，v0.102.0 `BUG-338`/`FEAT-221` 已修）**：0.102.0 起支持装配体根坐标系跨组件探点（带 `hit_components`）并在 compact 直出结果；≤0.101.0 仅支持 part 且需 `detail="full"` 读取。
+  - **零件 `replace_if_exists` 后刷新装配（已并入 `assembly.md`，v0.102.0 `FEAT-220` 已支持）**：0.102.0 起可用 `creo_regenerate(reload_components=true, rebind_by_name=true)` 或 `component_source_overrides` 原地重绑新 `model_id`，`creo_new_assembly` 亦支持 `replace_if_exists=true`。
+  - **SolidWorks GetBox 包络对账（已并入 `spec_parsing.md` / `assembly.md`）**：总装跨软件包络核对 `obb_corners_bounding_box_mm`（六边界吻合 ≤0.0022 mm）。

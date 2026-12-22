@@ -40,6 +40,110 @@ ProElement get_path(ProElement root, const J &ids) {
     ProElempathFree(&p);
     return e;
 }
+static bool trajectory_chain_endpoints(const J &traj_spec, const J &traj_refs, V &out_start,
+                                       V &out_end) {
+    auto dist3 = [](const V &a, const V &b) -> double {
+        double dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
+        return std::sqrt(dx * dx + dy * dy + dz * dz);
+    };
+    auto pick_chain_ends = [&](const std::vector<std::pair<V, V>> &segs) -> bool {
+        if (segs.empty())
+            return false;
+        if (segs.size() == 1) {
+            out_start = segs[0].first;
+            out_end = segs[0].second;
+            return true;
+        }
+        const auto &first = segs.front();
+        const auto &second = segs[1];
+        double d0 = std::min(dist3(first.first, second.first), dist3(first.first, second.second));
+        double d1 = std::min(dist3(first.second, second.first), dist3(first.second, second.second));
+        out_start = (d0 >= d1) ? first.first : first.second;
+        const auto &last = segs.back();
+        const auto &prev = segs[segs.size() - 2];
+        double e0 = std::min(dist3(last.first, prev.first), dist3(last.first, prev.second));
+        double e1 = std::min(dist3(last.second, prev.first), dist3(last.second, prev.second));
+        out_end = (e0 >= e1) ? last.first : last.second;
+        return true;
+    };
+
+    // 1. Prefer reading the trajectory sketch's own section entities in authored order.
+    if (!traj_spec.is_array()) {
+        try {
+            ProFeature tf = feature(traj_spec);
+            ProSection tsec = nullptr;
+            if (ProFeatureSectionCopy(&tf, 0, &tsec) == PRO_TK_NO_ERROR && tsec) {
+                ProMatrix tloc = {};
+                std::vector<std::pair<V, V>> segs;
+                if (ProSectionLocationGet(tsec, tloc) == PRO_TK_NO_ERROR) {
+                    V orig = {tloc[3][0], tloc[3][1], tloc[3][2]};
+                    V ux = {tloc[0][0], tloc[0][1], tloc[0][2]};
+                    V vx = {tloc[1][0], tloc[1][1], tloc[1][2]};
+                    auto to_world = [&](double u, double v) -> V {
+                        return {orig[0] + u * ux[0] + v * vx[0], orig[1] + u * ux[1] + v * vx[1],
+                                orig[2] + u * ux[2] + v * vx[2]};
+                    };
+                    ProIntlist sids = nullptr;
+                    int scount = 0;
+                    if (ProSectionEntityIdsGet(tsec, &sids, &scount) == PRO_TK_NO_ERROR && sids) {
+                        for (int i = 0; i < scount; ++i) {
+                            ProBoolean is_const = PRO_B_FALSE, is_proj = PRO_B_FALSE;
+                            if (!ProSectionEntityIsConstruction(tsec, sids[i], &is_const) &&
+                                is_const)
+                                continue;
+                            if (!ProSectionEntityIsProjection(tsec, sids[i], &is_proj) && is_proj)
+                                continue;
+                            Pro2dEntdef *def = nullptr;
+                            if (ProSectionEntityGet(tsec, sids[i], &def) != PRO_TK_NO_ERROR || !def)
+                                continue;
+                            if (def->type == PRO_2D_COORD_SYS || def->type == PRO_2D_POINT ||
+                                def->type == PRO_2D_CENTER_LINE)
+                                continue;
+                            ProVector p0 = {0, 0, 0}, p1 = {0, 0, 0};
+                            if (ProSectionEntityEval(tsec, sids[i], 0.0, p0, nullptr, nullptr) ==
+                                    PRO_TK_NO_ERROR &&
+                                ProSectionEntityEval(tsec, sids[i], 1.0, p1, nullptr, nullptr) ==
+                                    PRO_TK_NO_ERROR) {
+                                V w0 = to_world(p0[0], p0[1]);
+                                V w1 = to_world(p1[0], p1[1]);
+                                if (dist3(w0, w1) > 1e-6)
+                                    segs.push_back({w0, w1});
+                            }
+                        }
+                        ProArrayFree((ProArray *)&sids);
+                    }
+                }
+                ProSectionFree(&tsec);
+                if (pick_chain_ends(segs))
+                    return true;
+            }
+        } catch (...) {
+        }
+    }
+
+    // 2. Fallback: evaluate curve geometry refs directly (for 3D curves / curve_from_points).
+    if (!traj_refs.is_array() || traj_refs.empty())
+        return false;
+    std::vector<std::pair<V, V>> segs;
+    for (const auto &r : traj_refs) {
+        if (!r.is_object() || r.value("kind", "") != "curve" || !r.contains("id") ||
+            !r["id"].is_number_integer())
+            continue;
+        ProCurve crv = nullptr;
+        if (ProCurveInit((ProSolid)board, r["id"].get<int>(), &crv) != PRO_TK_NO_ERROR || !crv)
+            continue;
+        Pro3dPnt pt0 = {0, 0, 0}, pt1 = {0, 0, 0};
+        if (ProCurveXyzdataEval(crv, 0.0, pt0, nullptr, nullptr) != PRO_TK_NO_ERROR ||
+            ProCurveXyzdataEval(crv, 1.0, pt1, nullptr, nullptr) != PRO_TK_NO_ERROR)
+            continue;
+        V w0 = {pt0[0], pt0[1], pt0[2]};
+        V w1 = {pt1[0], pt1[1], pt1[2]};
+        if (dist3(w0, w1) > 1e-6)
+            segs.push_back({w0, w1});
+    }
+    return pick_chain_ends(segs);
+}
+
 static J sketch_curve_refs(const J &value) {
     if (value.is_array())
         return value;
@@ -972,8 +1076,12 @@ J generic_sweep(const J &op) {
     ProElement frame = node(root, PRO_E_SWEEP_FRAME_COMP),
                trajectory = node(node(frame, PRO_E_FRM_OPT_TRAJ), PRO_E_OPT_TRAJ);
     integer(trajectory, PRO_E_STD_SEC_METHOD, PRO_SEC_SELECT);
+    const J traj_curve_refs = sketch_curve_refs(op["trajectory"]);
+    V traj_start_pt = {0, 0, 0}, traj_end_pt = {0, 0, 0};
+    const bool has_traj_ends =
+        trajectory_chain_endpoints(op["trajectory"], traj_curve_refs, traj_start_pt, traj_end_pt);
     curve_collection(node(node(trajectory, PRO_E_STD_SEC_SELECT), PRO_E_STD_CURVE_COLLECTION_APPL),
-                     sketch_curve_refs(op["trajectory"]));
+                     traj_curve_refs);
     ProElement setup = node(frame, PRO_E_FRAME_SETUP);
     const bool has_pivot = op.contains("pivot_direction") && !op["pivot_direction"].is_null();
     const bool has_const_normal =
@@ -1031,14 +1139,31 @@ J generic_sweep(const J &op) {
     ProElement sk = get_path(root, path);
     ProSection section;
     CK(ProElementSpecialvalueGet(sk, nullptr, (ProAppData *)&section));
+    auto compute_trajectory_reversed = [&](const V &orig) -> J {
+        if (!has_traj_ends)
+            return nullptr;
+        auto dist3 = [](const V &a, const V &b) -> double {
+            double dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
+            return std::sqrt(dx * dx + dy * dy + dz * dz);
+        };
+        const double d_start = dist3(orig, traj_start_pt);
+        const double d_end = dist3(orig, traj_end_pt);
+        if (d_end <= 0.1 && d_end + 1e-3 < d_start)
+            return true;
+        if (d_start <= 0.1 && d_start <= d_end + 1e-3)
+            return false;
+        return nullptr;
+    };
     J effective_op = op;
     J profile_frame_alignment = nullptr;
     if (op.contains("profile_frame") && op["profile_frame"].is_object() &&
         op["profile_frame"].contains("u_axis") && op["profile_frame"].contains("v_axis")) {
         ProMatrix init_loc;
         if (ProSectionLocationGet(section, init_loc) == PRO_TK_NO_ERROR) {
+            V sloc_orig = {init_loc[3][0], init_loc[3][1], init_loc[3][2]};
             V sloc_u = normalized({init_loc[0][0], init_loc[0][1], init_loc[0][2]});
             V sloc_v = normalized({init_loc[1][0], init_loc[1][1], init_loc[1][2]});
+            V sloc_n = normalized({init_loc[2][0], init_loc[2][1], init_loc[2][2]});
             V des_u = normalized(vec(op["profile_frame"]["u_axis"]));
             V des_v = normalized(vec(op["profile_frame"]["v_axis"]));
             double a = dot(des_u, sloc_u);
@@ -1060,22 +1185,64 @@ J generic_sweep(const J &op) {
                     {"det", det},
                 };
             } else {
-                V sloc_n = normalized({init_loc[2][0], init_loc[2][1], init_loc[2][2]});
+                // BUG-337: Never silently ignore an explicit profile_frame that does not lie in
+                // Creo's runtime section plane (e.g. when Creo starts sweeping from the opposite
+                // end of the trajectory chain). Stage the actual section_frame and fail fast so
+                // the caller cannot receive a 90-deg rotated solid marked succeeded.
+                J traj_rev = compute_trajectory_reversed(sloc_orig);
                 profile_frame_alignment = {
                     {"applied", false},
                     {"reason", "requested_frame_not_in_section_plane"},
                     {"requested_u_axis", xyz(des_u.data())},
                     {"requested_v_axis", xyz(des_v.data())},
+                    {"creo_origin_mm", xyz(sloc_orig.data())},
                     {"creo_u_axis", xyz(sloc_u.data())},
                     {"creo_v_axis", xyz(sloc_v.data())},
                     {"creo_normal", xyz(sloc_n.data())},
+                    {"trajectory_reversed", traj_rev},
                     {"det", det},
                     {"hint",
-                     "The requested profile_frame does not lie in Creo's runtime section plane. "
-                     "Note that pivot_direction keeps the section plane PARALLEL to the pivot "
-                     "axis (containing it); if you want the section plane PERPENDICULAR to an "
-                     "axis (e.g. parallel to XY/FRONT), use constant_normal_direction instead."},
+                     "The requested profile_frame does not lie in Creo's runtime section plane "
+                     "(note: Creo may start sweeping from the opposite end of a trajectory sketch "
+                     "chain). Re-specify profile_frame using u_axis/v_axis lying in the actual "
+                     "section_frame plane (orthogonal to creo_normal) and adjust 2D profile "
+                     "dimensions accordingly, or omit profile_frame to use Creo's default frame. "
+                     "For a fixed section plane normal across a 3D path, use "
+                     "constant_normal_direction."},
                 };
+                J fail_geom = {
+                    {"frame_mode", has_const_normal ? "constant_normal_dir"
+                                   : has_pivot      ? "pivot_dir"
+                                                    : "normal_to_trajectory"},
+                    {"section_frame",
+                     {{"origin", xyz(sloc_orig.data())},
+                      {"origin_mm", xyz(sloc_orig.data())},
+                      {"u_axis", xyz(sloc_u.data())},
+                      {"v_axis", xyz(sloc_v.data())},
+                      {"normal", xyz(sloc_n.data())}}},
+                    {"profile_frame_alignment", profile_frame_alignment},
+                    {"trajectory_reversed", traj_rev},
+                };
+                if (has_traj_ends) {
+                    fail_geom["trajectory_start_point_mm"] = xyz(traj_start_pt.data());
+                    fail_geom["trajectory_end_point_mm"] = xyz(traj_end_pt.data());
+                }
+                stage_operation_result({{"sweep_geometry", fail_geom}});
+                ProFeatureElemtreeFree(&f, root);
+                std::string rev_note =
+                    (traj_rev.is_boolean() && traj_rev.get<bool>())
+                        ? " (trajectory_reversed=true: Creo started sweeping from the opposite end "
+                          "of the trajectory sketch chain)"
+                        : "";
+                throw std::runtime_error(
+                    "Sweep profile_frame alignment failed "
+                    "(reason=requested_frame_not_in_section_plane, det=" +
+                    std::to_string(det) + ")" + rev_note + ". Actual Creo section_frame: origin=" +
+                    xyz(sloc_orig.data()).dump() + ", normal=" + xyz(sloc_n.data()).dump() +
+                    ", u_axis=" + xyz(sloc_u.data()).dump() +
+                    ", v_axis=" + xyz(sloc_v.data()).dump() +
+                    ". Re-specify profile_frame with u_axis/v_axis orthogonal to normal (or omit "
+                    "profile_frame to use Creo's default frame).");
             }
         }
     }
@@ -1203,6 +1370,11 @@ J generic_sweep(const J &op) {
                 {"u_world", J::array({sf_u[0], sf_u[1], sf_u[2]})},
                 {"v_world", J::array({sf_v[0], sf_v[1], sf_v[2]})},
                 {"normal_world", J::array({sf_n[0], sf_n[1], sf_n[2]})}};
+            sweep_geometry["trajectory_reversed"] = compute_trajectory_reversed(sf_orig);
+            if (has_traj_ends) {
+                sweep_geometry["trajectory_start_point_mm"] = xyz(traj_start_pt.data());
+                sweep_geometry["trajectory_end_point_mm"] = xyz(traj_end_pt.data());
+            }
 
             // FEAT-196: Explicit profile-2D -> 3D world mapping and sample world vertices
             const bool pf_applied = profile_frame_alignment.is_object() &&

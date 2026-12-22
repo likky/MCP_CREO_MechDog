@@ -166,9 +166,34 @@ class GenericFeatureOp(StrictModel):
 class SimpleOp(StrictModel):
     op: Literal["regenerate", "save"]
     reload_components: bool = False
+    rebind_by_name: bool = False
+    component_source_overrides: dict[str, str] | None = None
 
     @model_validator(mode="after")
     def _validate_reload_components(self) -> SimpleOp:
-        if self.reload_components and self.op != "regenerate":
-            raise ValueError("reload_components is only valid for op='regenerate'")
+        if (
+            self.reload_components
+            or self.rebind_by_name
+            or self.component_source_overrides is not None
+        ) and self.op != "regenerate":
+            raise ValueError(
+                "reload_components, rebind_by_name and component_source_overrides are only valid "
+                "for op='regenerate'"
+            )
+        if self.component_source_overrides is not None:
+            if not self.component_source_overrides:
+                raise ValueError("component_source_overrides must be a non-empty mapping when set")
+            for k, v in self.component_source_overrides.items():
+                if (
+                    not isinstance(k, str)
+                    or not k.strip()
+                    or not isinstance(v, str)
+                    or not v.strip()
+                ):
+                    raise ValueError(
+                        "component_source_overrides keys (label or old source_model_id) and "
+                        "values (new source_model_id) must be non-empty strings"
+                    )
+        if self.rebind_by_name or self.component_source_overrides:
+            self.reload_components = True
         return self

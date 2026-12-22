@@ -1042,79 +1042,84 @@ def validate_reference_list(
 
 
 def _validate_full_round_reference_list(references: list[dict[str, Any]], path: str) -> None:
-    """BUG-267: one full-round set is either an edge pair or a surface triplet."""
-    if len(references) != 1:
+    """BUG-267 / FEAT-222: one or more full-round sets (edge pair, edge_filter, or surface triplet)."""
+    if not references:
         raise ValueError(
-            f"{path} with surface_type='full_round' must contain exactly one set; got "
-            f"{len(references)}. Use [{{'edges':[edge1,edge2]}}] or "
+            f"{path} with surface_type='full_round' must contain at least one set; use "
+            "[{'edges':[edge1,edge2]}], [{'edges':[edge_filter]}], or "
             "[{'surfaces':[support1,support2,replace_surface]}]"
         )
-    reference = references[0]
-    if not isinstance(reference, dict):
-        raise ValueError(f"{path}[0] must be an object, got {type(reference).__name__}")
-    if is_geometry_selector(reference):
-        raise ValueError(
-            f"{path}[0] is a bare geometry selector; a full round needs an explicit set: "
-            "{'edges':[edge1,edge2]} or {'surfaces':[s1,s2,replace_surface]}"
-        )
-    keys = set(reference)
-    if keys == {"edges"}:
-        edges = reference["edges"]
-        if not isinstance(edges, (list, tuple)) or len(edges) != 2:
+    for idx, reference in enumerate(references):
+        ref_path = f"{path}[{idx}]"
+        if not isinstance(reference, dict):
+            raise ValueError(f"{ref_path} must be an object, got {type(reference).__name__}")
+        if is_geometry_selector(reference):
             raise ValueError(
-                f"{path}[0].edges must contain exactly 2 edge references (the pair a full "
-                "round joins)"
+                f"{ref_path} is a bare geometry selector; a full round needs an explicit set: "
+                "{'edges':[edge1,edge2]}, {'edges':[edge_filter]}, or "
+                "{'surfaces':[s1,s2,replace_surface]}"
             )
-        for slot, edge in enumerate(edges):
-            where = f"{path}[0].edges[{slot}]"
-            if is_edge_filter(edge):
+        keys = set(reference)
+        if keys == {"edges"}:
+            edges = reference["edges"]
+            if not isinstance(edges, (list, tuple)) or len(edges) not in (1, 2):
                 raise ValueError(
-                    f"{where} cannot be an edge_filter: a full round names exactly two edges, "
-                    "and a filter would expand to an unknown count"
+                    f"{ref_path}.edges must contain 2 edge references (the pair a full round "
+                    "joins) or 1 edge_filter that resolves to 2 (or 2*k opposing twin) edges"
                 )
-            _validate_edge_reference(edge, where)
-        ids = [
-            edge["id"]
-            for edge in edges
-            if isinstance(edge, dict) and edge.get("kind") == "edge" and type(edge.get("id")) is int
-        ]
-        if len(ids) == 2 and ids[0] == ids[1]:
-            raise ValueError(
-                f"{path}[0].edges names edge id {ids[0]} twice; a full round needs the two "
-                "opposite edges"
-            )
-        return
-    if keys == {"surfaces"}:
-        surfaces = reference["surfaces"]
-        if not isinstance(surfaces, (list, tuple)) or len(surfaces) != 3:
-            raise ValueError(
-                f"{path}[0].surfaces must contain exactly 3 surfaces: the two supports and the "
-                "surface replaced by the full round (REPLACE_SURFACE)"
-            )
-        for slot, surface in enumerate(surfaces):
-            where = f"{path}[0].surfaces[{slot}]"
-            if is_semantic_ref(surface):
-                normalized = validate_semantic_ref(surface, where)
+            if len(edges) == 1 and not is_edge_filter(edges[0]):
+                raise ValueError(
+                    f"{ref_path}.edges has 1 entry which is not an edge_filter; a full round "
+                    "needs either 2 edge references or 1 edge_filter resolving to 2 (or 2*k twin) edges"
+                )
+            for slot, edge in enumerate(edges):
+                where = f"{ref_path}.edges[{slot}]"
+                _validate_edge_reference(edge, where)
+            ids = [
+                edge["id"]
+                for edge in edges
+                if isinstance(edge, dict)
+                and edge.get("kind") == "edge"
+                and type(edge.get("id")) is int
+            ]
+            if len(ids) == 2 and ids[0] == ids[1]:
+                raise ValueError(
+                    f"{ref_path}.edges names edge id {ids[0]} twice; a full round needs the two "
+                    "opposite edges"
+                )
+            continue
+        if keys == {"surfaces"}:
+            surfaces = reference["surfaces"]
+            if not isinstance(surfaces, (list, tuple)) or len(surfaces) != 3:
+                raise ValueError(
+                    f"{ref_path}.surfaces must contain exactly 3 surfaces: the two supports and the "
+                    "surface replaced by the full round (REPLACE_SURFACE)"
+                )
+            for slot, surface in enumerate(surfaces):
+                where = f"{ref_path}.surfaces[{slot}]"
+                if is_semantic_ref(surface):
+                    normalized = validate_semantic_ref(surface, where)
+                    if normalized["target"] != "surface":
+                        raise ValueError(
+                            f"{where}.target is {normalized['target']!r}; the 'surfaces' slot accepts "
+                            "surface selectors only"
+                        )
+                    continue
+                if not is_geometry_selector(surface):
+                    continue
+                _reject_coaxial_anchor(surface, where)
+                normalized = validate_geometry_selector(surface, where)
                 if normalized["target"] != "surface":
                     raise ValueError(
                         f"{where}.target is {normalized['target']!r}; the 'surfaces' slot accepts "
                         "surface selectors only"
                     )
-                continue
-            if not is_geometry_selector(surface):
-                continue
-            _reject_coaxial_anchor(surface, where)
-            normalized = validate_geometry_selector(surface, where)
-            if normalized["target"] != "surface":
-                raise ValueError(
-                    f"{where}.target is {normalized['target']!r}; the 'surfaces' slot accepts "
-                    "surface selectors only"
-                )
-        return
-    raise ValueError(
-        f"{path}[0] with surface_type='full_round' must be either {{'edges':[edge1,edge2]}} or "
-        f"{{'surfaces':[s1,s2,replace_surface]}}; got the keys {sorted(keys)}"
-    )
+            continue
+        raise ValueError(
+            f"{ref_path} with surface_type='full_round' must be either {{'edges':[edge1,edge2]}}, "
+            f"{{'edges':[edge_filter]}}, or {{'surfaces':[s1,s2,replace_surface]}}; got the keys "
+            f"{sorted(keys)}"
+        )
 
 
 def _op_of(path: str) -> str:

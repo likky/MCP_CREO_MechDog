@@ -337,6 +337,12 @@ FIELD_RULES: tuple[FieldRule, ...] = (
         source_ref="BUG-293",
         group="outcome_operation",
     ),
+    *_rules_from_keys(
+        ("probe_points",),
+        tier="essential",
+        source_ref="BUG-338",
+        group="outcome_operation",
+    ),
     # ------------------------------------------------------------------
     # Failed-record evidence: diagnostic on success, essential on failure
     # ------------------------------------------------------------------

@@ -1,6 +1,6 @@
 # 统一开发台账（按功能域）
 
-最新正式版 **0.101.0**（2026-12-22 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。交付 `FEAT-217`、`BUG-336`、`FEAT-218`、`FEAT-219`：基于履带（节距 86 mm / 63 节 / 30 站 90 块胎面凸台）在 `0.100.0` 上的端到端 TXT-only 实机建模反馈，将 `curve_array_extrude` 路径点上限提升至 2000 并明文标注折线弧长采样与局部坐标系，新增不重叠切除自动单草图批处理 `batch_mode`（126 op → 2 op）及径向法向平面阵列 `plane_mode="radial"`（支持 `radial_side`/`radial_offset`/`draft_angle`/`station_profiles` 周期交替站型）；在 `probe_points` 补齐 `interval_basis`/`inside_solid_method`/`interval_origin_mm`/`material_intervals_world_mm` 消除偏移量与世界坐标歧义；优化 `creo_capabilities` 精确 op 匹配精简输出（`verbose=false` 默认 ~2 KB）并澄清 `execute_plan` 25 s 排队回执层级，同步更新 `creo-modeling` 手册。功能能力全景见[功能能力地图](CAPABILITY_MATRIX.md)，历史归档见[完成档案](BACKLOG_COMPLETED.md)与标签 `archive/pre-docs-cleanup-v0.96.1`。
+最新正式版 **0.102.0**（2026-12-22 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。交付 `BUG-337`、`FEAT-220`、`BUG-338`、`FEAT-221`、`FEAT-222`、`FEAT-223`：基于简易机械爪夹具（11 零件 + 25 实例总装）在 `0.101.0` 上的端到端 TXT-only 实机建模反馈，修复 `sweep` `profile_frame_alignment.applied=false` 静默错位（改为快速失败回滚并输出实际 `section_frame` 与 `trajectory_reversed`）；新增 `creo_new_assembly(replace_if_exists=true)` 及 `creo_regenerate(reload_components=true, rebind_by_name=true)`/`component_source_overrides` 原地刷新装配组件源；修复 `probe_points` compact 回执丢失并扩展至支持装配体根坐标系跨组件探点（带 `hit_components`）；扩展 `full_round` 支持 `edge_filter`、对称孪生边自动配对与多组 `references[]`，同步更新 `creo-modeling` 手册。功能能力全景见[功能能力地图](CAPABILITY_MATRIX.md)，历史归档见[完成档案](BACKLOG_COMPLETED.md)与标签 `archive/pre-docs-cleanup-v0.96.1`。
 
 ## 使用与计数
 
@@ -80,6 +80,8 @@
 | FEAT-021 | P1 | 待规划 | 未排期 | 受控长任务安全取消契约与通道中断恢复状态机（如后续确有长操作刚需再实施）。 |
 
 ## 近期动态
+
+- 2026-12-22（v0.102.0）：发布 `v0.102.0` MINOR，交付 `BUG-337`、`FEAT-220`、`BUG-338`、`FEAT-221`、`FEAT-222`、`FEAT-223`（移入[完成档案](BACKLOG_COMPLETED.md)）并重编 `creo_worker.exe`：基于简易机械爪夹具（11 零件 + 25 实例总装）在 `0.101.0` 上的端到端 TXT-only 实机建模反馈，修复 `sweep` `profile_frame_alignment.applied=false` 静默生成错位 90° 实体的问题（改为快速失败回滚并输出实际 `section_frame` 与 `trajectory_reversed`）；新增 `creo_new_assembly(replace_if_exists=true)` 与 `creo_regenerate(reload_components=true, rebind_by_name=true)`/`component_source_overrides` 支持零件替换后原地重绑装配组件源；修复 `probe_points` 在 compact 回执中被丢弃的问题并扩展至支持装配体根坐标系跨组件探点（带 `hit_components` 与合并世界区间）；扩展 `full_round` 支持 `edge_filter`、2k 对称孪生边自动配对及多组 `references[]`；同步更新 `creo-modeling` 手册；Creo 10 实机 `tools/live_tests/test_v0102_claw_feedback_live.py` 3/3 全项通过（全部 `saved_file_reloaded_and_verified=true`）。
 
 - 2026-12-22（v0.101.0）：发布 `v0.101.0` MINOR，交付 `FEAT-217`、`BUG-336`、`FEAT-218`、`FEAT-219`（移入[完成档案](BACKLOG_COMPLETED.md)）并重编 `creo_worker.exe`：基于履带（节距 86 mm / 63 节 / 30 站 90 块胎面凸台）在 `0.100.0` 上的端到端 TXT-only 实机建模反馈，将 `curve_array_extrude` 路径点上限提至 2000 并明文标注局部坐标系，新增不重叠切除自动单草图批处理 `batch_mode`（126 op → 2 op）及径向法向平面阵列 `plane_mode="radial"` + 周期多站型 `station_profiles`；`probe_points` 新增 `interval_basis`/`inside_solid_method`/`interval_origin_mm`/`material_intervals_world_mm`；`creo_capabilities` 精确 op 匹配默认返回精简回执（`verbose=true` 展开模糊家族）并澄清 `execute_plan` 25 s 排队回执层级；同步更新 `creo-modeling` 手册；Creo 10 实机 `tools/live_tests/test_v0101_track_feedback_live.py` 全项通过（621 点 24 站单草图切除 `ΔV=-92160.00 mm³` 零误差、8 站甲/乙交错径向拔模凸台单实体并合、`probe_points` 世界坐标区间精确匹配，全部 `saved_file_reloaded_and_verified=true`）。
 

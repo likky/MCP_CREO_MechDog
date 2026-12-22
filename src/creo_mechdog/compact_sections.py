@@ -402,6 +402,8 @@ OPERATION_KEYS = (
     "resolved_references",
     "duplicate_circle_pairs",
     "material_area_basis",
+    # BUG-338: preserve probe_points results in compact/poll sections=['operations'] views.
+    "probe_points",
 )
 
 #: Selectable per-operation blocks; identity, status, message and failure

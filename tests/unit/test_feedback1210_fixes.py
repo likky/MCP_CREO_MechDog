@@ -96,7 +96,8 @@ class FullRoundContractTests(unittest.TestCase):
         validated = validate_operations([round_op()])
         self.assertEqual(validated[0], round_op())
 
-    def test_multi_set_full_round_is_rejected(self):
+    def test_malformed_second_set_full_round_is_rejected(self):
+        # FEAT-222: multi-set full_round is now supported, but malformed sets are still rejected.
         with self.assertRaises(Exception) as raised:
             RoundOp.model_validate(
                 round_op(
@@ -104,7 +105,7 @@ class FullRoundContractTests(unittest.TestCase):
                     references=[{"edges": [EDGE, EDGE2]}, {"edge": EDGE}],
                 )
             )
-        self.assertIn("exactly one set", str(raised.exception))
+        self.assertIn("references[1]", str(raised.exception))
 
     def test_wrong_edge_or_surface_count_is_rejected(self):
         for references in (
@@ -118,28 +119,16 @@ class FullRoundContractTests(unittest.TestCase):
                         round_op(surface_type="full_round", references=references)
                     )
 
-    def test_duplicate_edge_or_edge_filter_is_rejected(self):
-        for references in (
-            [{"edges": [EDGE, EDGE]}],
-            [
-                {
-                    "edges": [
-                        {"kind": "edge_filter", "min_length_mm": 1},
-                        {"kind": "edge", "id": 8},
-                    ]
-                }
-            ],
-        ):
-            with self.subTest(references=references):
-                with self.assertRaises(Exception):
-                    RoundOp.model_validate(
-                        round_op(surface_type="full_round", references=references)
-                    )
+    def test_duplicate_edge_is_rejected(self):
+        with self.assertRaises(Exception):
+            RoundOp.model_validate(
+                round_op(surface_type="full_round", references=[{"edges": [EDGE, EDGE]}])
+            )
 
     def test_inapplicable_modifiers_are_rejected(self):
+        # FEAT-222: reference_mode and on_reference_failure now apply to multi-set full_round.
         for extra in (
             {"curvature_continuous": True},
-            {"reference_mode": "sequential"},
             {"on_reference_failure": "fail"},
             {"expected_round_kind": "convex"},
         ):

@@ -257,8 +257,149 @@ J generic_round(const J &op, bool chamfer) {
             }
             if (item.contains("edges") && item.at("edges").is_array()) {
                 J resolved_edges = J::array();
-                for (const auto &er : item.at("edges"))
-                    resolved_edges.push_back(resolve_to_concrete(er, "edge"));
+                bool used_edge_filter = false;
+                for (const auto &er : item.at("edges")) {
+                    if (er.is_object() && er.value("kind", "") == "edge_filter") {
+                        used_edge_filter = true;
+                        const J &state = sel_cache.owned;
+                        J filter_diag;
+                        std::vector<int> matched_ids;
+                        try {
+                            matched_ids =
+                                expand_edge_filter_ids(er, state, filter_mm_scale, filter_diag);
+                        } catch (const std::exception &) {
+                            if (filter_diag.is_object())
+                                edge_filter_receipts.push_back(filter_diag);
+                            stage_operation_result({{"edge_filter_matches", edge_filter_receipts}});
+                            throw;
+                        }
+                        edge_filter_receipts.push_back(filter_diag);
+                        for (int eid : matched_ids)
+                            resolved_edges.push_back({{"kind", "edge"}, {"id", eid}});
+                    } else {
+                        resolved_edges.push_back(resolve_to_concrete(er, "edge"));
+                    }
+                }
+                const bool is_full_round =
+                    !chamfer && op.value("surface_type", std::string("circular")) == "full_round";
+                if (is_full_round && used_edge_filter && resolved_edges.size() > 2 &&
+                    (resolved_edges.size() % 2 == 0)) {
+                    // FEAT-222: auto-pair 2*k filtered edges into k opposing twin pairs when each
+                    // pair uniquely shares a planar end face (e.g. symmetric open-end arms).
+                    const J &state = sel_cache.owned;
+                    std::set<int> planar_sids;
+                    if (state.contains("surfaces") && state["surfaces"].is_array()) {
+                        for (const auto &s : state["surfaces"]) {
+                            if (!s.is_object() || !s.contains("id"))
+                                continue;
+                            bool is_plane = false;
+                            if (s.contains("type_name") && s["type_name"].is_string()) {
+                                const std::string st = s["type_name"].get<std::string>();
+                                is_plane = (st == "plane" || st == "PRO_SRF_PLANE");
+                            } else if (s.contains("type") && s["type"].is_string()) {
+                                const std::string st = s["type"].get<std::string>();
+                                is_plane = (st == "plane" || st == "PRO_SRF_PLANE");
+                            } else if (s.contains("type") && s["type"].is_number_integer()) {
+                                is_plane = (s["type"].get<int>() == PRO_SRF_PLANE);
+                            }
+                            if (is_plane)
+                                planar_sids.insert(s["id"].get<int>());
+                        }
+                    }
+                    std::map<int, std::vector<int>> edge_planes;
+                    std::map<int, V> edge_midpoints;
+                    if (state.contains("edges") && state["edges"].is_array()) {
+                        for (const auto &e : state["edges"]) {
+                            if (!e.is_object() || !e.contains("id"))
+                                continue;
+                            int eid = e["id"].get<int>();
+                            if (e.contains("midpoint_mm") && e["midpoint_mm"].is_array() &&
+                                e["midpoint_mm"].size() == 3) {
+                                edge_midpoints[eid] = {e["midpoint_mm"][0].get<double>(),
+                                                       e["midpoint_mm"][1].get<double>(),
+                                                       e["midpoint_mm"][2].get<double>()};
+                            } else if (e.contains("start") && e["start"].is_array() &&
+                                       e["start"].size() == 3 && e.contains("end") &&
+                                       e["end"].is_array() && e["end"].size() == 3) {
+                                edge_midpoints[eid] = {
+                                    0.5 * (e["start"][0].get<double>() + e["end"][0].get<double>()),
+                                    0.5 * (e["start"][1].get<double>() + e["end"][1].get<double>()),
+                                    0.5 * (e["start"][2].get<double>() + e["end"][2].get<double>()),
+                                };
+                            }
+                            if (e.contains("adjacent_surfaces") &&
+                                e["adjacent_surfaces"].is_array()) {
+                                for (const auto &as : e["adjacent_surfaces"]) {
+                                    int sid = as.is_number_integer()
+                                                  ? as.get<int>()
+                                                  : (as.is_object() && as.contains("id")
+                                                         ? as["id"].get<int>()
+                                                         : -1);
+                                    if (sid >= 0 && planar_sids.count(sid))
+                                        edge_planes[eid].push_back(sid);
+                                }
+                            }
+                        }
+                    }
+                    auto mid_dist = [&](int a, int b) -> double {
+                        auto ia = edge_midpoints.find(a), ib = edge_midpoints.find(b);
+                        if (ia == edge_midpoints.end() || ib == edge_midpoints.end())
+                            return 1e30;
+                        double dx = ia->second[0] - ib->second[0];
+                        double dy = ia->second[1] - ib->second[1];
+                        double dz = ia->second[2] - ib->second[2];
+                        return std::sqrt(dx * dx + dy * dy + dz * dz);
+                    };
+                    std::vector<int> unmatched;
+                    for (const auto &re : resolved_edges)
+                        if (re.is_object() && re.contains("id") && re["id"].is_number_integer())
+                            unmatched.push_back(re["id"].get<int>());
+                    std::vector<std::pair<int, int>> pairs;
+                    bool progress = true;
+                    while (progress && unmatched.size() >= 2) {
+                        progress = false;
+                        std::map<int, std::vector<int>> plane_to_edges;
+                        for (int eid : unmatched)
+                            for (int sid : edge_planes[eid])
+                                plane_to_edges[sid].push_back(eid);
+                        int best_a = -1, best_b = -1;
+                        double best_d = 1e30;
+                        for (const auto &kv : plane_to_edges) {
+                            if (kv.second.size() == 2) {
+                                int a = kv.second[0], b = kv.second[1];
+                                double d = mid_dist(a, b);
+                                if (best_a < 0 || d < best_d) {
+                                    best_a = a;
+                                    best_b = b;
+                                    best_d = d;
+                                }
+                            }
+                        }
+                        if (best_a >= 0) {
+                            pairs.push_back({best_a, best_b});
+                            unmatched.erase(
+                                std::remove_if(unmatched.begin(), unmatched.end(),
+                                               [&](int x) { return x == best_a || x == best_b; }),
+                                unmatched.end());
+                            progress = true;
+                        }
+                    }
+                    if (unmatched.empty() && pairs.size() * 2 == resolved_edges.size()) {
+                        for (const auto &pr : pairs) {
+                            J set_item = item;
+                            set_item["edges"] = J::array({{{"kind", "edge"}, {"id", pr.first}},
+                                                          {{"kind", "edge"}, {"id", pr.second}}});
+                            resolved_refs.push_back(std::move(set_item));
+                        }
+                        continue;
+                    }
+                    throw std::runtime_error(
+                        "round surface_type='full_round' edge_filter matched " +
+                        std::to_string(resolved_edges.size()) +
+                        " edges that could not be uniquely paired on shared planar end faces; "
+                        "narrow the edge_filter to 2 edges per set or pass separate sets in "
+                        "references[]");
+                }
                 item["edges"] = resolved_edges;
             }
             if (item.contains("surfaces") && item.at("surfaces").is_array() &&
@@ -286,36 +427,43 @@ J generic_round(const J &op, bool chamfer) {
         !chamfer ? op.value("surface_type", std::string("circular")) : std::string("circular");
     const bool full_round = surface_type == "full_round";
     if (full_round) {
-        if (resolved_refs.size() != 1) {
+        if (resolved_refs.empty()) {
             throw std::runtime_error(
-                "round surface_type='full_round' takes exactly one reference set; use a single "
-                "{'edges':[edge1,edge2]} pair or {'surfaces':[s1,s2,replace_surface]} triplet");
+                "round surface_type='full_round' requires at least one reference set; use "
+                "{'edges':[edge1,edge2]} (or an edge_filter resolving to 2 or 2*k twin edges) or "
+                "{'surfaces':[s1,s2,replace_surface]}");
         }
-        const J &set = resolved_refs[0];
-        const bool has_edges =
-            set.contains("edges") && set.at("edges").is_array() && set.at("edges").size() == 2;
-        const bool has_three_surfaces = set.contains("surfaces") && set.at("surfaces").is_array() &&
-                                        set.at("surfaces").size() == 3;
-        if (!has_edges && !has_three_surfaces) {
-            throw std::runtime_error(
-                "round surface_type='full_round' requires either 2 edges "
-                "({'edges':[edge1,edge2]}) or 3 surfaces "
-                "({'surfaces':[surface1,surface2,replace_surface]}); a circular/2-face set only "
-                "describes a constant-radius round");
-        }
-        if (has_edges) {
-            int first_id = -1, second_id = -1;
-            const J &e0 = set.at("edges")[0], &e1 = set.at("edges")[1];
-            if (e0.is_object() && e0.value("kind", "") == "edge" && e0.contains("id") &&
-                e0["id"].is_number_integer())
-                first_id = e0["id"].get<int>();
-            if (e1.is_object() && e1.value("kind", "") == "edge" && e1.contains("id") &&
-                e1["id"].is_number_integer())
-                second_id = e1["id"].get<int>();
-            if (first_id >= 0 && first_id == second_id) {
+        for (size_t si = 0; si < resolved_refs.size(); ++si) {
+            const J &set = resolved_refs[si];
+            const bool has_edges =
+                set.contains("edges") && set.at("edges").is_array() && set.at("edges").size() == 2;
+            const bool has_three_surfaces = set.contains("surfaces") &&
+                                            set.at("surfaces").is_array() &&
+                                            set.at("surfaces").size() == 3;
+            if (!has_edges && !has_three_surfaces) {
                 throw std::runtime_error(
-                    "round surface_type='full_round' edge pair names the same edge twice (id " +
-                    std::to_string(first_id) + "); name the two opposite edges");
+                    "round surface_type='full_round' set[" + std::to_string(si) +
+                    "] requires either 2 edges ({'edges':[edge1,edge2]}) or 3 surfaces "
+                    "({'surfaces':[surface1,surface2,replace_surface]}); got " +
+                    std::to_string(set.contains("edges") && set.at("edges").is_array()
+                                       ? set.at("edges").size()
+                                       : 0) +
+                    " edges");
+            }
+            if (has_edges) {
+                int first_id = -1, second_id = -1;
+                const J &e0 = set.at("edges")[0], &e1 = set.at("edges")[1];
+                if (e0.is_object() && e0.value("kind", "") == "edge" && e0.contains("id") &&
+                    e0["id"].is_number_integer())
+                    first_id = e0["id"].get<int>();
+                if (e1.is_object() && e1.value("kind", "") == "edge" && e1.contains("id") &&
+                    e1["id"].is_number_integer())
+                    second_id = e1["id"].get<int>();
+                if (first_id >= 0 && first_id == second_id) {
+                    throw std::runtime_error(
+                        "round surface_type='full_round' edge pair names the same edge twice (id " +
+                        std::to_string(first_id) + "); name the two opposite edges");
+                }
             }
         }
     }

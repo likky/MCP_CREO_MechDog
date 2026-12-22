@@ -1126,14 +1126,18 @@ J reload_assembly_components(const J &op) {
         CK(ProMdlnameCopy(src_mdl, snap_name, &copy_mdl));
         if (aliases.is_object() && aliases.contains(comp_label) &&
             aliases[comp_label].is_object()) {
+            aliases[comp_label]["source_model_id"] = src_id;
             aliases[comp_label]["source_revision"] = source.at("revision");
             if (source.contains("aliases"))
                 aliases[comp_label]["component_aliases"] = source.at("aliases");
         }
+        const std::string old_src_id = target.value("old_source_model_id", src_id);
         reloaded.push_back(
             {{"label", comp_label},
              {"snapshot_name", snap_str},
              {"source_model_id", src_id},
+             {"old_source_model_id", old_src_id},
+             {"rebound", old_src_id != src_id},
              {"old_source_revision", target.value("old_source_revision", J(nullptr))},
              {"new_source_revision", source.at("revision")}});
     }

@@ -30,6 +30,27 @@ async def creo_regenerate(
             )
         ),
     ] = False,
+    rebind_by_name: Annotated[
+        bool,
+        Field(
+            description=(
+                "FEAT-220: for assemblies, when true (implies reload_components=true), rebinds "
+                "any component whose source part was replaced via replace_if_exists=true to the "
+                "newest ready non-archived model with the same model_name and refreshes its "
+                "snapshot in place."
+            )
+        ),
+    ] = False,
+    component_source_overrides: Annotated[
+        dict[str, str] | None,
+        Field(
+            description=(
+                "FEAT-220: for assemblies, optional mapping {component_label_or_old_source_id: "
+                "new_source_model_id} (implies reload_components=true) to rebind specific "
+                "components to explicit replacement model IDs in place."
+            )
+        ),
+    ] = None,
 ) -> dict[str, Any]:
     """Regenerate, verify, save and reload a native model.
 
@@ -37,13 +58,19 @@ async def creo_regenerate(
     physical snapshots copied into the assembly directory at assembly time. Later edits to
     source parts do not propagate into existing assemblies on default creo_regenerate
     (reload_components=false, which reports stale_component_sources if any source part has a
-    newer revision); pass reload_components=true to refresh stale component snapshots from
-    their latest ready source revisions in place while preserving placements/constraints, or
-    remove the old component (creo_remove_component) and re-assemble it (creo_assemble_component).
+    newer revision or newer same-name replacement); pass reload_components=true to refresh
+    stale component snapshots in place, or rebind_by_name=true / component_source_overrides
+    to switch components to a replacement model_id created by replace_if_exists=true while
+    preserving placements/constraints, or remove the old component (creo_remove_component) and
+    re-assemble it (creo_assemble_component).
     """
     op: dict[str, Any] = {"op": "regenerate"}
-    if reload_components:
+    if reload_components or rebind_by_name or component_source_overrides:
         op["reload_components"] = True
+    if rebind_by_name:
+        op["rebind_by_name"] = True
+    if component_source_overrides is not None:
+        op["component_source_overrides"] = component_source_overrides
     return await _facade.invoke(general.submit, [op], model_id, None, expected_revision)
 
 

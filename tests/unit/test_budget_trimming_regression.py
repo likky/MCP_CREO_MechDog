@@ -229,6 +229,7 @@ EXPECTED_OUTCOME_OPERATION_KEYS = frozenset(
         "degenerate_full_round",
         "section_area_agreement",
         "material_removed_mm3",
+        "probe_points",
     }
 )
 

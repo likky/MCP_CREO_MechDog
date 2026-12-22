@@ -156,7 +156,7 @@ _COMPACT_DESCRIPTIONS: dict[str, str] = {
     ),
     "creo_new_assembly": (
         "Create a native metric assembly with default datum planes from the locally installed "
-        "template."
+        "template. Pass replace_if_exists=true to overwrite a same-name session assembly."
     ),
     "creo_set_sketch_dimensions": (
         "Modify named explicit sketch dimensions, or numeric sketch dimension IDs, and "

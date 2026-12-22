@@ -19,9 +19,23 @@ from creo_mechdog.schema import RotationMatrix
 from creo_mechdog.server_parts.base import CREATE, READ
 
 
-async def creo_new_assembly(model_name: str | None = None) -> dict[str, Any]:
-    """Create a native metric assembly with default datum planes from the locally installed template."""
-    return await _facade.invoke(general.submit, [], None, model_name, model_type="assembly")
+async def creo_new_assembly(
+    model_name: str | None = None,
+    replace_if_exists: bool = False,
+) -> dict[str, Any]:
+    """Create a native metric assembly with default datum planes from the locally installed template.
+
+    Pass replace_if_exists=true to overwrite an existing same-name assembly in the active Creo
+    session instead of failing with conflict_source='session_model' (FEAT-220).
+    """
+    return await _facade.invoke(
+        general.submit,
+        [],
+        None,
+        model_name,
+        model_type="assembly",
+        replace_if_exists=replace_if_exists,
+    )
 
 
 async def creo_assemble_component(

@@ -620,6 +620,7 @@ def submit(
                 "dump_tree",
                 "mass_properties",
                 "feature_tree",
+                "probe_points",
             }:
                 raise ValueError("This operation requires a part model")
         # BUG-046 / DEV-051 T04: adding solid material into a sheetmetal body is
@@ -645,8 +646,43 @@ def submit(
                         "insert an owned part, sheetmetal or assembly model"
                     )
             elif op["op"] == "regenerate" and not new and actual_type == "assembly":
-                # BUG-280 (P3-9): inspect assembly component aliases for newer source revisions.
+                # BUG-280 / FEAT-220: inspect assembly component aliases for newer source
+                # revisions or same-name replacements (replace_if_exists=true) and explicit
+                # component_source_overrides.
                 asm_aliases = model_registry.aliases_of(model)
+                rebind_by_name = bool(op.get("rebind_by_name"))
+                overrides = op.get("component_source_overrides") or {}
+                do_reload = bool(op.get("reload_components")) or rebind_by_name or bool(overrides)
+                if do_reload:
+                    op["reload_components"] = True
+
+                # Build latest-by-(model_name_lower, model_type) index of ready non-archived models.
+                latest_by_name: dict[tuple[str, str], dict] = {}
+                if MODELS.exists():
+                    for cand_dir in MODELS.iterdir():
+                        if not cand_dir.is_dir() or not bridge.JOB_ID.fullmatch(cand_dir.name):
+                            continue
+                        try:
+                            cand = model_registry.read_control(cand_dir)
+                        except Exception:
+                            continue
+                        if cand.get("status") != "ready" or cand.get("archived"):
+                            continue
+                        cname = cand.get("model_name")
+                        ctype = cand.get("model_type", "part")
+                        if not isinstance(cname, str) or not cname:
+                            continue
+                        key = (cname.lower(), str(ctype))
+                        stamp = str(cand.get("updated_at") or cand.get("created_at") or "")
+                        prev = latest_by_name.get(key)
+                        prev_stamp = (
+                            str(prev.get("updated_at") or prev.get("created_at") or "")
+                            if prev
+                            else ""
+                        )
+                        if prev is None or stamp > prev_stamp:
+                            latest_by_name[key] = cand
+
                 stale_sources: list[dict] = []
                 reload_targets: list[dict] = []
                 for comp_label, entry in asm_aliases.items():
@@ -657,29 +693,85 @@ def submit(
                     old_rev = entry.get("source_revision")
                     if not isinstance(src_id, str) or not isinstance(snap_name, str):
                         continue
+                    orig_model: dict | None = None
                     try:
-                        src_model = model_info(src_id)
+                        orig_model = model_info(src_id)
                     except Exception:
-                        continue
-                    new_rev = src_model.get("revision")
-                    if new_rev == old_rev:
-                        continue
-                    stale_sources.append(
-                        {
-                            "label": comp_label,
-                            "source_model_id": src_id,
-                            "snapshot_revision": old_rev,
-                            "latest_source_revision": new_rev,
-                        }
+                        orig_model = None
+
+                    # Determine whether a newer same-name model exists (e.g. from replace_if_exists).
+                    orig_name = (
+                        orig_model.get("model_name")
+                        if isinstance(orig_model, dict)
+                        else entry.get("source_model_name")
                     )
-                    if op.get("reload_components"):
+                    orig_type = (
+                        orig_model.get("model_type", "part")
+                        if isinstance(orig_model, dict)
+                        else entry.get("source_model_type", "part")
+                    )
+                    newer_same_name: dict | None = None
+                    if isinstance(orig_name, str) and orig_name:
+                        cand = latest_by_name.get((orig_name.lower(), str(orig_type)))
+                        if cand and cand.get("model_id") != src_id:
+                            orig_stamp = (
+                                str(
+                                    orig_model.get("updated_at")
+                                    or orig_model.get("created_at")
+                                    or ""
+                                )
+                                if isinstance(orig_model, dict)
+                                else ""
+                            )
+                            cand_stamp = str(cand.get("updated_at") or cand.get("created_at") or "")
+                            if not orig_stamp or cand_stamp >= orig_stamp:
+                                newer_same_name = cand
+
+                    resolved_src_id = src_id
+                    if comp_label in overrides:
+                        resolved_src_id = overrides[comp_label]
+                    elif src_id in overrides:
+                        resolved_src_id = overrides[src_id]
+                    elif rebind_by_name and newer_same_name is not None:
+                        resolved_src_id = str(newer_same_name["model_id"])
+
+                    try:
+                        src_model = model_info(resolved_src_id)
+                    except Exception as exc:
+                        if resolved_src_id != src_id:
+                            raise ValueError(
+                                f"Replacement source model {resolved_src_id!r} for component "
+                                f"{comp_label!r} could not be loaded: {exc}"
+                            ) from None
+                        continue
+                    if src_model.get("model_type") == "drawing":
+                        raise ValueError(
+                            f"Replacement source model {resolved_src_id!r} for component "
+                            f"{comp_label!r} cannot be a drawing"
+                        )
+                    new_rev = src_model.get("revision")
+                    rebound = resolved_src_id != src_id
+                    if not rebound and new_rev == old_rev and newer_same_name is None:
+                        continue
+                    stale_entry: dict = {
+                        "label": comp_label,
+                        "source_model_id": src_id,
+                        "snapshot_revision": old_rev,
+                        "latest_source_revision": new_rev,
+                    }
+                    if newer_same_name is not None:
+                        stale_entry["newer_same_name_model_id"] = newer_same_name.get("model_id")
+                        stale_entry["newer_same_name_revision"] = newer_same_name.get("revision")
+                    stale_sources.append(stale_entry)
+                    if do_reload and (rebound or new_rev != old_rev):
                         components.update(component_graph(src_model, model_id))
                         reload_targets.append(
                             {
                                 "label": comp_label,
                                 "feature_id": entry.get("feature_id"),
                                 "snapshot_name": snap_name,
-                                "source_model_id": src_id,
+                                "source_model_id": resolved_src_id,
+                                "old_source_model_id": src_id,
                                 "source_model_type": src_model.get(
                                     "model_type", entry.get("source_model_type", "part")
                                 ),
@@ -687,7 +779,7 @@ def submit(
                                 "new_source_revision": new_rev,
                             }
                         )
-                if op.get("reload_components"):
+                if do_reload:
                     op["reload_targets"] = reload_targets
                 elif stale_sources:
                     op["stale_component_sources"] = stale_sources

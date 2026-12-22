@@ -1,8 +1,8 @@
-# MCP_CREO_MechDog 0.101.0
+# MCP_CREO_MechDog 0.102.0
 
-![version](https://img.shields.io/badge/version-0.101.0-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey) ![python](https://img.shields.io/badge/python-3.12%2B-blue) ![Creo](https://img.shields.io/badge/Creo-9%20%2F%2010%20%2F%2012-orange) ![MCP](https://img.shields.io/badge/MCP-stdio-purple)
+![version](https://img.shields.io/badge/version-0.102.0-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey) ![python](https://img.shields.io/badge/python-3.12%2B-blue) ![Creo](https://img.shields.io/badge/Creo-9%20%2F%2010%20%2F%2012-orange) ![MCP](https://img.shields.io/badge/MCP-stdio-purple)
 
-当前正式版 **0.101.0**（2026-12-22 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。本版基于履带（节距 86 mm / 63 节 / 30 站 90 块胎面凸台）在 `0.100.0` 上的端到端 TXT-only 实机建模反馈，交付 `FEAT-217`、`BUG-336`、`FEAT-218`、`FEAT-219`：将 `curve_array_extrude` 路径点上限提至 2000 并新增不重叠切除默认单草图批处理 `batch_mode` 与径向法向平面阵列 `plane_mode="radial"`（含 `station_profiles` 周期交替站型）；补齐 `probe_points` 世界坐标区间与口径说明；精简 `creo_capabilities` 精确 op 匹配输出并澄清 `execute_plan` 25 s 排队回执层级，同步更新 `creo-modeling` 手册（[功能能力地图](docs/CAPABILITY_MATRIX.md)）。[版本说明](docs/release-notes/RELEASE_NOTES_0.101.0.md) · [GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.101.0)
+当前正式版 **0.102.0**（2026-12-22 MINOR，公开工具 130 / 默认 compact 20，内置种子 12 枚，重编 `creo_worker.exe`）。本版基于简易机械爪夹具（11 零件 + 25 实例总装）在 `0.101.0` 上的端到端 TXT-only 实机建模反馈，交付 `BUG-337`、`FEAT-220`、`BUG-338`、`FEAT-221`、`FEAT-222`、`FEAT-223`：修复 `sweep` 起扫端反转且 `profile_frame` 不在实际截面平面内时静默成功错位的问题（改为快速失败回滚并输出实际 `section_frame` 与 `trajectory_reversed`）；新增 `creo_new_assembly(replace_if_exists=true)` 与 `creo_regenerate(reload_components=true, rebind_by_name=true)`/`component_source_overrides` 原地重绑刷新装配组件源；修复 `probe_points` 在 compact 回执中被丢弃的问题并扩展至支持装配体根坐标系跨组件探点（带 `hit_components` 与合并世界区间）；扩展 `full_round` 支持 `edge_filter`、对称孪生边自动配对及多组 `references[]`；同步更新 `creo-modeling` 手册（[功能能力地图](docs/CAPABILITY_MATRIX.md)）。[版本说明](docs/release-notes/RELEASE_NOTES_0.102.0.md) · [GitHub Release](https://github.com/wudahua/MCP_CREO_MechDog/releases/tag/v0.102.0)
 
 > 让 AI 客户端通过 MCP，直接在 Creo Parametric 里创建**原生可编辑的参数化特征**——不是导出死网格，也不是脚本录屏模拟。
 
